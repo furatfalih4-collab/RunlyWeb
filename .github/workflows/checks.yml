@@ -1,0 +1,32 @@
+name: Checks
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build
+      - run: npm run smoke
+      - run: npm audit --audit-level=high
+      - name: Build and smoke-test the production container
+        run: |
+          docker build -t runly-check .
+          container=$(docker run -d -p 127.0.0.1:3001:3001 -e APP_ORIGIN=https://runly.example runly-check)
+          trap 'docker logs "$container"; docker rm -f "$container"' EXIT
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent http://127.0.0.1:3001/api/health; then break; fi
+            sleep 1
+          done
+          curl --fail http://127.0.0.1:3001/
+          test "$(curl --silent --output /dev/null --write-out '%{http_code}' http://127.0.0.1:3001/api/projects)" = 401

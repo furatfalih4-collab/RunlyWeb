@@ -1,0 +1,88 @@
+# Runly
+
+A new full-stack creation workspace. Build software, edit durable project files, write documents, and generate images or video through configured providers.
+
+## Run locally
+
+Requires Node.js 24 or newer.
+
+```sh
+npm ci
+npm run dev
+```
+
+Open **http://127.0.0.1:5173**. The API runs on port 3001. Development defaults to a loopback-only local account; projects and files are saved in `data/runly.db`. The 1,000 local credits are a testing allowance, not a payment or provider balance. No AI outputs or production activity are fabricated.
+
+Copy `.env.example` to `.env` to configure providers. Restart the API after changing credentials. The app does not need an AI key for project creation, templates, editing, previews, ZIP export, or account management.
+
+## Working features
+
+- Responsive React workspace with supplied Runly branding, dark/light themes, project search, templates, and keyboard shortcuts.
+- Projects, conversations, source files, archiving, deletion, profile editing, sharing with registered accounts, and viewer/editor/owner authorization.
+- Isolated inline previews for self-contained HTML, Markdown rendering, text-file attachments, and ZIP exports.
+- Text streaming through OpenAI Responses, Anthropic Messages, and compatible Google, xAI, and Moonshot adapters. Model registry, product-facing model choices, premium gating, safe fallback before any streamed output, explicit provider errors, token records, and estimated text cost records.
+- A bounded 12-step coding agent with native tool-call transcripts, persistent file tools, a skills registry, and opt-in E2B execution. Commands run outside the API host; project files are checkpointed back into SQLite.
+- Real OpenAI image generation/editing, PNG reference uploads, and Runway text-to-video/image-to-video. Video tasks are persisted and polled; completed media is copied into private server storage.
+- Durable SQLite queue, atomic credit reservations, concurrency limits, queued-cancellation refunds, reconnectable event history, and conservative recovery after interrupted requests.
+- Scrypt passwords, hashed session tokens, HttpOnly cookies, origin checks, request validation, rate limits, server-side authorization, and production local-mode lockout.
+- Stripe Checkout, customer portal, signature-verified and deduplicated webhooks, paid-invoice credits, cancellation handling, and operator credit grants.
+- Administration for account balances, recent jobs, audit records, estimated provider costs, and explicitly unpriced records.
+
+## Configure capabilities
+
+| Capability                 | Server variables                                                                     |
+| -------------------------- | ------------------------------------------------------------------------------------ |
+| OpenAI text / images       | `OPENAI_API_KEY`; optional `OPENAI_MODEL`, `OPENAI_ECONOMY_MODEL`, `IMAGE_MODEL`     |
+| Claude / premium reasoning | `ANTHROPIC_API_KEY`; optional `ANTHROPIC_MODEL`, `ANTHROPIC_PREMIUM_MODEL`           |
+| Google                     | `GEMINI_API_KEY`; optional `GEMINI_MODEL`                                            |
+| xAI                        | `XAI_API_KEY`, `XAI_MODEL`                                                           |
+| Moonshot                   | `MOONSHOT_API_KEY`, `MOONSHOT_MODEL`                                                 |
+| Runway video               | `RUNWAYML_API_SECRET` (Gen-4.5, five seconds)                                        |
+| Isolated commands          | `E2B_API_KEY`; enable execution for the individual run                               |
+| Billing                    | `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_STUDIO_PRICE_ID`, `APP_ORIGIN` |
+| Administrator account      | Register an account, then run `npm run admin -- account@example.com` on the server   |
+
+Keys are never sent to the browser or the code sandbox. Settings reports configuration presence; it does not claim that an untested key is valid. Pricing and credit allowances are centralized in `server/registry.ts`. If you override model names, update their cost rates there too.
+
+Stripe's webhook endpoint is `/api/billing/webhook`. Subscribe to `checkout.session.completed`, `invoice.paid`, and `customer.subscription.deleted`. Set the Studio price to your own recurring price; no price or successful transaction is invented by this application. Test with Stripe's test mode before enabling live billing.
+
+## Verification
+
+```sh
+npm run typecheck
+npm run lint
+npm test
+npm run build
+npm audit
+```
+
+Integration tests use an isolated in-memory database and never make paid provider requests. Browser verification covers project template creation, file creation/edit/save, HTML preview, missing-key recovery, and mobile/light/dark layouts.
+
+## Deployment
+
+```sh
+npm run build
+# Set NODE_ENV=production, LOCAL_MODE=false, and APP_ORIGIN=https://your-domain
+npm start
+```
+
+Alternatively use `docker compose up --build -d` after configuring `.env`. Terminate HTTPS in a reverse proxy. Persist the `runly-data` volume, back up the database using SQLite's backup API, and back up media alongside it. The application is intentionally **single-instance**: run one API/worker process against its SQLite database. Do not scale replicas against a shared volume.
+
+This is a substantial local implementation, not a verified public SaaS launch. See [deployment requirements](docs/deployment.md) and [provider research](docs/providers.md) before exposing it to customers.
+
+## Important boundaries
+
+- Live provider generation, sandbox execution, and payment processing require credentials and have not been verified against paid accounts here.
+- Inline preview supports self-contained HTML and Markdown. Arbitrary framework dev-server previews and public app deployment are not implemented.
+- Terminal commands are agent tools in E2B, not a browser shell on the host. Snapshots persist UTF-8 source files, up to 200 files / 2 MB per project; dependency/build directories and secret files are excluded. ZIP export contains those durable sources.
+- Authentication currently supports email/password and session revocation. Email verification, password recovery mail, SSO, MFA, and Supabase authentication are not implemented.
+- The creative studio provides prompt-based image edits and image-to-video, not a timeline video editor. Higgsfield was evaluated but is not wired as a provider. Images and video are stored locally; S3/Supabase object storage is not implemented.
+- An ambiguous paid request is marked failed and held for review. It is not automatically charged again. Video task IDs survive restarts and continue polling. Provider polling errors are retained for operator review.
+- Image and some third-party model costs are marked unpriced. Infrastructure costs, automated margin reconciliation, tax, proration, disputes, and enterprise invoicing are not implemented.
+- Sharing is account-based. There are no public links or email invitation deliveries. Approved skills ship with the server; arbitrary remote skill installation and OAuth integrations are not exposed to agents.
+
+## Architecture
+
+`src/` contains the React client; `server/app.ts` defines authenticated API routes; `server/db.ts` owns durable records; `server/registry.ts` owns models and plans; `server/providers.ts` implements streaming provider adapters; `server/agent.ts` executes bounded tool loops; `server/jobs.ts` reserves credits and processes queued work. `shared/` defines shared types, and `tests/` exercises security and core lifecycle behavior.
+
+The supplied brand assets remain unchanged. Design work followed [Unslop by Damir Sokolovsky](https://github.com/heydamir/unslop), licensed CC BY 4.0. See [design notes](docs/design.md).

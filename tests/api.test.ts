@@ -1,0 +1,297 @@
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import request from 'supertest';
+import Stripe from 'stripe';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+const mediaDirectory = await mkdtemp(join(tmpdir(), 'runly-test-'));
+process.env.MEDIA_PATH = mediaDirectory;
+process.env.DATABASE_PATH = ':memory:';
+process.env.LOCAL_MODE = 'false';
+process.env.ADMIN_EMAIL = 'owner@example.test';
+process.env.INITIAL_CREDITS = '200';
+for (const key of [
+  'OPENAI_API_KEY',
+  'ANTHROPIC_API_KEY',
+  'GEMINI_API_KEY',
+  'RUNWAYML_API_SECRET',
+  'E2B_API_KEY',
+])
+  delete process.env[key];
+const { app } = await import('../server/app.js');
+const { db, one, run, safePath } = await import('../server/db.js');
+const { enqueue, cancelJob } = await import('../server/jobs.js');
+const owner = request.agent(app),
+  other = request.agent(app);
+let projectId: string;
+before(async () => {
+  await owner
+    .post('/api/auth/register')
+    .send({ name: 'Owner', email: 'owner@example.test', password: 'a secure testing password' })
+    .expect(201);
+  await other
+    .post('/api/auth/register')
+    .send({ name: 'Other', email: 'other@example.test', password: 'a different secure password' })
+    .expect(201);
+  const account = one('SELECT role FROM users WHERE email=?', 'owner@example.test')!;
+  assert.equal(
+    account.role,
+    'member',
+    'Public registration must never grant administrator access from an unverified email',
+  );
+  run('UPDATE users SET role=? WHERE email=?', 'admin', 'owner@example.test');
+});
+after(async () => {
+  db.close();
+  assert.ok(mediaDirectory.startsWith(join(tmpdir(), 'runly-test-')));
+  await rm(mediaDirectory, { recursive: true, force: true });
+});
+test('protected APIs require a session', async () => {
+  await request(app).get('/api/projects').expect(401);
+});
+test('session cookies are HttpOnly and SameSite', async () => {
+  const r = await request(app)
+    .post('/api/auth/login')
+    .send({ email: 'owner@example.test', password: 'a secure testing password' })
+    .expect(200);
+  const cookie = r.headers['set-cookie'][0];
+  assert.match(cookie, /HttpOnly/);
+  assert.match(cookie, /SameSite=Lax/);
+});
+test('rejects weak registration and invalid login', async () => {
+  await request(app)
+    .post('/api/auth/register')
+    .send({ name: 'x', email: 'bad@example.test', password: 'short' })
+    .expect(400);
+  await request(app)
+    .post('/api/auth/login')
+    .send({ email: 'owner@example.test', password: 'wrong' })
+    .expect(401);
+});
+test('rejects cross-origin mutations and unsafe content types', async () => {
+  await owner
+    .post('/api/projects')
+    .set('Origin', 'https://untrusted.example')
+    .send({ name: 'bad', kind: 'app' })
+    .expect(403);
+  await owner.post('/api/projects').type('form').send({ name: 'bad', kind: 'app' }).expect(415);
+});
+test('creates an actual template and stores its source', async () => {
+  const p = await owner
+    .post('/api/projects')
+    .send({ name: 'Portfolio', kind: 'app', templateId: 'portfolio' })
+    .expect(201);
+  projectId = p.body.id;
+  const files = await owner.get(`/api/projects/${projectId}/files`).expect(200);
+  assert.equal(files.body[0].path, 'index.html');
+  assert.match(files.body[0].content, /Objects with intention/);
+});
+test('another account cannot read or mutate a private project', async () => {
+  await other.get('/api/projects/' + projectId).expect(404);
+  await other.get(`/api/projects/${projectId}/files`).expect(404);
+  await other
+    .put(`/api/projects/${projectId}/files`)
+    .send({ path: 'attack.txt', content: 'no' })
+    .expect(404);
+  await other
+    .post(`/api/projects/${projectId}/jobs`)
+    .send({ kind: 'chat', prompt: 'read private files' })
+    .expect(404);
+});
+test('files persist and unsafe paths are rejected', async () => {
+  await owner
+    .put(`/api/projects/${projectId}/files`)
+    .send({ path: 'src/test.ts', content: 'export const answer = 42;' })
+    .expect(200);
+  const files = await owner.get(`/api/projects/${projectId}/files`).expect(200);
+  assert.equal(
+    files.body.find((f: any) => f.path === 'src/test.ts').content,
+    'export const answer = 42;',
+  );
+  for (const path of ['../secret', '.env', '/etc/passwd', 'C:\\file', 'src/../../file', 'x\u0000'])
+    assert.throws(() => safePath(path));
+});
+test('missing provider fails before credits or jobs change', async () => {
+  const before = await owner.get('/api/usage');
+  await owner
+    .post(`/api/projects/${projectId}/jobs`)
+    .send({ kind: 'chat', prompt: 'Hello' })
+    .expect(503);
+  const after = await owner.get('/api/usage');
+  assert.equal(after.body.balance, before.body.balance);
+  const jobs = await owner.get(`/api/projects/${projectId}/jobs`);
+  assert.equal(jobs.body.length, 0);
+});
+test('viewer permissions prevent writes; editors can save; revocation takes effect', async () => {
+  await owner
+    .post(`/api/projects/${projectId}/members`)
+    .send({ email: 'other@example.test', role: 'viewer' })
+    .expect(200);
+  await other.get(`/api/projects/${projectId}/files`).expect(200);
+  await other.put(`/api/projects/${projectId}/files`).send({ path: 'x', content: 'x' }).expect(403);
+  await owner
+    .post(`/api/projects/${projectId}/members`)
+    .send({ email: 'other@example.test', role: 'editor' })
+    .expect(200);
+  await other
+    .put(`/api/projects/${projectId}/files`)
+    .send({ path: 'shared.md', content: 'Shared work' })
+    .expect(200);
+  await other.delete(`/api/projects/${projectId}`).send({}).expect(403);
+  const user = one('SELECT id FROM users WHERE email=?', 'other@example.test')!;
+  await owner.delete(`/api/projects/${projectId}/members/${user.id}`).send({}).expect(200);
+  await other.get(`/api/projects/${projectId}`).expect(404);
+});
+test('credit reservations are atomic and queued refunds are idempotent', () => {
+  process.env.OPENAI_API_KEY = 'test-only-not-a-real-key';
+  const user = one('SELECT * FROM users WHERE email=?', 'owner@example.test')!;
+  const before = user.credits;
+  const job = enqueue(user, projectId, 'chat', 'test', { model: 'balanced' });
+  assert.equal(one('SELECT credits FROM users WHERE id=?', user.id)!.credits, before - 10);
+  assert.throws(
+    () => enqueue(user, projectId, 'chat', 'duplicate', { model: 'balanced' }),
+    /active run/,
+  );
+  cancelJob(job);
+  cancelJob(job);
+  assert.equal(one('SELECT credits FROM users WHERE id=?', user.id)!.credits, before);
+  run('UPDATE users SET credits=0 WHERE id=?', user.id);
+  assert.throws(
+    () => enqueue(user, projectId, 'chat', 'no balance', { model: 'balanced' }),
+    /10 credits/,
+  );
+  run('UPDATE users SET credits=? WHERE id=?', before, user.id);
+  delete process.env.OPENAI_API_KEY;
+});
+test('only administrators can grant credits', async () => {
+  const user = one('SELECT id FROM users WHERE email=?', 'other@example.test')!;
+  await other
+    .post('/api/admin/credits')
+    .send({ userId: user.id, amount: 50, reason: 'test' })
+    .expect(403);
+  await owner
+    .post('/api/admin/credits')
+    .send({ userId: user.id, amount: 50, reason: 'Testing allowance' })
+    .expect(200);
+  assert.equal(one('SELECT credits FROM users WHERE id=?', user.id)!.credits, 250);
+  await owner
+    .post('/api/admin/credits')
+    .send({ userId: user.id, amount: -50, reason: 'test' })
+    .expect(400);
+});
+test('billing webhook rejects unsigned payloads without side effects', async () => {
+  await request(app).post('/api/billing/webhook').send({ type: 'invoice.paid' }).expect(503);
+});
+test('password changes revoke previous sessions', async () => {
+  const old = request.agent(app);
+  await old
+    .post('/api/auth/login')
+    .send({ email: 'other@example.test', password: 'a different secure password' })
+    .expect(200);
+  await other
+    .post('/api/me/password')
+    .send({ current: 'a different secure password', password: 'replacement secure password' })
+    .expect(200);
+  await old.get('/api/me').expect(401);
+  await other.get('/api/me').expect(200);
+});
+test('archive and restore preserve project files', async () => {
+  await owner
+    .patch('/api/projects/' + projectId)
+    .send({ archived: true })
+    .expect(200);
+  assert.equal((await owner.get('/api/projects')).body.length, 0);
+  assert.equal((await owner.get('/api/projects?archived=true')).body.length, 1);
+  await owner
+    .patch('/api/projects/' + projectId)
+    .send({ archived: false })
+    .expect(200);
+  assert.ok((await owner.get(`/api/projects/${projectId}/files`)).body.length > 0);
+});
+test('HTML preview is authorized and remains sandboxed even when opened directly', async () => {
+  const response = await owner.get(`/api/projects/${projectId}/preview`).expect(200);
+  assert.match(response.headers['content-security-policy'], /sandbox allow-scripts/);
+  assert.match(response.headers['content-security-policy'], /connect-src 'none'/);
+  assert.doesNotMatch(response.headers['content-security-policy'], /allow-same-origin/);
+  await other.get(`/api/projects/${projectId}/preview`).expect(404);
+});
+test('PNG reference upload is private and rejects other file formats', async () => {
+  await owner
+    .post(`/api/projects/${projectId}/reference`)
+    .send({ name: 'invalid.png', base64: Buffer.from('not a png').toString('base64') })
+    .expect(400);
+  const png =
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aB9sAAAAASUVORK5CYII=';
+  const result = await owner
+    .post(`/api/projects/${projectId}/reference`)
+    .send({ name: 'reference.png', base64: png })
+    .expect(201);
+  await owner.get('/api/media/' + result.body.id).expect(200);
+  await other.get('/api/media/' + result.body.id).expect(404);
+  const job = one('SELECT result FROM jobs WHERE id=?', result.body.id)!;
+  assert.equal(JSON.parse(job.result).source, 'upload');
+});
+test('daily generation cap prevents reservations without taking credits', () => {
+  process.env.OPENAI_API_KEY = 'test-only';
+  process.env.DAILY_CREDIT_LIMIT = '1';
+  const user = one('SELECT * FROM users WHERE email=?', 'owner@example.test')!;
+  assert.throws(
+    () => enqueue(user, projectId, 'chat', 'test', { model: 'balanced' }),
+    /daily generation limit/,
+  );
+  assert.equal(one('SELECT credits FROM users WHERE id=?', user.id)!.credits, user.credits);
+  delete process.env.OPENAI_API_KEY;
+  delete process.env.DAILY_CREDIT_LIMIT;
+});
+test('signed Stripe invoice is applied once and cancellation removes premium access', async () => {
+  process.env.STRIPE_SECRET_KEY = 'sk_test_not_a_real_key';
+  process.env.STRIPE_WEBHOOK_SECRET = 'whsec_test_only';
+  process.env.STRIPE_STUDIO_PRICE_ID = 'price_studio';
+  const user = one('SELECT * FROM users WHERE email=?', 'owner@example.test')!;
+  run('UPDATE users SET stripe_customer=? WHERE id=?', 'cus_test', user.id);
+  const stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
+  const send = async (body: unknown) => {
+    const payload = JSON.stringify(body);
+    const signature = stripe.webhooks.generateTestHeaderString({
+      payload,
+      secret: process.env.STRIPE_WEBHOOK_SECRET!,
+    });
+    return request(app)
+      .post('/api/billing/webhook')
+      .set('content-type', 'application/json')
+      .set('stripe-signature', signature)
+      .send(payload);
+  };
+  const invoice = {
+    id: 'evt_paid',
+    type: 'invoice.paid',
+    data: {
+      object: {
+        id: 'in_test',
+        customer: 'cus_test',
+        amount_paid: 2000,
+        lines: { data: [{ pricing: { price_details: { price: 'price_studio' } } }] },
+      },
+    },
+  };
+  assert.equal((await send(invoice)).status, 200);
+  assert.equal((await send(invoice)).status, 200);
+  assert.equal(one('SELECT credits FROM users WHERE id=?', user.id)!.credits, user.credits + 5000);
+  assert.equal(one('SELECT plan FROM users WHERE id=?', user.id)!.plan, 'studio');
+  await request(app).post('/api/billing/webhook').send(invoice).expect(400);
+  assert.equal(
+    (
+      await send({
+        id: 'evt_deleted',
+        type: 'customer.subscription.deleted',
+        data: { object: { customer: 'cus_test' } },
+      })
+    ).status,
+    200,
+  );
+  assert.equal(one('SELECT plan FROM users WHERE id=?', user.id)!.plan, 'free');
+  delete process.env.STRIPE_SECRET_KEY;
+  delete process.env.STRIPE_WEBHOOK_SECRET;
+  delete process.env.STRIPE_STUDIO_PRICE_ID;
+});

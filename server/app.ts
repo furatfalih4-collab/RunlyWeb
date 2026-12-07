@@ -1,0 +1,567 @@
+import express, { type Request, type Response, type NextFunction } from 'express';
+import helmet from 'helmet';
+import cookieParser from 'cookie-parser';
+import rateLimit from 'express-rate-limit';
+import { z, ZodError } from 'zod';
+import { resolve, join } from 'node:path';
+import { existsSync } from 'node:fs';
+import { mkdir, writeFile } from 'node:fs/promises';
+import { all, one, run, id, transaction, safePath, audit } from './db.js';
+import {
+  auth,
+  localMode,
+  publicUser,
+  hashPassword,
+  checkPassword,
+  setSession,
+  logout,
+  access,
+  grantCredits,
+} from './auth.js';
+import { providerStatuses, models, plans, operationCredits } from './registry.js';
+import { enqueue, cancelJob, mediaPath } from './jobs.js';
+import { templates } from './templates.js';
+import { approvedSkills, toolRegistry } from './agent.js';
+import { webhook, stripeClient } from './billing.js';
+export const app = express();
+app.disable('x-powered-by');
+app.use(
+  helmet({
+    contentSecurityPolicy: {
+      directives: {
+        defaultSrc: ["'self'"],
+        scriptSrc: ["'self'"],
+        styleSrc: ["'self'", "'unsafe-inline'"],
+        fontSrc: ["'self'"],
+        imgSrc: ["'self'", 'data:', 'blob:'],
+        mediaSrc: ["'self'", 'blob:'],
+        frameSrc: ["'self'", 'blob:'],
+        connectSrc: ["'self'"],
+        upgradeInsecureRequests: process.env.NODE_ENV === 'production' ? [] : null,
+      },
+    },
+    crossOriginEmbedderPolicy: false,
+  }),
+);
+app.get('/api/health', (_req, res) => res.json({ status: 'ok', service: 'runly' }));
+app.post('/api/billing/webhook', express.raw({ type: 'application/json', limit: '1mb' }), webhook);
+app.use(express.json({ limit: '3mb' }));
+app.use(cookieParser());
+app.use(
+  '/api',
+  rateLimit({ windowMs: 60000, limit: 240, standardHeaders: 'draft-8', legacyHeaders: false }),
+);
+app.use('/api', (req, res, next) => {
+  if (localMode && !['127.0.0.1', 'localhost', '[::1]'].includes(req.hostname)) {
+    res.status(403).json({ error: 'Local workspace requires a loopback hostname' });
+    return;
+  }
+  const origin = req.headers.origin;
+  const allowed = new Set([
+    process.env.APP_ORIGIN || 'http://localhost:5173',
+    ...(localMode
+      ? ['http://127.0.0.1:5173', 'http://localhost:3001', 'http://127.0.0.1:3001']
+      : []),
+  ]);
+  if (origin && !allowed.has(origin)) {
+    res.status(403).json({ error: 'This request came from an untrusted origin' });
+    return;
+  }
+  if (!['GET', 'HEAD', 'OPTIONS'].includes(req.method) && !req.is('application/json')) {
+    res.status(415).json({ error: 'Use application/json' });
+    return;
+  }
+  if (req.headers['sec-fetch-site'] === 'cross-site') {
+    res.status(403).json({ error: 'Cross-site requests are not allowed' });
+    return;
+  }
+  next();
+});
+const authLimit = rateLimit({
+  windowMs: 15 * 60000,
+  limit: 20,
+  standardHeaders: 'draft-8',
+  legacyHeaders: false,
+});
+const email = z
+  .email()
+  .max(254)
+  .transform((v) => v.toLowerCase().trim());
+app.post('/api/auth/register', authLimit, async (req, res) => {
+  const body = z
+    .object({
+      name: z.string().trim().min(1).max(80),
+      email,
+      password: z.string().min(12).max(128),
+    })
+    .parse(req.body);
+  if (one('SELECT id FROM users WHERE email=?', body.email))
+    throw Object.assign(new Error('An account with this email already exists'), { status: 409 });
+  const userId = id();
+  const password = await hashPassword(body.password);
+  run(
+    'INSERT INTO users(id,email,name,password,role,credits,created_at) VALUES(?,?,?,?,?,?,?)',
+    userId,
+    body.email,
+    body.name,
+    password,
+    'member',
+    Number(process.env.INITIAL_CREDITS || 0),
+    Date.now(),
+  );
+  setSession(res, userId);
+  res.status(201).json(publicUser(one('SELECT * FROM users WHERE id=?', userId)));
+});
+app.post('/api/auth/login', authLimit, async (req, res) => {
+  const body = z.object({ email, password: z.string().max(128) }).parse(req.body);
+  const user = one('SELECT * FROM users WHERE email=?', body.email);
+  const valid = await checkPassword(
+    body.password,
+    user?.password || '00000000000000000000000000000000:' + '00'.repeat(64),
+  );
+  if (!user || !valid)
+    throw Object.assign(new Error('Email or password is incorrect'), { status: 401 });
+  setSession(res, user.id);
+  res.json(publicUser(user));
+});
+app.post('/api/auth/logout', logout);
+app.use('/api', auth);
+app.get('/api/me', (req, res) => res.json({ user: req.user, localMode }));
+app.patch('/api/me', (req, res) => {
+  const body = z.object({ name: z.string().trim().min(1).max(80) }).parse(req.body);
+  run('UPDATE users SET name=? WHERE id=?', body.name, req.user.id);
+  res.json(publicUser(one('SELECT * FROM users WHERE id=?', req.user.id)));
+});
+app.post('/api/me/password', async (req, res) => {
+  const b = z
+    .object({ current: z.string().max(128), password: z.string().min(12).max(128) })
+    .parse(req.body);
+  const user = one('SELECT * FROM users WHERE id=?', req.user.id)!;
+  if (!user.password || !(await checkPassword(b.current, user.password)))
+    throw Object.assign(new Error('Current password is incorrect'), { status: 400 });
+  const hash = await hashPassword(b.password);
+  transaction(() => {
+    run('UPDATE users SET password=? WHERE id=?', hash, req.user.id);
+    run('DELETE FROM sessions WHERE user_id=?', req.user.id);
+  });
+  setSession(res, req.user.id);
+  res.json({ ok: true });
+});
+app.get('/api/config', (req, res) =>
+  res.json({
+    providers: providerStatuses(),
+    models: models.map((m) => ({
+      id: m.id,
+      tier: m.tier,
+      configured: !!process.env[m.key] && !!m.model,
+    })),
+    plans,
+    operationCredits,
+    skills: approvedSkills,
+    tools: toolRegistry.map((t) => ({ name: t.name, description: t.description })),
+    billing: providerStatuses().find((p) => p.id === 'stripe')!.configured,
+    plan: plans[req.user.plan as keyof typeof plans],
+  }),
+);
+app.get('/api/templates', (_req, res) => res.json(templates.map(({ files: _files, ...t }) => t)));
+app.get('/api/projects', (req, res) => {
+  const archived = req.query.archived === 'true' ? 1 : 0;
+  res.json(
+    all(
+      'SELECT DISTINCT p.* FROM projects p LEFT JOIN members m ON m.project_id=p.id WHERE (p.owner_id=? OR m.user_id=?) AND p.archived=? ORDER BY p.updated_at DESC LIMIT 200',
+      req.user.id,
+      req.user.id,
+      archived,
+    ),
+  );
+});
+const projectSchema = z.object({
+  name: z.string().trim().min(1).max(100),
+  kind: z.enum(['app', 'image', 'video', 'document', 'automation']),
+  description: z.string().max(4000).default(''),
+  templateId: z.string().optional(),
+});
+app.post('/api/projects', (req, res) => {
+  const b = projectSchema.parse(req.body);
+  if (one('SELECT COUNT(*) n FROM projects WHERE owner_id=?', req.user.id)!.n >= 200)
+    throw Object.assign(new Error('Your workspace has reached its 200-project limit'), {
+      status: 409,
+    });
+  const template = b.templateId ? templates.find((t) => t.id === b.templateId) : undefined;
+  if (b.templateId && !template)
+    throw Object.assign(new Error('Template not found'), { status: 404 });
+  const projectId = id();
+  transaction(() => {
+    const now = Date.now();
+    run(
+      'INSERT INTO projects(id,owner_id,name,kind,description,created_at,updated_at) VALUES(?,?,?,?,?,?,?)',
+      projectId,
+      req.user.id,
+      b.name,
+      template?.kind || b.kind,
+      b.description,
+      now,
+      now,
+    );
+    if (template)
+      for (const [path, content] of Object.entries(template.files))
+        run('INSERT INTO files VALUES(?,?,?,?)', projectId, path, content, now);
+  });
+  audit(req.user.id, 'project.create', projectId);
+  res.status(201).json(access(projectId, req.user.id));
+});
+app.get('/api/projects/:id', (req, res) => res.json(access(String(req.params.id), req.user.id)));
+app.patch('/api/projects/:id', (req, res) => {
+  const p = access(String(req.params.id), req.user.id, true);
+  const b = z
+    .object({
+      name: z.string().trim().min(1).max(100).optional(),
+      archived: z.boolean().optional(),
+    })
+    .parse(req.body);
+  run(
+    'UPDATE projects SET name=?,archived=?,updated_at=? WHERE id=?',
+    b.name || p.name,
+    b.archived === undefined ? p.archived : Number(b.archived),
+    Date.now(),
+    p.id,
+  );
+  res.json(access(p.id, req.user.id));
+});
+app.delete('/api/projects/:id', (req, res) => {
+  const p = access(String(req.params.id), req.user.id, true);
+  if (p.role !== 'owner')
+    throw Object.assign(new Error('Only the owner can delete this project'), { status: 403 });
+  if (
+    one("SELECT id FROM jobs WHERE project_id=? AND status IN ('queued','running','waiting')", p.id)
+  )
+    throw Object.assign(new Error('Finish active runs before deleting the project'), {
+      status: 409,
+    });
+  run('DELETE FROM projects WHERE id=?', p.id);
+  audit(req.user.id, 'project.delete', p.id);
+  res.json({ ok: true });
+});
+app.get('/api/projects/:id/files', (req, res) => {
+  access(String(req.params.id), req.user.id);
+  res.json(
+    all(
+      'SELECT path,content,updated_at FROM files WHERE project_id=? ORDER BY path',
+      String(req.params.id),
+    ),
+  );
+});
+app.get('/api/projects/:id/preview', (req, res) => {
+  const project = access(String(req.params.id), req.user.id);
+  const file =
+    one('SELECT content FROM files WHERE project_id=? AND path=?', project.id, 'index.html') ||
+    one(
+      "SELECT content FROM files WHERE project_id=? AND path LIKE '%.html' ORDER BY path LIMIT 1",
+      project.id,
+    );
+  if (!file) throw Object.assign(new Error('No HTML preview is available'), { status: 404 });
+  res.set({
+    'Content-Security-Policy':
+      "sandbox allow-scripts allow-forms; default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; font-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'",
+    'Cache-Control': 'no-store',
+    'X-Content-Type-Options': 'nosniff',
+  });
+  res.type('html').send(file.content);
+});
+app.put('/api/projects/:id/files', (req, res) => {
+  const p = access(String(req.params.id), req.user.id, true);
+  const b = z.object({ path: z.string(), content: z.string().max(200000) }).parse(req.body);
+  safePath(b.path);
+  const usage = one(
+    'SELECT COUNT(*) n,COALESCE(SUM(length(content)),0) bytes FROM files WHERE project_id=? AND path<>?',
+    p.id,
+    b.path,
+  )!;
+  if (usage.n >= 200 || usage.bytes + b.content.length > 2000000)
+    throw Object.assign(new Error('Project file limit reached'), { status: 413 });
+  run(
+    'INSERT INTO files VALUES(?,?,?,?) ON CONFLICT(project_id,path) DO UPDATE SET content=excluded.content,updated_at=excluded.updated_at',
+    p.id,
+    b.path,
+    b.content,
+    Date.now(),
+  );
+  run('UPDATE projects SET updated_at=? WHERE id=?', Date.now(), p.id);
+  res.json({ ok: true });
+});
+app.delete('/api/projects/:id/files', (req, res) => {
+  const p = access(String(req.params.id), req.user.id, true);
+  const b = z.object({ path: z.string() }).parse(req.body);
+  safePath(b.path);
+  run('DELETE FROM files WHERE project_id=? AND path=?', p.id, b.path);
+  res.json({ ok: true });
+});
+app.get('/api/projects/:id/messages', (req, res) => {
+  access(String(req.params.id), req.user.id);
+  res.json(
+    all('SELECT * FROM messages WHERE project_id=? ORDER BY created_at', String(req.params.id)),
+  );
+});
+app.get('/api/projects/:id/jobs', (req, res) => {
+  access(String(req.params.id), req.user.id);
+  res.json(
+    all(
+      'SELECT * FROM jobs WHERE project_id=? ORDER BY created_at DESC LIMIT 100',
+      String(req.params.id),
+    ),
+  );
+});
+app.post('/api/projects/:id/reference', async (req, res) => {
+  const p = access(String(req.params.id), req.user.id, true);
+  const body = z
+    .object({ name: z.string().min(1).max(200), base64: z.string().max(2800000) })
+    .parse(req.body);
+  const bytes = Buffer.from(body.base64, 'base64');
+  if (
+    bytes.length > 2_000_000 ||
+    bytes.length < 24 ||
+    !bytes.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))
+  )
+    throw Object.assign(new Error('Choose a PNG image smaller than 2 MB'), { status: 400 });
+  const width = bytes.readUInt32BE(16),
+    height = bytes.readUInt32BE(20);
+  if (!width || !height || width > 8192 || height > 8192)
+    throw Object.assign(new Error('Image dimensions must be between 1 and 8192 pixels'), {
+      status: 400,
+    });
+  if (one('SELECT COUNT(*) n FROM jobs WHERE project_id=?', p.id)!.n >= 500)
+    throw Object.assign(new Error('Project media limit reached'), { status: 409 });
+  const jobId = id();
+  await mkdir(mediaPath, { recursive: true });
+  await writeFile(join(mediaPath, jobId + '.png'), bytes);
+  run(
+    'INSERT INTO jobs(id,project_id,user_id,kind,status,prompt,config,result,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?)',
+    jobId,
+    p.id,
+    req.user.id,
+    'image',
+    'completed',
+    'Reference: ' + body.name,
+    '{}',
+    JSON.stringify({ url: '/api/media/' + jobId, extension: 'png', source: 'upload' }),
+    Date.now(),
+    Date.now(),
+  );
+  res.status(201).json({ id: jobId });
+});
+app.post('/api/projects/:id/jobs', (req, res) => {
+  const p = access(String(req.params.id), req.user.id, true);
+  const b = z
+    .object({
+      kind: z.enum(['chat', 'agent', 'image', 'video']),
+      prompt: z.string().trim().min(1).max(16000),
+      config: z
+        .object({
+          model: z.string().optional(),
+          allowExecution: z.boolean().optional(),
+          ratio: z.enum(['square', 'portrait', 'landscape']).optional(),
+          referenceJobId: z.string().uuid().optional(),
+        })
+        .default({}),
+    })
+    .parse(req.body);
+  res.status(202).json(enqueue(req.user, p.id, b.kind, b.prompt, b.config));
+});
+app.get('/api/jobs/:id/events', (req, res) => {
+  const job = one('SELECT * FROM jobs WHERE id=?', String(req.params.id));
+  if (!job) throw Object.assign(new Error('Run not found'), { status: 404 });
+  access(job.project_id, req.user.id);
+  let cursor = Math.max(0, Number(req.query.after) || 0);
+  res.set({
+    'Content-Type': 'text/event-stream',
+    'Cache-Control': 'no-cache',
+    Connection: 'keep-alive',
+  });
+  res.flushHeaders();
+  const send = () => {
+    try {
+      access(job.project_id, req.user.id);
+    } catch {
+      res.end();
+      return;
+    }
+    for (const e of all(
+      'SELECT * FROM events WHERE job_id=? AND id>? ORDER BY id LIMIT 500',
+      job.id,
+      cursor,
+    )) {
+      res.write(`id: ${e.id}\ndata: ${JSON.stringify(e)}\n\n`);
+      cursor = e.id;
+    }
+    const current = one('SELECT status FROM jobs WHERE id=?', job.id);
+    if (!current || ['completed', 'failed', 'cancelled'].includes(current.status)) {
+      res.write('event: end\ndata: {}\n\n');
+      res.end();
+    } else res.write(': keepalive\n\n');
+  };
+  const interval = setInterval(send, 1000);
+  res.on('close', () => clearInterval(interval));
+  send();
+});
+app.post('/api/jobs/:id/cancel', (req, res) => {
+  const job = one('SELECT * FROM jobs WHERE id=?', String(req.params.id));
+  if (!job) throw Object.assign(new Error('Run not found'), { status: 404 });
+  access(job.project_id, req.user.id, true);
+  cancelJob(job);
+  res.json({ ok: true });
+});
+app.get('/api/media/:id', (req, res) => {
+  const job = one('SELECT * FROM jobs WHERE id=? AND status=?', String(req.params.id), 'completed');
+  if (!job) throw Object.assign(new Error('Media not found'), { status: 404 });
+  access(job.project_id, req.user.id);
+  const result = JSON.parse(job.result || '{}');
+  if (!['png', 'mp4'].includes(result.extension))
+    throw Object.assign(new Error('Media not found'), { status: 404 });
+  res.set('Cache-Control', 'private, max-age=3600');
+  res.sendFile(join(mediaPath, job.id + '.' + result.extension));
+});
+app.get('/api/projects/:id/members', (req, res) => {
+  const p = access(String(req.params.id), req.user.id);
+  res.json(
+    all(
+      'SELECT u.id,u.name,u.email,m.role FROM members m JOIN users u ON u.id=m.user_id WHERE m.project_id=?',
+      p.id,
+    ),
+  );
+});
+app.post('/api/projects/:id/members', (req, res) => {
+  const p = access(String(req.params.id), req.user.id, true);
+  if (p.role !== 'owner')
+    throw Object.assign(new Error('Only the owner can manage access'), { status: 403 });
+  const b = z.object({ email, role: z.enum(['viewer', 'editor']) }).parse(req.body);
+  const user = one('SELECT id FROM users WHERE email=?', b.email);
+  if (!user)
+    throw Object.assign(new Error('This person needs a Runly account before you can add them'), {
+      status: 404,
+    });
+  if (user.id === req.user.id)
+    throw Object.assign(new Error('You already own this project'), { status: 409 });
+  run(
+    'INSERT INTO members VALUES(?,?,?) ON CONFLICT(project_id,user_id) DO UPDATE SET role=excluded.role',
+    p.id,
+    user.id,
+    b.role,
+  );
+  audit(req.user.id, 'member.add', p.id);
+  res.json({ ok: true });
+});
+app.delete('/api/projects/:id/members/:userId', (req, res) => {
+  const p = access(String(req.params.id), req.user.id, true);
+  if (p.role !== 'owner')
+    throw Object.assign(new Error('Only the owner can manage access'), { status: 403 });
+  run('DELETE FROM members WHERE project_id=? AND user_id=?', p.id, String(req.params.userId));
+  res.json({ ok: true });
+});
+app.get('/api/usage', (req, res) =>
+  res.json({
+    balance: req.user.credits,
+    plan: req.user.plan,
+    ledger: all(
+      'SELECT amount,reason,created_at FROM ledger WHERE user_id=? ORDER BY created_at DESC LIMIT 100',
+      req.user.id,
+    ),
+    usage: all(
+      'SELECT * FROM usage WHERE user_id=? ORDER BY created_at DESC LIMIT 100',
+      req.user.id,
+    ),
+  }),
+);
+app.post('/api/billing/checkout', async (req, res) => {
+  if (!process.env.STRIPE_STUDIO_PRICE_ID)
+    throw Object.assign(new Error('Subscriptions are not configured yet'), { status: 503 });
+  if (req.user.id === 'local')
+    throw Object.assign(new Error('Create an account before purchasing a subscription'), {
+      status: 400,
+    });
+  const stripe = stripeClient();
+  let user = one('SELECT * FROM users WHERE id=?', req.user.id)!;
+  if (!user.stripe_customer) {
+    const customer = await stripe.customers.create(
+      { email: user.email, name: user.name, metadata: { runly_user_id: user.id } },
+      { idempotencyKey: 'customer:' + user.id },
+    );
+    run('UPDATE users SET stripe_customer=? WHERE id=?', customer.id, user.id);
+    user = one('SELECT * FROM users WHERE id=?', user.id)!;
+  }
+  const origin = process.env.APP_ORIGIN!;
+  if (!origin) throw new Error('APP_ORIGIN is required for billing');
+  const session = await stripe.checkout.sessions.create({
+    mode: 'subscription',
+    customer: user.stripe_customer,
+    client_reference_id: user.id,
+    line_items: [{ price: process.env.STRIPE_STUDIO_PRICE_ID, quantity: 1 }],
+    success_url: origin + '/usage?checkout=complete',
+    cancel_url: origin + '/usage',
+  });
+  res.json({ url: session.url });
+});
+app.post('/api/billing/portal', async (req, res) => {
+  const user = one('SELECT stripe_customer FROM users WHERE id=?', req.user.id)!;
+  if (!user.stripe_customer)
+    throw Object.assign(new Error('No billing account is linked yet'), { status: 400 });
+  const session = await stripeClient().billingPortal.sessions.create({
+    customer: user.stripe_customer,
+    return_url: process.env.APP_ORIGIN + '/usage',
+  });
+  res.json({ url: session.url });
+});
+app.use('/api/admin', (req, res, next) => {
+  if (req.user.role !== 'admin') {
+    res.status(403).json({ error: 'Administrator access required' });
+    return;
+  }
+  next();
+});
+app.get('/api/admin', (_req, res) =>
+  res.json({
+    users: all(
+      'SELECT id,name,email,credits,plan,created_at FROM users ORDER BY created_at DESC LIMIT 200',
+    ),
+    jobs: all(
+      'SELECT id,kind,status,error,created_at FROM jobs ORDER BY created_at DESC LIMIT 100',
+    ),
+    costs: all(
+      'SELECT provider,SUM(input_tokens) input_tokens,SUM(output_tokens) output_tokens,SUM(cost_usd) cost_usd,SUM(CASE WHEN cost_usd IS NULL THEN 1 ELSE 0 END) unpriced FROM usage GROUP BY provider',
+    ),
+    audit: all('SELECT * FROM audit ORDER BY created_at DESC LIMIT 100'),
+  }),
+);
+app.post('/api/admin/credits', (req, res) => {
+  const b = z
+    .object({
+      userId: z.string(),
+      amount: z.number().int().min(1).max(100000),
+      reason: z.string().trim().min(3).max(200),
+    })
+    .parse(req.body);
+  if (!one('SELECT id FROM users WHERE id=?', b.userId))
+    throw Object.assign(new Error('Account not found'), { status: 404 });
+  transaction(() => {
+    grantCredits(b.userId, b.amount, b.reason, 'grant:' + id());
+    audit(req.user.id, 'credits.grant:' + b.amount, b.userId);
+  });
+  res.json({ ok: true });
+});
+app.use('/api', (_req, res) => res.status(404).json({ error: 'Endpoint not found' }));
+const clientPath = resolve('dist/client');
+if (existsSync(clientPath)) {
+  app.use(express.static(clientPath, { index: false }));
+  app.get('/{*path}', (_req, res) => res.sendFile(join(clientPath, 'index.html')));
+}
+app.use((error: any, _req: Request, res: Response, _next: NextFunction) => {
+  if (res.headersSent) return;
+  if (error instanceof ZodError) {
+    res.status(400).json({ error: error.issues.map((i) => i.message).join('; ') });
+    return;
+  }
+  const status = error.status || 500;
+  if (status === 500) console.error(JSON.stringify({ level: 'error', message: error.message }));
+  res.status(status).json({
+    error: status === 500 ? 'Something went wrong. Your saved work is safe' : error.message,
+  });
+});

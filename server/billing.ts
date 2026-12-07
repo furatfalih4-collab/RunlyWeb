@@ -1,0 +1,66 @@
+import Stripe from 'stripe';
+import type { Request, Response } from 'express';
+import { one, run, transaction } from './db.js';
+import { grantCredits } from './auth.js';
+import { plans } from './registry.js';
+export const stripeClient = () => {
+  if (!process.env.STRIPE_SECRET_KEY)
+    throw Object.assign(new Error('Billing is not configured'), { status: 503 });
+  return new Stripe(process.env.STRIPE_SECRET_KEY, { maxNetworkRetries: 1 });
+};
+export async function webhook(req: Request, res: Response) {
+  if (!process.env.STRIPE_WEBHOOK_SECRET) {
+    res.status(503).json({ error: 'Billing is not configured' });
+    return;
+  }
+  let event: Stripe.Event;
+  try {
+    event = stripeClient().webhooks.constructEvent(
+      req.body,
+      req.headers['stripe-signature'] as string,
+      process.env.STRIPE_WEBHOOK_SECRET,
+    );
+  } catch {
+    res.status(400).json({ error: 'Invalid webhook signature' });
+    return;
+  }
+  transaction(() => {
+    if (one('SELECT id FROM webhook_events WHERE id=?', event.id)) return;
+    const data = event.data.object as any;
+    if (event.type === 'checkout.session.completed' && data.mode === 'subscription') {
+      // The signed event confirms the session; entitlement is granted only by a paid invoice.
+      if (data.client_reference_id)
+        run(
+          'UPDATE users SET stripe_customer=? WHERE id=? AND (stripe_customer IS NULL OR stripe_customer=?)',
+          String(data.customer),
+          data.client_reference_id,
+          String(data.customer),
+        );
+    }
+    if (event.type === 'invoice.paid' && data.amount_paid > 0) {
+      const user = one('SELECT * FROM users WHERE stripe_customer=?', String(data.customer));
+      const matches = data.lines?.data?.some(
+        (line: any) =>
+          (line.pricing?.price_details?.price || line.price?.id) ===
+          process.env.STRIPE_STUDIO_PRICE_ID,
+      );
+      if (
+        user &&
+        matches &&
+        !one('SELECT id FROM ledger WHERE reference=?', 'invoice:' + data.id)
+      ) {
+        grantCredits(
+          user.id,
+          plans.studio.monthlyCredits,
+          'Subscription credits',
+          'invoice:' + data.id,
+        );
+        run('UPDATE users SET plan=? WHERE id=?', 'studio', user.id);
+      }
+    }
+    if (event.type === 'customer.subscription.deleted')
+      run('UPDATE users SET plan=? WHERE stripe_customer=?', 'free', String(data.customer));
+    run('INSERT INTO webhook_events VALUES(?,?)', event.id, Date.now());
+  });
+  res.json({ received: true });
+}
