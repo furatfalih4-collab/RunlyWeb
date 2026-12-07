@@ -6,3 +6,4 @@ data/
 !.env.example
 test-results/
 *.log
+.agents/skills/

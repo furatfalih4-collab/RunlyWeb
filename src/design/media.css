@@ -1,0 +1,122 @@
+.field-label {
+  margin-top: 28px;
+  font-size: 0.8125rem;
+}
+.field-label .select-wrap {
+  display: flex;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  margin-top: 4px;
+}
+.field-label select {
+  width: 100%;
+  padding: 12px;
+}
+.media-placeholder {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  text-align: center;
+  height: 100%;
+  min-height: 360px;
+  padding: 32px;
+}
+.media-placeholder > svg {
+  width: 40px;
+  height: 40px;
+  color: var(--muted);
+}
+.media-placeholder h3 {
+  font-size: 1.125rem;
+  font-weight: 400;
+}
+.media-placeholder p {
+  font-size: 0.875rem;
+  color: var(--muted);
+  max-width: 320px;
+}
+.generation-gallery {
+  overflow: auto;
+  flex: 1;
+  padding: 24px;
+}
+.generation {
+  border: 1px solid var(--line);
+  background: var(--surface);
+  border-radius: 12px;
+  overflow: hidden;
+  margin-bottom: 24px;
+}
+.generation > img,
+.generation > video {
+  display: block;
+  width: 100%;
+  max-height: 600px;
+  object-fit: contain;
+  background: var(--sidebar);
+}
+.generation > div {
+  padding: 20px;
+}
+.generation > div > p {
+  font-size: 0.875rem;
+  color: var(--secondary);
+}
+.generation > div > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  font-size: 0.6875rem;
+  color: var(--muted);
+  margin-top: 12px;
+}
+.generation-actions {
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+}
+.generation-actions .text-button {
+  font-size: 0.75rem;
+}
+.failed-generation {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 20px;
+  margin-bottom: 16px;
+}
+.failed-generation p {
+  font-size: 0.875rem;
+  color: var(--secondary);
+  margin: 12px 0;
+}
+.failed-generation small {
+  display: block;
+  line-height: 1.6;
+}
+.member-list {
+  margin-top: 24px;
+}
+.member-list > div {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  border-top: 1px solid var(--line);
+  padding: 16px 0;
+  font-size: 0.8125rem;
+}
+.member-list > div > span:first-child {
+  flex: 1;
+}
+.member-list small {
+  display: block;
+  margin-top: 4px;
+}
+.member-list > p {
+  font-size: 0.8125rem;
+  color: var(--muted);
+  border-top: 1px solid var(--line);
+  padding-top: 20px;
+}

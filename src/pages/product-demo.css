@@ -1,0 +1,225 @@
+.demo-intro {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 48px;
+  padding-bottom: 48px;
+}
+.demo-intro > p {
+  max-width: 330px;
+  font-size: 14px;
+  color: var(--secondary);
+}
+.demo-stage {
+  --demo-line: #353532;
+  --demo-text: #eeece5;
+  --demo-muted: #adaba3;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: #121212;
+  color: var(--demo-text);
+  color-scheme: dark;
+  transform-origin: 50% 15%;
+}
+.demo-toolbar,
+.demo-footer {
+  min-height: 60px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 20px;
+  gap: 12px;
+}
+.demo-project,
+.demo-views,
+.demo-choices {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.demo-project {
+  font-size: 13px;
+}
+.demo-project small {
+  font-size: 10px;
+  color: var(--demo-muted);
+  margin-left: 8px;
+}
+.demo-project .mark {
+  width: 22px;
+  height: 22px;
+  filter: invert(1);
+}
+.demo-views button,
+.demo-choices button {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px;
+  min-height: 32px;
+  border-radius: var(--radius-sm);
+  color: var(--demo-muted);
+  font-size: 11px;
+}
+.demo-views button[aria-pressed='true'],
+.demo-choices button[aria-pressed='true'] {
+  color: var(--demo-text);
+  background: #30302d;
+}
+.demo-views svg,
+.demo-choices svg,
+.demo-footer svg {
+  width: 14px;
+  height: 14px;
+}
+.demo-workbench {
+  display: grid;
+  grid-template-columns: 224px minmax(0, 1fr);
+}
+.demo-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  padding: 24px 20px;
+}
+.demo-controls label,
+.demo-control-group > p {
+  color: var(--demo-muted);
+  font-size: 11px;
+}
+.demo-controls input {
+  width: 100%;
+  color: var(--demo-text);
+  background: #21211f;
+  border-color: var(--demo-line);
+  padding: 9px;
+}
+.demo-controls .button {
+  margin-top: 12px;
+  font-size: 11px;
+  min-height: 34px;
+  color: var(--demo-text);
+  border-color: var(--demo-line);
+}
+.demo-control-group > p {
+  margin-bottom: 8px;
+}
+.demo-swatch {
+  width: 10px;
+  height: 10px;
+  border: 1px solid #77756d;
+  border-radius: 2px;
+}
+.demo-swatch-paper {
+  background: #eeece5;
+}
+.demo-swatch-ink {
+  background: #20201e;
+}
+.demo-status {
+  font: 10px var(--font-code);
+  margin-top: auto;
+  color: var(--demo-muted);
+}
+.demo-canvas {
+  min-width: 0;
+  min-height: 420px;
+  display: grid;
+  place-items: stretch center;
+  background: #211f1e;
+}
+.demo-canvas iframe {
+  min-height: 420px;
+  width: 100%;
+  max-width: 100%;
+  border: 0;
+  background: #eeece5;
+  transition: width var(--motion-slow) var(--ease);
+}
+.demo-phone iframe {
+  width: 390px;
+}
+.demo-canvas pre {
+  margin: 0;
+  width: 100%;
+  max-height: 420px;
+  padding: 24px;
+  overflow: auto;
+  color: var(--demo-text);
+  background: #201f1e;
+}
+.demo-canvas pre code {
+  font: 12px/1.65 var(--font-code);
+}
+.demo-stage .icon-button,
+.demo-footer .text-button {
+  color: var(--demo-muted);
+}
+.demo-footer .button.primary {
+  color: #20201e;
+  background: #eeece5;
+  border-color: transparent;
+}
+.demo-footer .button.primary:hover {
+  background: #eeece5;
+}
+@media (max-width: 760px) {
+  .demo-intro {
+    display: grid;
+    gap: 20px;
+    padding-bottom: 28px;
+  }
+  .demo-intro > p {
+    font-size: 13px;
+  }
+  .demo-workbench {
+    display: flex;
+    flex-direction: column;
+  }
+  .demo-toolbar,
+  .demo-footer {
+    padding: 8px 12px;
+  }
+  .demo-project {
+    font-size: 11px;
+    gap: 4px;
+  }
+  .demo-project small {
+    display: none;
+  }
+  .demo-toolbar .demo-views {
+    gap: 3px;
+  }
+  .demo-views button {
+    font-size: 10px;
+    padding: 6px;
+  }
+  .demo-controls {
+    padding: 16px;
+    gap: 16px;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  .demo-controls form {
+    grid-column: 1/-1;
+  }
+  .demo-controls .button {
+    margin-top: 8px;
+  }
+  .demo-status {
+    grid-column: 1/-1;
+  }
+  .demo-canvas,
+  .demo-canvas iframe {
+    min-height: 360px;
+  }
+  .demo-footer .button {
+    min-height: 34px;
+    padding: 8px 10px;
+    font-size: 11px;
+  }
+  .demo-footer .text-button {
+    font-size: 10px;
+  }
+}

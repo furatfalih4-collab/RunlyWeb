@@ -1,0 +1,96 @@
+:root {
+  --ink-0: #090909;
+  --ink-1: #111111;
+  --ink-2: #181818;
+  --ink-3: #212121;
+  --ink-4: #2b2b2a;
+  --ink-5: #3b3b39;
+  --paper-0: #ffffff;
+  --paper-1: #faf9f6;
+  --paper-2: #f1f0eb;
+  --paper-3: #e5e3dc;
+  --paper-4: #d3d0c8;
+  --bg: var(--ink-2);
+  --sidebar: var(--ink-1);
+  --surface: #1c1c1c;
+  --raised: var(--ink-4);
+  --hover: #30302f;
+  --line: #353533;
+  --soft-line: #292928;
+  --text: #f0eee8;
+  --secondary: #b4b2ab;
+  --muted: #96948d;
+  --button: #eeece5;
+  --button-text: #20201e;
+  --error: #ded3cc;
+  --good: #d1d0c8;
+  --app-accent: var(--text);
+  --app-selected: #2b2b29;
+  --app-primary: var(--button);
+  --focus: #b4b2ab;
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 16px;
+  --radius-field: 10px;
+  --radius-selector: 6px;
+  --color-base-100: var(--surface);
+  --color-base-200: var(--raised);
+  --color-base-300: var(--line);
+  --color-base-content: var(--text);
+  --size-field: 0.25rem;
+  --size-selector: 0.25rem;
+  --border: 1px;
+  --depth: 0;
+  --noise: 0;
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --motion-fast: 140ms;
+  --motion-normal: 240ms;
+  --motion-slow: 480ms;
+  --font-ui: 'Geist Variable', sans-serif;
+  --font-code: 'Geist Mono Variable', monospace;
+  --shadow-menu: 0 8px 32px #0003;
+  --shadow-dialog: 0 24px 96px #0005;
+  color: var(--text);
+  background: var(--bg);
+  font-family: var(--font-ui);
+  font-size: 16px;
+  font-weight: 400;
+  font-synthesis: none;
+  color-scheme: dark;
+}
+:root[data-theme='light'] {
+  --bg: var(--paper-1);
+  --sidebar: var(--paper-2);
+  --surface: var(--paper-0);
+  --raised: #ebe9e3;
+  --hover: #e3e1d9;
+  --line: #d6d3cb;
+  --soft-line: #e7e4dd;
+  --text: #232321;
+  --secondary: #62615b;
+  --muted: #76736c;
+  --button: #262624;
+  --button-text: #faf9f6;
+  --error: #575049;
+  --good: #4c4d46;
+  --app-selected: #e3e1da;
+  --focus: #68655e;
+  --shadow-menu: 0 8px 32px #24211b12;
+  --shadow-dialog: 0 24px 96px #24211b26;
+  color-scheme: light;
+}
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --motion-fast: 0ms;
+    --motion-normal: 0ms;
+    --motion-slow: 0ms;
+  }
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

@@ -1,214 +1,174 @@
 import {
   createContext,
-  useCallback,
   useContext,
-  useEffect,
   useState,
+  useRef,
+  useEffect,
+  useCallback,
+  useLayoutEffect,
   lazy,
   Suspense,
   type ReactNode,
 } from 'react';
-import { Routes, Route, NavLink, Link, useLocation, useNavigate } from 'react-router-dom';
+import { Routes, Route, Link, NavLink, Navigate, useNavigate, useLocation } from 'react-router-dom';
 import {
   Plus,
+  SquarePen,
+  ChevronDown,
+  MoreHorizontal,
+  Clapperboard,
+  LayoutTemplate,
   Search,
   PanelLeftClose,
   PanelLeftOpen,
+  MessageSquare,
   FolderOpen,
-  Clapperboard,
-  LayoutTemplate,
+  Puzzle,
+  Link2,
   Settings2,
-  ChartNoAxesCombined,
   Sun,
   Moon,
   Menu,
   X,
   ShieldCheck,
   LogOut,
-  BookOpen,
+  CreditCard,
 } from 'lucide-react';
-import { api, post, ApiError } from './api';
-import { readIntent, saveIntent, clearIntent, type BuildIntent } from './intake';
-import type { User, Project } from '../shared/types';
-import { Mark, Modal, Loading, ErrorNotice } from './components';
-const Home = lazy(() => import('./pages/Library').then((module) => ({ default: module.Home })));
-const Projects = lazy(() =>
-  import('./pages/Library').then((module) => ({ default: module.Projects })),
-);
-const Templates = lazy(() =>
-  import('./pages/Library').then((module) => ({ default: module.Templates })),
-);
-const Studio = lazy(() => import('./pages/Library').then((module) => ({ default: module.Studio })));
-const Workspace = lazy(() =>
-  import('./pages/Workspace').then((module) => ({ default: module.Workspace })),
-);
-const Settings = lazy(() =>
-  import('./pages/Account').then((module) => ({ default: module.Settings })),
-);
-const Usage = lazy(() => import('./pages/Account').then((module) => ({ default: module.Usage })));
-const Admin = lazy(() => import('./pages/Account').then((module) => ({ default: module.Admin })));
-const Landing = lazy(() =>
-  import('./pages/Landing').then((module) => ({ default: module.Landing })),
-);
+import { gsap } from 'gsap';
+import { api, post } from './api';
+import { readIntent, saveIntent, clearIntent } from './intake';
+import type { User } from '../shared/types';
+import { Mark, Loading, ErrorNotice } from './components';
+import { initializeTelemetry, recordPage } from './telemetry';
+import './workspace-shell.css';
+const Landing = lazy(() => import('./pages/Landing').then((m) => ({ default: m.Landing })));
+const Workspace = lazy(() => import('./pages/Workspace').then((m) => ({ default: m.Workspace })));
+const Hub = lazy(() => import('./pages/Hub'));
+const Settings = lazy(() => import('./pages/Account').then((m) => ({ default: m.Settings })));
+const Usage = lazy(() => import('./pages/Account').then((m) => ({ default: m.Usage })));
+const Admin = lazy(() => import('./pages/Operations'));
+const Studio = lazy(() => import('./pages/Library').then((m) => ({ default: m.Studio })));
+const Templates = lazy(() => import('./pages/Library').then((m) => ({ default: m.Templates })));
 type Context = {
   user: User;
   localMode: boolean;
   config: any;
   refresh: () => Promise<void>;
   notify: (message: string) => void;
+  revision: number;
 };
 const AppContext = createContext<Context>(null!);
 export const useApp = () => useContext(AppContext);
 export function App() {
-  const location = useLocation();
-  const navigate = useNavigate();
-  const [session, setSession] = useState<{ user: User; localMode: boolean } | null>(null);
-  const [config, setConfig] = useState<any>(null);
-  const [loading, setLoading] = useState(true);
-  const [authError, setAuthError] = useState('');
-  const [toast, setToast] = useState('');
-  const [authMode, setAuthMode] = useState<'login' | 'signup' | null>(null);
-  const [starting, setStarting] = useState(false);
-  const [startError, setStartError] = useState('');
-  const refresh = useCallback(async () => {
-    try {
-      const session = await api('/session');
-      if (!session.user) {
-        setSession(null);
-        setConfig(null);
-        setAuthError('Sign in to continue');
-        return null;
-      }
-      const config = await api('/config');
-      setSession(session);
-      setConfig(config);
-      setAuthError('');
-      return session;
-    } catch (e) {
-      setAuthError((e as Error).message);
-      if (e instanceof ApiError && e.status === 401) setSession(null);
-      return null;
-    } finally {
-      setLoading(false);
-    }
+  const [session, setSession] = useState<{ user: User; localMode: boolean } | null>(null),
+    [config, setConfig] = useState<any>(null),
+    [loading, setLoading] = useState(true),
+    [error, setError] = useState(''),
+    [toast, setToast] = useState(''),
+    [busy, setBusy] = useState(false),
+    [revision, setRevision] = useState(0);
+  useLayoutEffect(() => {
+    document.documentElement.dataset.theme = localStorage.getItem('runly-theme') || 'dark';
   }, []);
-  async function launch(intent: BuildIntent) {
-    const result = await post('/projects/start', intent);
-    try {
-      clearIntent(sessionStorage);
-    } catch {
-      /* The server still deduplicates the intent. */
-    }
-    setAuthMode(null);
-    setMemoryIntent(null);
-    navigate('/project/' + result.project.id, {
-      state: { startError: result.runError },
-      replace: false,
-    });
-    await refresh();
-  }
-  async function start(prompt = '', kind: 'app' | 'automation' = 'app') {
-    if (starting) return;
-    setStarting(true);
-    setStartError('');
-    const intent: BuildIntent | null = prompt.trim()
-      ? { requestId: crypto.randomUUID(), prompt: prompt.trim(), kind }
-      : null;
-    try {
-      try {
-        if (intent) saveIntent(sessionStorage, intent);
-        else clearIntent(sessionStorage);
-      } catch {
-        /* In-memory intent below remains usable if browser storage is unavailable. */
-      }
-      setMemoryIntent(intent);
-      const account = await api('/session');
-      if (!account.user) {
-        setSession(null);
-        setAuthMode('signup');
-        return;
-      }
-      setSession(account);
-      if (intent) await launch(intent);
-      else navigate('/workspace');
-    } catch (error) {
-      if (error instanceof ApiError && error.status === 401) {
-        setSession(null);
-        setAuthMode('signup');
-      } else setStartError((error as Error).message);
-    } finally {
-      setStarting(false);
-    }
-  }
-  const [memoryIntent, setMemoryIntent] = useState<BuildIntent | null>(null);
-  async function authenticated() {
-    const account = await refresh();
-    if (!account) throw new Error('Could not load your account. Please try again');
-    let intent = memoryIntent;
-    try {
-      intent = readIntent(sessionStorage) || intent;
-    } catch {
-      /* Use the in-memory draft. */
-    }
-    if (intent) await launch(intent);
-    else {
-      setAuthMode(null);
-      if (location.pathname === '/') navigate('/workspace');
-    }
-  }
+  const navigate = useNavigate(),
+    location = useLocation();
+  const refresh = useCallback(async () => {
+    const s = await api('/session');
+    setSession(s.user ? s : null);
+    if (s.user) setConfig(await api('/config'));
+    setRevision((v) => v + 1);
+    setLoading(false);
+  }, []);
   useEffect(() => {
-    void refresh();
+    refresh().catch((e) => {
+      setError(e.message);
+      setLoading(false);
+    });
   }, [refresh]);
+  useEffect(() => {
+    if (session?.user) void initializeTelemetry(session.user.id).catch(() => {});
+  }, [session?.user.id]);
+  useEffect(() => {
+    if (session?.user) recordPage(location.pathname);
+  }, [location.pathname, session?.user.id]);
   useEffect(() => {
     document.title =
       location.pathname === '/'
-        ? 'Runly — Build the software. Start the business.'
-        : 'Runly — Your creation workspace';
+        ? 'Runly — Room to think. Tools to build.'
+        : 'Runly — Your workspace';
   }, [location.pathname]);
   useEffect(() => {
     if (toast) {
-      const timer = setTimeout(() => setToast(''), 4500);
-      return () => clearTimeout(timer);
+      const t = setTimeout(() => setToast(''), 4500);
+      return () => clearTimeout(t);
     }
   }, [toast]);
-  if (location.pathname === '/')
-    return (
-      <Suspense
-        fallback={
-          <div className="landing-loading" role="status">
-            Opening Runly
-          </div>
-        }
-      >
-        <Landing
-          signedIn={!!session}
-          busy={starting}
-          error={startError}
-          onStart={start}
-          onLogin={() => setAuthMode('login')}
-        />
-        {authMode && (
-          <Modal
-            title={authMode === 'signup' ? 'Start building with Runly' : 'Sign in to Runly'}
-            close={() => setAuthMode(null)}
-          >
-            <Auth embedded initialMode={authMode} refresh={authenticated} error="" />
-          </Modal>
-        )}
-      </Suspense>
-    );
+  async function enter() {
+    await refresh();
+    const intent = readIntent(sessionStorage);
+    if (intent) {
+      const result = await post('/projects/start', intent);
+      clearIntent(sessionStorage);
+      navigate('/chat/' + result.chat.id, {
+        replace: true,
+        state: { startError: result.runError, startMode: 'agent' },
+      });
+    } else navigate('/workspace', { replace: true });
+  }
+  async function start(prompt = '', kind: 'app' | 'automation' = 'app') {
+    setBusy(true);
+    setError('');
+    try {
+      if (prompt.trim())
+        saveIntent(sessionStorage, { requestId: crypto.randomUUID(), prompt: prompt.trim(), kind });
+      if (session) await enter();
+      else navigate('/signup');
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
   if (loading) return <Loading />;
-  if (!session) return <Auth refresh={authenticated} error={authError} />;
+  const authRoute = ['/login', '/signup'].includes(location.pathname);
+  if (!session) {
+    if (location.pathname === '/')
+      return (
+        <Suspense fallback={<Loading />}>
+          <Landing
+            signedIn={false}
+            busy={busy}
+            error={error}
+            onStart={start}
+            onLogin={() => navigate('/login')}
+          />
+        </Suspense>
+      );
+    if (!authRoute) return <Navigate to="/login" replace state={{ from: location.pathname }} />;
+    return (
+      <Auth
+        key={location.pathname}
+        register={location.pathname === '/signup'}
+        authenticated={enter}
+      />
+    );
+  }
+  if (location.pathname === '/' || authRoute) return <Navigate to="/workspace" replace />;
+  if (!config) return <Loading />;
   return (
-    <AppContext.Provider value={{ ...session, config, refresh, notify: setToast }}>
+    <AppContext.Provider value={{ ...session, config, refresh, notify: setToast, revision }}>
       <Shell>
         <Suspense fallback={<Loading />}>
           <Routes>
-            <Route path="/workspace" element={<Home />} />
-            <Route path="/projects" element={<Projects />} />
-            <Route path="/templates" element={<Templates />} />
+            <Route path="/workspace" element={<Hub section="new" />} />
+            <Route path="/chats" element={<Hub section="chats" />} />
+            <Route path="/projects" element={<Hub section="projects" />} />
+            <Route path="/project/:id" element={<Hub section="project" />} />
+            <Route path="/chat/:chatId" element={<Workspace />} />
+            <Route path="/plugins" element={<Hub section="plugins" />} />
+            <Route path="/connect" element={<Hub section="connect" />} />
             <Route path="/studio" element={<Studio />} />
-            <Route path="/project/:id" element={<Workspace />} />
+            <Route path="/templates" element={<Templates />} />
             <Route path="/settings" element={<Settings />} />
             <Route path="/usage" element={<Usage />} />
             <Route path="/admin" element={<Admin />} />
@@ -216,7 +176,7 @@ export function App() {
               path="*"
               element={
                 <div className="page">
-                  <h1>Page not found</h1>
+                  <h1>This page isn’t here</h1>
                   <Link to="/workspace">Open your workspace</Link>
                 </div>
               }
@@ -240,312 +200,481 @@ export function App() {
   );
 }
 function Shell({ children }: { children: ReactNode }) {
-  const { user, localMode } = useApp();
-  const [collapsed, setCollapsed] = useState(false);
-  const [mobile, setMobile] = useState(false);
-  const [search, setSearch] = useState(false);
-  const [help, setHelp] = useState(false);
-  const [theme, setTheme] = useState(() => localStorage.getItem('runly-theme') || 'dark');
-  const location = useLocation();
+  const { user, revision } = useApp(),
+    location = useLocation(),
+    navigate = useNavigate();
+  const [collapsed, setCollapsed] = useState(
+      () => localStorage.getItem('runly-sidebar') === 'collapsed',
+    ),
+    [mobile, setMobile] = useState(false),
+    [chats, setChats] = useState<any[]>([]),
+    [projects, setProjects] = useState<any[]>([]),
+    [theme, setTheme] = useState(() => localStorage.getItem('runly-theme') || 'dark');
+  const isChat = location.pathname.startsWith('/chat/');
+  const [narrow, setNarrow] = useState(() => matchMedia('(max-width:760px)').matches);
+  useEffect(() => {
+    const media = matchMedia('(max-width:760px)'),
+      change = () => setNarrow(media.matches);
+    media.addEventListener('change', change);
+    return () => media.removeEventListener('change', change);
+  }, []);
+  useEffect(() => {
+    Promise.all([api('/chats'), api('/projects')])
+      .then(([c, p]) => {
+        setChats(c);
+        setProjects(p);
+      })
+      .catch(() => {});
+  }, [revision, location.pathname]);
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
     localStorage.setItem('runly-theme', theme);
   }, [theme]);
   useEffect(() => {
     setMobile(false);
+    document
+      .querySelectorAll<HTMLDetailsElement>('.profile-menu[open]')
+      .forEach((d) => (d.open = false));
+    if (matchMedia('(prefers-reduced-motion:reduce)').matches) return;
+    const c = gsap.context(() => {
+      const t = gsap.timeline();
+      t.fromTo(
+        '.app-content > :first-child',
+        { opacity: 0, y: 10 },
+        { opacity: 1, y: 0, duration: 0.36, ease: 'power2.out', clearProps: 'all' },
+      ).fromTo(
+        '.hub-item,.plugin-card,.connection-card',
+        { opacity: 0, y: 8 },
+        { opacity: 1, y: 0, duration: 0.3, stagger: 0.04, clearProps: 'all' },
+        '-.2',
+      );
+    });
+    return () => c.revert();
   }, [location.pathname]);
   useEffect(() => {
-    const listener = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.key === 'k') {
-        e.preventDefault();
-        setSearch((v) => !v);
-      }
+    const nav = () => setMobile(true),
+      key = (e: KeyboardEvent) => {
+        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'j') {
+          e.preventDefault();
+          navigate('/workspace');
+        }
+        if (e.key === 'Escape') setMobile(false);
+      };
+    window.addEventListener('runly:nav', nav);
+    window.addEventListener('keydown', key);
+    return () => {
+      window.removeEventListener('runly:nav', nav);
+      window.removeEventListener('keydown', key);
     };
-    window.addEventListener('keydown', listener);
-    return () => window.removeEventListener('keydown', listener);
-  }, []);
-  const title = location.pathname.startsWith('/project/')
-    ? 'Project workspace'
-    : (
+  }, [navigate]);
+  function collapse() {
+    setCollapsed((v) => {
+      localStorage.setItem('runly-sidebar', v ? 'open' : 'collapsed');
+      return !v;
+    });
+  }
+  useLayoutEffect(() => {
+    if (matchMedia('(max-width:760px),(prefers-reduced-motion:reduce)').matches) return;
+    const c = gsap.context(() =>
+      gsap.fromTo(
+        '.runly-app',
+        { gridTemplateColumns: collapsed ? '252px minmax(0,1fr)' : '64px minmax(0,1fr)' },
         {
-          '/workspace': 'Overview',
-          '/projects': 'Projects',
-          '/studio': 'Creative studio',
-          '/templates': 'Starting points',
-          '/settings': 'Settings',
-          '/usage': 'Usage & billing',
-          '/admin': 'Administration',
-        } as Record<string, string>
-      )[location.pathname] || 'Workspace';
+          gridTemplateColumns: (collapsed ? '64px' : '252px') + ' minmax(0,1fr)',
+          duration: 0.3,
+          ease: 'power3.inOut',
+          clearProps: 'gridTemplateColumns',
+        },
+      ),
+    );
+    return () => c.revert();
+  }, [collapsed]);
   return (
-    <div className={'shell' + (collapsed ? ' collapsed' : '') + (mobile ? ' mobile-open' : '')}>
+    <div
+      className={
+        'runly-app' +
+        (collapsed ? ' compact' : '') +
+        (mobile ? ' nav-open' : '') +
+        (isChat ? ' conversation-route' : '')
+      }
+    >
       {mobile && (
         <button
+          className="app-scrim"
           aria-label="Close navigation"
-          className="mobile-backdrop"
           onClick={() => setMobile(false)}
         />
       )}
-      <aside className="sidebar">
-        <Link className="brand" to="/">
-          <Mark />
-          <span>Runly</span>
-        </Link>
-        <button className="sidebar-search" onClick={() => setSearch(true)}>
-          <Search />
-          <span>Search projects</span>
-          <kbd>⌘ K</kbd>
-        </button>
-        <NavLink to="/workspace" end className="new-project">
-          <Plus />
-          <span>Create something</span>
-        </NavLink>
-        <div className="nav-label">Workspace</div>
-        <nav>
-          <NavLink to="/projects">
-            <FolderOpen />
-            <span>Projects</span>
-          </NavLink>
-          <NavLink to="/studio">
-            <Clapperboard />
-            <span>Creative studio</span>
-          </NavLink>
-          <NavLink to="/templates">
-            <LayoutTemplate />
-            <span>Starting points</span>
-          </NavLink>
-        </nav>
-        <div className="sidebar-bottom">
-          <nav>
-            <NavLink to="/usage">
-              <ChartNoAxesCombined />
-              <span>Usage & billing</span>
-            </NavLink>
-            <NavLink to="/settings">
-              <Settings2 />
-              <span>Settings</span>
-            </NavLink>
-            {user.role === 'admin' && (
-              <NavLink to="/admin">
-                <ShieldCheck />
-                <span>Administration</span>
-              </NavLink>
-            )}
-          </nav>
-          <div className="account">
-            <div className="avatar">{user.name.charAt(0).toUpperCase()}</div>
-            <div>
-              <strong>{user.name}</strong>
-              <small>{localMode ? 'Local workspace' : 'Personal workspace'}</small>
-            </div>
+      <aside className="app-sidebar" aria-label="Workspace navigation" inert={narrow && !mobile}>
+        <div className="side-brand">
+          <Link className="brand" to="/workspace">
+            <Mark />
+            <span>Runly</span>
+          </Link>
+          <div>
+            <Link
+              className="icon-button"
+              to="/chats"
+              aria-label="Search conversations"
+              title="Search conversations"
+            >
+              <Search />
+            </Link>
             <button
-              className="icon-button sidebar-collapse"
-              aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-              onClick={() => setCollapsed((v) => !v)}
+              className="icon-button"
+              onClick={collapse}
+              aria-label={collapsed ? 'Expand navigation' : 'Collapse navigation'}
+              title={collapsed ? 'Expand navigation' : 'Collapse navigation'}
             >
               {collapsed ? <PanelLeftOpen /> : <PanelLeftClose />}
             </button>
           </div>
         </div>
-      </aside>
-      <div className="main-shell">
-        <header className="topbar">
-          <div>
-            <button
-              className="icon-button mobile-menu"
-              aria-label="Open navigation"
-              onClick={() => setMobile(true)}
+        <Link className="side-new" to="/workspace" title="New chat">
+          <SquarePen />
+          <span>New chat</span>
+        </Link>
+        <nav className="side-nav">
+          {[
+            [MessageSquare, 'Chats', '/chats'],
+            [FolderOpen, 'Projects', '/projects'],
+            [Puzzle, 'Plugins', '/plugins'],
+            [Link2, 'Connect', '/connect'],
+          ].map(([Icon, label, path]: any) => (
+            <NavLink key={path} to={path} title={label}>
+              <Icon />
+              <span>{label}</span>
+            </NavLink>
+          ))}
+        </nav>
+        <div className="side-history">
+          <div className="side-label">Projects</div>
+          {!projects.length && (
+            <Link className="side-empty" to="/projects">
+              Create a project
+            </Link>
+          )}
+          {projects.slice(0, 8).map((p) => (
+            <details
+              className="history-project"
+              key={p.id}
+              open={
+                chats.some((c) => c.project_id === p.id && location.pathname === '/chat/' + c.id) ||
+                undefined
+              }
             >
-              <Menu />
-            </button>
-            <span className="breadcrumb">Workspace</span>
-            <span className="crumb-separator">/</span>
-            <span>{title}</span>
-          </div>
-          <div>
-            <button className="text-button help-button" onClick={() => setHelp(true)}>
-              <BookOpen />
-              Quick guide
-            </button>
-            <span className="topbar-divider" />
+              <summary>
+                <FolderOpen />
+                <Link to={'/project/' + p.id}>{p.name}</Link>
+                <ChevronDown />
+              </summary>
+              <div>
+                {chats
+                  .filter((c) => c.project_id === p.id)
+                  .slice(0, 8)
+                  .map((c) => (
+                    <NavLink
+                      className="history-chat"
+                      to={'/chat/' + c.id}
+                      key={c.id}
+                      title={c.name}
+                    >
+                      {c.name}
+                    </NavLink>
+                  ))}
+                <button
+                  className="project-new-chat"
+                  onClick={async () => {
+                    try {
+                      const c = await post('/chats', { projectId: p.id });
+                      navigate('/chat/' + c.id);
+                    } catch (e) {
+                      alert((e as Error).message);
+                    }
+                  }}
+                >
+                  <Plus />
+                  New chat
+                </button>
+              </div>
+            </details>
+          ))}
+          <div className="side-label recents-label">Recents</div>
+          {!chats.filter((c) => c.is_workspace).length && (
+            <p className="side-empty">Your chats will appear here.</p>
+          )}
+          {chats
+            .filter((c) => c.is_workspace)
+            .slice(0, 30)
+            .map((c) => (
+              <NavLink className="history-chat" to={'/chat/' + c.id} key={c.id} title={c.name}>
+                {c.name}
+              </NavLink>
+            ))}
+        </div>
+        <div className="side-footer">
+          {user.role === 'admin' && (
+            <NavLink className="side-admin" to="/admin" title="Admin dashboard">
+              <ShieldCheck />
+              <span>Admin dashboard</span>
+              <small>Admin</small>
+            </NavLink>
+          )}
+          <details className="profile-menu">
+            <summary>
+              <div className="avatar">{user.name.charAt(0).toUpperCase()}</div>
+              <div>
+                <strong>{user.name}</strong>
+                <small>
+                  {user.plan === 'studio'
+                    ? 'Studio'
+                    : user.plan === 'local'
+                      ? 'Development'
+                      : 'Personal'}{' '}
+                  · {user.credits.toLocaleString()} credits
+                </small>
+              </div>
+              <MoreHorizontal />
+            </summary>
+            <div className="profile-popover">
+              <div className="profile-email">{user.email}</div>
+              <Link to="/settings">
+                <Settings2 />
+                Settings
+              </Link>
+              <Link to="/usage">
+                <CreditCard />
+                Usage & billing
+              </Link>
+              <Link to="/studio">
+                <Clapperboard />
+                Creative studio
+              </Link>
+              <Link to="/templates">
+                <LayoutTemplate />
+                Starting points
+              </Link>
+              <button onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}>
+                {theme === 'dark' ? <Sun /> : <Moon />}
+                {theme === 'dark' ? 'Light appearance' : 'Dark appearance'}
+              </button>
+              <SignOut />
+            </div>
+          </details>
+        </div>
+      </aside>
+      <div className="app-main" inert={narrow && mobile}>
+        {!isChat && (
+          <header className="app-topbar">
+            <div>
+              <button
+                className="icon-button mobile-menu"
+                aria-label="Open navigation"
+                onClick={() => setMobile(true)}
+              >
+                <Menu />
+              </button>
+              <span>
+                {(
+                  {
+                    '/workspace': 'Runly',
+                    '/chats': 'Chats',
+                    '/projects': 'Projects',
+                    '/plugins': 'Plugins',
+                    '/connect': 'Connect',
+                    '/settings': 'Settings',
+                    '/usage': 'Usage & billing',
+                    '/admin': 'Operations',
+                    '/studio': 'Creative studio',
+                    '/templates': 'Starting points',
+                  } as any
+                )[location.pathname] || 'Project'}
+              </span>
+            </div>
             <button
-              className="icon-button"
+              className="icon-button theme-button"
               aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
               onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
             >
               {theme === 'dark' ? <Sun /> : <Moon />}
             </button>
-          </div>
-        </header>
-        <main>{children}</main>
+          </header>
+        )}
+        <main className="app-content">{children}</main>
       </div>
-      {search && <SearchDialog close={() => setSearch(false)} />}
-      {help && (
-        <Modal title="Working in Runly" close={() => setHelp(false)}>
-          <div className="guide">
-            <p>
-              Start with a brief or a working file. Each project keeps its conversation, source
-              files, and generated media together.
-            </p>
-            <h3>Build and write</h3>
-            <p>
-              Choose a project, send a request, and review the saved files. Enable isolated
-              execution when you want the agent to install packages or run tests.
-            </p>
-            <h3>Images and video</h3>
-            <p>
-              Use Creative studio to generate an image or a five-second video. Completed images can
-              become references for edits or video generations.
-            </p>
-            <h3>Connect your tools</h3>
-            <p>
-              Settings shows which providers are configured. In this local workspace, add
-              credentials to the server’s environment file and restart the app.
-            </p>
-            <div className="shortcut">
-              <kbd>Ctrl</kbd>
-              <kbd>K</kbd>
-              <span>Search projects</span>
-            </div>
-          </div>
-        </Modal>
-      )}
     </div>
-  );
-}
-function SearchDialog({ close }: { close: () => void }) {
-  const [query, setQuery] = useState('');
-  const [projects, setProjects] = useState<Project[]>([]);
-  const [error, setError] = useState('');
-  const navigate = useNavigate();
-  useEffect(() => {
-    api<Project[]>('/projects')
-      .then(setProjects)
-      .catch((e) => setError(e.message));
-  }, []);
-  return (
-    <Modal title="Search projects" close={close}>
-      <div className="search-input">
-        <Search />
-        <input
-          autoFocus
-          placeholder="Search by name or brief"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-        />
-      </div>
-      {error && <ErrorNotice message={error} />}
-      <div className="search-results">
-        {projects
-          .filter((p) => (p.name + ' ' + p.description).toLowerCase().includes(query.toLowerCase()))
-          .map((p) => (
-            <button
-              key={p.id}
-              onClick={() => {
-                navigate('/project/' + p.id);
-                close();
-              }}
-            >
-              <FolderOpen />
-              <span>
-                {p.name}
-                <small>{p.kind}</small>
-              </span>
-            </button>
-          ))}
-        {projects.length === 0 && <p>No saved projects yet</p>}
-      </div>
-    </Modal>
   );
 }
 function Auth({
-  refresh,
-  error,
-  embedded = false,
-  initialMode = 'login',
+  register,
+  authenticated,
 }: {
-  refresh: () => Promise<unknown>;
-  error: string;
-  embedded?: boolean;
-  initialMode?: 'login' | 'signup';
+  register: boolean;
+  authenticated: () => Promise<void>;
 }) {
-  const [register, setRegister] = useState(initialMode === 'signup');
-  const [message, setMessage] = useState('');
-  const [busy, setBusy] = useState(false);
+  const authRoot = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (matchMedia('(prefers-reduced-motion:reduce)').matches) return;
+    const c = gsap.context(() => {
+      gsap
+        .timeline()
+        .from('.auth-world-copy h2', { y: 24, opacity: 0, duration: 0.7 })
+        .from(
+          '.auth-form-side form>*',
+          { y: 12, opacity: 0, duration: 0.45, stagger: 0.05 },
+          '-.5',
+        );
+    }, authRoot);
+    return () => c.revert();
+  }, []);
+  const [error, setError] = useState(''),
+    [busy, setBusy] = useState(false),
+    [verification, setVerification] = useState(false);
   return (
-    <div className={'auth-page' + (embedded ? ' embedded-auth' : '')}>
-      <Link to="/" className="brand">
-        <Mark />
-        <span>Runly</span>
-      </Link>
-      <form
-        onSubmit={async (e) => {
-          e.preventDefault();
-          setBusy(true);
-          setMessage('');
-          try {
-            const data = Object.fromEntries(new FormData(e.currentTarget));
-            await post(register ? '/auth/register' : '/auth/login', data);
-            await refresh();
-          } catch (e) {
-            setMessage((e as Error).message);
-          } finally {
-            setBusy(false);
-          }
-        }}
-      >
-        <p className="eyebrow">Your creation workspace</p>
-        <h1>{register ? 'Make room for your next idea.' : 'Pick up where you left off.'}</h1>
-        {register && (
-          <label>
-            Name
-            <input name="name" autoComplete="name" required maxLength={80} />
-          </label>
-        )}
-        <label>
-          Email
-          <input name="email" type="email" autoComplete="email" required />
-        </label>
-        <label>
-          Password
-          <input
-            name="password"
-            type="password"
-            autoComplete={register ? 'new-password' : 'current-password'}
-            minLength={register ? 12 : 1}
-            required
-          />
-          {register && <small>At least 12 characters</small>}
-        </label>
-        {(message || (error !== 'Sign in to continue' && error)) && (
-          <ErrorNotice message={message || error} />
-        )}
-        <button className="button primary" disabled={busy}>
-          {busy ? 'Please wait' : register ? 'Create account' : 'Sign in'}
-        </button>
-        <button type="button" className="text-button" onClick={() => setRegister(!register)}>
-          {register ? 'Already have an account? Sign in' : 'Create a Runly account'}
-        </button>
-        <p className="auth-note">
-          Projects, source files, and creative work.
-          <br />
-          All in the same place.
-        </p>
-      </form>
+    <div className="full-auth" ref={authRoot}>
+      <aside className="auth-world">
+        <Link to="/" className="brand">
+          <Mark />
+          <span>Runly</span>
+        </Link>
+        <div className="auth-world-copy">
+          <p>Your work has a home.</p>
+          <h2>
+            Every idea needs
+            <br />
+            somewhere to go.
+          </h2>
+          <span>
+            Your conversations, projects, and tools.
+            <br />
+            One workspace to keep moving.
+          </span>
+        </div>
+        <div className="auth-brand-imprint" aria-hidden="true">
+          <Mark large />
+        </div>
+        <div className="auth-world-bottom">From the first thought to the working thing.</div>
+      </aside>
+      <section className="auth-form-side">
+        <Link className="auth-back" to="/">
+          Runly home
+        </Link>
+        <form
+          onSubmit={async (e) => {
+            e.preventDefault();
+            setBusy(true);
+            setError('');
+            try {
+              const result = await post(
+                register ? '/auth/register' : '/auth/login',
+                Object.fromEntries(new FormData(e.currentTarget)),
+              );
+              if (result.verificationRequired) setVerification(true);
+              else await authenticated();
+            } catch (e) {
+              setError((e as Error).message);
+            } finally {
+              setBusy(false);
+            }
+          }}
+        >
+          <div className="auth-symbol">
+            <Mark />
+          </div>
+          <h1>
+            {verification
+              ? 'Check your email'
+              : register
+                ? 'Make space for your ideas.'
+                : 'Welcome back.'}
+          </h1>
+          <p>
+            {verification
+              ? 'Open the verification link, then return here to sign in.'
+              : register
+                ? 'Create your Runly account and start a conversation.'
+                : 'Sign in to your Runly workspace.'}
+          </p>
+          {!verification && (
+            <>
+              {register && (
+                <label>
+                  Your name
+                  <input
+                    className="daisy-input"
+                    name="name"
+                    autoComplete="name"
+                    required
+                    maxLength={80}
+                  />
+                </label>
+              )}
+              <label>
+                Email address
+                <input
+                  className="daisy-input"
+                  name="email"
+                  type="email"
+                  autoComplete="email"
+                  required
+                  maxLength={254}
+                />
+              </label>
+              <label>
+                Password
+                <input
+                  className="daisy-input"
+                  name="password"
+                  type="password"
+                  autoComplete={register ? 'new-password' : 'current-password'}
+                  minLength={register ? 12 : 1}
+                  maxLength={128}
+                  required
+                />
+                {register && <small>Use at least 12 characters.</small>}
+              </label>
+              {error && <ErrorNotice message={error} />}
+              <button className="daisy-btn auth-submit" disabled={busy}>
+                {busy ? 'Opening your workspace…' : register ? 'Create account' : 'Sign in'}
+              </button>
+            </>
+          )}
+          <p className="auth-switch">
+            {register ? 'Already have an account?' : 'New to Runly?'}{' '}
+            <Link to={register ? '/login' : '/signup'}>
+              {register ? 'Sign in' : 'Create an account'}
+            </Link>
+          </p>
+          <div className="auth-trust">
+            Your work stays in your account.
+            <br />
+            You decide what to share.
+          </div>
+        </form>
+      </section>
     </div>
   );
 }
-export function SignOut() {
+export function SignOut({ compact = false }: { compact?: boolean }) {
+  const [busy, setBusy] = useState(false);
   return (
     <button
-      className="button"
+      className={compact ? 'icon-button' : 'button'}
+      title="Sign out"
+      aria-label="Sign out"
+      disabled={busy}
       onClick={async () => {
-        await post('/auth/logout');
-        window.location.assign('/');
+        setBusy(true);
+        try {
+          await post('/auth/logout');
+          window.location.assign('/login');
+        } catch {
+          setBusy(false);
+        }
       }}
     >
       <LogOut />
-      Sign out
+      {!compact && 'Sign out'}
     </button>
   );
 }

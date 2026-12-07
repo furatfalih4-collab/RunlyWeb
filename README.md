@@ -11,7 +11,7 @@ npm ci
 npm run dev
 ```
 
-Open **http://127.0.0.1:5173**. The API runs on port 3001. Development defaults to a loopback-only local account; projects and files are saved in `data/runly.db`. The 1,000 local credits are a testing allowance, not a payment or provider balance. No AI outputs or production activity are fabricated.
+Open **http://127.0.0.1:5173**. The API runs on port 3001. Development uses full-page registration and sign-in; projects and files are saved in `data/runly.db`. Set `LOCAL_MODE=true` explicitly to access the original loopback-only development account. The 1,000 local credits are a testing allowance, not a payment or provider balance. No AI outputs or production activity are fabricated.
 
 Copy `.env.example` to `.env` to configure providers. Restart the API after changing credentials. The app does not need an AI key for project creation, templates, editing, previews, ZIP export, or account management.
 
@@ -20,13 +20,23 @@ Copy `.env.example` to `.env` to configure providers. Restart the API after chan
 - Responsive React workspace with supplied Runly branding, dark/light themes, project search, templates, and keyboard shortcuts.
 - Projects, conversations, source files, archiving, deletion, profile editing, sharing with registered accounts, and viewer/editor/owner authorization.
 - Isolated inline previews for self-contained HTML, Markdown rendering, text-file attachments, and ZIP exports.
-- Text streaming through OpenAI Responses, Anthropic Messages, and compatible Google, xAI, and Moonshot adapters. Model registry, product-facing model choices, premium gating, safe fallback before any streamed output, explicit provider errors, token records, and estimated text cost records.
+- Text streaming through OpenAI Responses, Anthropic Messages, and compatible Google, xAI, and Moonshot adapters. Server-managed model registry, premium gating, safe fallback before any streamed output, explicit provider errors, token records, and estimated text cost records.
 - A bounded 12-step coding agent with native tool-call transcripts, persistent file tools, a skills registry, and opt-in E2B execution. Commands run outside the API host; project files are checkpointed back into SQLite.
 - Real OpenAI image generation/editing, PNG reference uploads, and Runway text-to-video/image-to-video. Video tasks are persisted and polled; completed media is copied into private server storage.
 - Durable SQLite queue, atomic credit reservations, concurrency limits, queued-cancellation refunds, reconnectable event history, and conservative recovery after interrupted requests.
 - Scrypt passwords, hashed session tokens, HttpOnly cookies, origin checks, request validation, rate limits, server-side authorization, and production local-mode lockout.
 - Stripe Checkout, customer portal, signature-verified and deduplicated webhooks, paid-invoice credits, cancellation handling, and operator credit grants.
 - Administration for account balances, recent jobs, audit records, estimated provider costs, and explicitly unpriced records.
+
+## Workspace redesign
+
+The public marketing site and full-page login/signup routes are separated from the authenticated application. Signed-in visits to public entry routes redirect into the workspace. Existing histories migrate into chats within their original projects. New standalone chats have separate storage; project chats share only their own project’s brief and files.
+
+The application includes conversation search across names and history, rename/archive/delete, persistent drafts, project management, text attachments, file editing/export, media generation, a streamed execution timeline with tool outputs and file revisions, and server-authorized operations analytics. Plugins provide working project search, CSV summaries, and content drafts. Connect includes official OAuth adapters, encrypted token storage, refresh, permissions, disconnect, drafts, explicit publishing, and scheduling for supported account types. YouTube is channel identity only.
+
+Langfuse records workflow/model/tool traces and usage. PostHog captures product events; masked browser replay is opt-in. Sentry links exceptions to workflow/request IDs. Exporters require deployment credentials; unconfigured integrations never show a successful connection.
+
+See [workspace architecture, configuration, and verification](docs/workspace.md) for the exact deployment boundaries.
 
 ## Configure capabilities
 
@@ -42,7 +52,7 @@ Copy `.env.example` to `.env` to configure providers. Restart the API after chan
 | Billing                    | `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_STUDIO_PRICE_ID`, `APP_ORIGIN` |
 | Administrator account      | Register an account, then run `npm run admin -- account@example.com` on the server   |
 
-Keys are never sent to the browser or the code sandbox. Settings reports configuration presence; it does not claim that an untested key is valid. Pricing and credit allowances are centralized in `server/registry.ts`. If you override model names, update their cost rates there too.
+AI credentials are never sent to the browser or code sandbox. No provider management or configuration interface is exposed, including to administrators. Pricing and credit allowances are centralized in `server/registry.ts`. If you override model names, update their cost rates there too.
 
 Stripe's webhook endpoint is `/api/billing/webhook`. Subscribe to `checkout.session.completed`, `invoice.paid`, and `customer.subscription.deleted`. Set the Studio price to your own recurring price; no price or successful transaction is invented by this application. Test with Stripe's test mode before enabling live billing.
 
@@ -75,11 +85,11 @@ This is a substantial local implementation, not a verified public SaaS launch. S
 - Live provider generation, sandbox execution, and payment processing require credentials and have not been verified against paid accounts here.
 - Inline preview supports self-contained HTML and Markdown. Arbitrary framework dev-server previews and public app deployment are not implemented.
 - Terminal commands are agent tools in E2B, not a browser shell on the host. Snapshots persist UTF-8 source files, up to 200 files / 2 MB per project; dependency/build directories and secret files are excluded. ZIP export contains those durable sources.
-- Authentication currently supports email/password and session revocation. Email verification, password recovery mail, SSO, MFA, and Supabase authentication are not implemented.
+- Authentication supports existing email/password sessions and an optional server-side Supabase identity adapter with verified email and refreshed encrypted tokens. Existing data stays in SQLite; the tested Supabase schema/RLS migration is a deployment foundation, not an automatic database cutover.
 - The creative studio provides prompt-based image edits and image-to-video, not a timeline video editor. Higgsfield was evaluated but is not wired as a provider. Images and video are stored locally; S3/Supabase object storage is not implemented.
 - An ambiguous paid request is marked failed and held for review. It is not automatically charged again. Video task IDs survive restarts and continue polling. Provider polling errors are retained for operator review.
 - Image and some third-party model costs are marked unpriced. Infrastructure costs, automated margin reconciliation, tax, proration, disputes, and enterprise invoicing are not implemented.
-- Sharing is account-based. There are no public links or email invitation deliveries. Approved skills ship with the server; arbitrary remote skill installation and OAuth integrations are not exposed to agents.
+- Sharing is account-based. There are no public links or email invitation deliveries. Approved skills and plugin handlers ship with the server. OAuth connections are user-controlled; agents can create drafts but cannot authorize accounts or publish content.
 
 ## Architecture
 

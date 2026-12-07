@@ -24,7 +24,31 @@ import { enqueue, cancelJob, mediaPath } from './jobs.js';
 import { templates } from './templates.js';
 import { approvedSkills, toolRegistry } from './agent.js';
 import { webhook, stripeClient } from './billing.js';
+import { chatRouter, defaultChat } from './chats.js';
+import { pluginRouter } from './plugins.js';
+import { connectionRouter } from './connections.js';
+import {
+  supabaseEnabled,
+  supabaseLogin,
+  supabaseSignup,
+  verifySupabaseSession,
+} from './supabase.js';
+import { track, operations, captureError } from './telemetry.js';
+const telemetryOrigins = () =>
+  [process.env.POSTHOG_HOST || 'https://us.i.posthog.com', process.env.SENTRY_PUBLIC_DSN]
+    .filter(Boolean)
+    .flatMap((value) => {
+      try {
+        return [new URL(value!).origin];
+      } catch {
+        return [];
+      }
+    });
 export const app = express();
+app.use((req, res, next) => {
+  res.set('X-Request-ID', id());
+  next();
+});
 app.disable('x-powered-by');
 app.use(
   helmet({
@@ -37,7 +61,7 @@ app.use(
         imgSrc: ["'self'", 'data:', 'blob:'],
         mediaSrc: ["'self'", 'blob:'],
         frameSrc: ["'self'", 'blob:'],
-        connectSrc: ["'self'"],
+        connectSrc: ["'self'", ...telemetryOrigins()],
         upgradeInsecureRequests: process.env.NODE_ENV === 'production' ? [] : null,
       },
     },
@@ -72,7 +96,10 @@ app.use('/api', (req, res, next) => {
     res.status(415).json({ error: 'Use application/json' });
     return;
   }
-  if (req.headers['sec-fetch-site'] === 'cross-site') {
+  if (
+    req.headers['sec-fetch-site'] === 'cross-site' &&
+    !['GET', 'HEAD', 'OPTIONS'].includes(req.method)
+  ) {
     res.status(403).json({ error: 'Cross-site requests are not allowed' });
     return;
   }
@@ -96,6 +123,10 @@ app.post('/api/auth/register', authLimit, async (req, res) => {
       password: z.string().min(12).max(128),
     })
     .parse(req.body);
+  if (supabaseEnabled()) {
+    res.status(201).json(await supabaseSignup(res, body));
+    return;
+  }
   if (one('SELECT id FROM users WHERE email=?', body.email))
     throw Object.assign(new Error('An account with this email already exists'), { status: 409 });
   const userId = id();
@@ -115,6 +146,10 @@ app.post('/api/auth/register', authLimit, async (req, res) => {
 });
 app.post('/api/auth/login', authLimit, async (req, res) => {
   const body = z.object({ email, password: z.string().max(128) }).parse(req.body);
+  if (supabaseEnabled()) {
+    res.json(await supabaseLogin(res, body.email, body.password));
+    return;
+  }
   const user = one('SELECT * FROM users WHERE email=?', body.email);
   const valid = await checkPassword(
     body.password,
@@ -126,12 +161,60 @@ app.post('/api/auth/login', authLimit, async (req, res) => {
   res.json(publicUser(user));
 });
 app.post('/api/auth/logout', logout);
-app.get('/api/session', (req, res) => {
+app.get('/api/session', async (req, res) => {
+  if (supabaseEnabled() && !(await verifySupabaseSession(req))) {
+    res.json({ user: null, localMode: false });
+    return;
+  }
   res.set('Cache-Control', 'no-store');
   res.json({ user: sessionUser(req), localMode });
 });
 app.get('/api/public/config', (_req, res) => res.json({ operationCredits }));
 app.use('/api', auth);
+app.use('/api', (req, res, next) => {
+  if (req.method !== 'GET')
+    track('workspace_action', req.user.id, {
+      route: req.route?.path || req.path.replace(/[0-9a-f-]{36}/g, ':id'),
+      requestId: res.getHeader('X-Request-ID'),
+    });
+  next();
+});
+app.use('/api', chatRouter, pluginRouter, connectionRouter);
+app.get('/api/admin/operations', (req, res) => {
+  if (req.user.role !== 'admin') {
+    res.status(403).json({ error: 'Administrator access required' });
+    return;
+  }
+  res.json(operations());
+});
+app.post('/api/admin/alerts/:id/acknowledge', (req, res) => {
+  if (req.user.role !== 'admin') {
+    res.status(403).json({ error: 'Administrator access required' });
+    return;
+  }
+  run('UPDATE alerts SET acknowledged_at=? WHERE id=?', Date.now(), String(req.params.id));
+  res.json({ ok: true });
+});
+app.get('/api/admin/jobs/:id/activity', (req, res) => {
+  if (req.user.role !== 'admin') {
+    res.status(403).json({ error: 'Administrator access required' });
+    return;
+  }
+  res.json(all('SELECT * FROM events WHERE job_id=? ORDER BY id', String(req.params.id)));
+});
+app.get('/api/me/telemetry', (req, res) =>
+  res.json({
+    posthog: process.env.POSTHOG_PROJECT_TOKEN || null,
+    host: process.env.POSTHOG_HOST || 'https://us.i.posthog.com',
+    sentry: process.env.SENTRY_PUBLIC_DSN || null,
+    replay: !!one('SELECT telemetry_consent FROM users WHERE id=?', req.user.id)?.telemetry_consent,
+  }),
+);
+app.patch('/api/me/telemetry', (req, res) => {
+  const b = z.object({ replay: z.boolean() }).parse(req.body);
+  run('UPDATE users SET telemetry_consent=? WHERE id=?', Number(b.replay), req.user.id);
+  res.json({ ok: true });
+});
 app.get('/api/me', (req, res) => res.json({ user: req.user, localMode }));
 app.patch('/api/me', (req, res) => {
   const body = z.object({ name: z.string().trim().min(1).max(80) }).parse(req.body);
@@ -142,6 +225,10 @@ app.post('/api/me/password', async (req, res) => {
   const b = z
     .object({ current: z.string().max(128), password: z.string().min(12).max(128) })
     .parse(req.body);
+  if (supabaseEnabled())
+    throw Object.assign(new Error('Password changes are managed by your identity service'), {
+      status: 400,
+    });
   const user = one('SELECT * FROM users WHERE id=?', req.user.id)!;
   if (!user.password || !(await checkPassword(b.current, user.password)))
     throw Object.assign(new Error('Current password is incorrect'), { status: 400 });
@@ -155,12 +242,12 @@ app.post('/api/me/password', async (req, res) => {
 });
 app.get('/api/config', (req, res) =>
   res.json({
-    providers: providerStatuses(),
     models: models.map((m) => ({
       id: m.id,
       tier: m.tier,
-      configured: !!process.env[m.key] && !!m.model,
     })),
+    managedAuth: supabaseEnabled(),
+    executionAvailable: !!process.env.E2B_API_KEY,
     plans,
     operationCredits,
     skills: approvedSkills,
@@ -174,7 +261,7 @@ app.get('/api/projects', (req, res) => {
   const archived = req.query.archived === 'true' ? 1 : 0;
   res.json(
     all(
-      'SELECT DISTINCT p.* FROM projects p LEFT JOIN members m ON m.project_id=p.id WHERE (p.owner_id=? OR m.user_id=?) AND p.archived=? ORDER BY p.updated_at DESC LIMIT 200',
+      'SELECT DISTINCT p.* FROM projects p LEFT JOIN members m ON m.project_id=p.id WHERE (p.owner_id=? OR m.user_id=?) AND p.archived=? AND p.is_workspace=0 ORDER BY p.updated_at DESC LIMIT 200',
       req.user.id,
       req.user.id,
       archived,
@@ -232,6 +319,7 @@ app.post('/api/projects/start', (req, res) => {
   );
   if (previous) {
     const project = access(previous.project_id, req.user.id);
+    const chat = defaultChat(project.id, req.user.id);
     if (project.description !== body.prompt || project.kind !== body.kind)
       throw Object.assign(
         new Error(
@@ -241,6 +329,7 @@ app.post('/api/projects/start', (req, res) => {
       );
     res.json({
       project,
+      chat,
       jobId: previous.job_id,
       runError: previous.run_error,
     });
@@ -274,11 +363,16 @@ app.post('/api/projects/start', (req, res) => {
   let jobId: string | null = null,
     runError: string | null = null;
   try {
-    jobId = enqueue(req.user, projectId, 'agent', body.prompt, { model: 'auto' }).id;
+    jobId = enqueue(req.user, projectId, 'agent', body.prompt, {
+      model: 'auto',
+      requestId: String(res.getHeader('X-Request-ID')),
+    }).id;
   } catch (error) {
     // Keep the original brief even when credits or provider configuration prevent a run.
     runError =
       error instanceof Error ? error.message : 'The run could not start. Your brief is saved';
+    const chat = defaultChat(projectId, req.user.id);
+    run('UPDATE chats SET draft=? WHERE id=?', body.prompt, chat.id);
   }
   run(
     'UPDATE project_intents SET job_id=?,run_error=? WHERE user_id=? AND request_id=?',
@@ -287,7 +381,12 @@ app.post('/api/projects/start', (req, res) => {
     req.user.id,
     body.requestId,
   );
-  res.status(201).json({ project: access(projectId, req.user.id), jobId, runError });
+  res.status(201).json({
+    project: access(projectId, req.user.id),
+    chat: defaultChat(projectId, req.user.id),
+    jobId,
+    runError,
+  });
 });
 app.get('/api/projects/:id', (req, res) => res.json(access(String(req.params.id), req.user.id)));
 app.patch('/api/projects/:id', (req, res) => {
@@ -296,6 +395,7 @@ app.patch('/api/projects/:id', (req, res) => {
     .object({
       name: z.string().trim().min(1).max(100).optional(),
       archived: z.boolean().optional(),
+      description: z.string().max(16000).optional(),
     })
     .parse(req.body);
   run(
@@ -305,6 +405,8 @@ app.patch('/api/projects/:id', (req, res) => {
     Date.now(),
     p.id,
   );
+  if (b.description !== undefined)
+    run('UPDATE projects SET description=? WHERE id=?', b.description, p.id);
   res.json(access(p.id, req.user.id));
 });
 app.delete('/api/projects/:id', (req, res) => {
@@ -440,17 +542,25 @@ app.post('/api/projects/:id/jobs', (req, res) => {
           allowExecution: z.boolean().optional(),
           ratio: z.enum(['square', 'portrait', 'landscape']).optional(),
           referenceJobId: z.string().uuid().optional(),
+          chatId: z.string().uuid().optional(),
+          pluginIds: z.array(z.string()).max(20).optional(),
         })
         .default({}),
     })
     .parse(req.body);
-  res.status(202).json(enqueue(req.user, p.id, b.kind, b.prompt, b.config));
+  res.status(202).json(
+    enqueue(req.user, p.id, b.kind, b.prompt, {
+      ...b.config,
+      model: 'auto',
+      requestId: String(res.getHeader('X-Request-ID')),
+    }),
+  );
 });
 app.get('/api/jobs/:id/events', (req, res) => {
   const job = one('SELECT * FROM jobs WHERE id=?', String(req.params.id));
   if (!job) throw Object.assign(new Error('Run not found'), { status: 404 });
   access(job.project_id, req.user.id);
-  let cursor = Math.max(0, Number(req.query.after) || 0);
+  let cursor = Math.max(0, Number(req.query.after) || Number(req.headers['last-event-id']) || 0);
   res.set({
     'Content-Type': 'text/event-stream',
     'Cache-Control': 'no-cache',
@@ -473,7 +583,11 @@ app.get('/api/jobs/:id/events', (req, res) => {
       cursor = e.id;
     }
     const current = one('SELECT status FROM jobs WHERE id=?', job.id);
-    if (!current || ['completed', 'failed', 'cancelled'].includes(current.status)) {
+    if (
+      !current ||
+      (['completed', 'failed', 'cancelled'].includes(current.status) &&
+        !one('SELECT id FROM events WHERE job_id=? AND id>? LIMIT 1', job.id, cursor))
+    ) {
       res.write('event: end\ndata: {}\n\n');
       res.end();
     } else res.write(': keepalive\n\n');
@@ -602,7 +716,7 @@ app.get('/api/admin', (_req, res) =>
       'SELECT id,name,email,credits,plan,created_at FROM users ORDER BY created_at DESC LIMIT 200',
     ),
     jobs: all(
-      'SELECT id,kind,status,error,created_at FROM jobs ORDER BY created_at DESC LIMIT 100',
+      'SELECT id,project_id,user_id,chat_id,kind,status,error,started_at,finished_at,created_at FROM jobs ORDER BY created_at DESC LIMIT 100',
     ),
     costs: all(
       'SELECT provider,SUM(input_tokens) input_tokens,SUM(output_tokens) output_tokens,SUM(cost_usd) cost_usd,SUM(CASE WHEN cost_usd IS NULL THEN 1 ELSE 0 END) unpriced FROM usage GROUP BY provider',
@@ -633,6 +747,11 @@ if (existsSync(clientPath)) {
   app.get('/{*path}', (_req, res) => res.sendFile(join(clientPath, 'index.html')));
 }
 app.use((error: any, _req: Request, res: Response, _next: NextFunction) => {
+  if ((error.status || 500) >= 500)
+    captureError(error, {
+      userId: _req.user?.id,
+      requestId: String(res.getHeader('X-Request-ID')),
+    });
   if (res.headersSent) return;
   if (error instanceof ZodError) {
     res.status(400).json({ error: error.issues.map((i) => i.message).join('; ') });

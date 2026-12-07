@@ -1,37 +1,43 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, useLayoutEffect } from 'react';
 import { useLocation, useNavigate, useParams, Link } from 'react-router-dom';
 import {
   Code2,
+  RefreshCw,
+  Monitor,
+  ExternalLink,
+  MoreHorizontal,
+  PanelRight,
+  Menu,
+  Send,
   Eye,
   FileText,
   Plus,
   Download,
   Save,
-  FolderOpen,
-  Play,
   Square,
   Settings2,
   Users,
   Archive,
   Trash2,
-  LoaderCircle,
   X,
   Terminal,
   Image as ImageIcon,
   Clapperboard,
-  Check,
 } from 'lucide-react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { zipSync, strToU8 } from 'fflate';
+import { gsap } from 'gsap';
 import { api, post } from '../api';
 import { useApp } from '../App';
 import { Empty, ErrorNotice, Loading, Mark, Modal, Select, Status } from '../components';
 import type { Project, ProjectFile, Message, Job, RunEvent } from '../../shared/types';
-import { kindName } from './Library';
+import { Activity } from './Activity';
 const activeStates = ['queued', 'running', 'waiting'];
 export function Workspace() {
-  const { id } = useParams();
+  const { chatId } = useParams();
+  const [id, setProjectId] = useState('');
+  const [chat, setChat] = useState<any>(null);
   const location = useLocation();
   const { config, refresh, notify } = useApp();
   const navigate = useNavigate();
@@ -42,13 +48,15 @@ export function Workspace() {
   const [error, setError] = useState('');
   const [prompt, setPrompt] = useState('');
   const [busy, setBusy] = useState(false);
-  const [model, setModel] = useState(location.state?.model || 'auto');
   const [allowExecution, setAllowExecution] = useState(false);
   const [mode, setMode] = useState('agent');
   const [ratio, setRatio] = useState('landscape');
   const [reference, setReference] = useState('');
   const [events, setEvents] = useState<RunEvent[]>([]);
   const [tab, setTab] = useState('preview');
+  const [device, setDevice] = useState('desktop'),
+    [previewVersion, setPreviewVersion] = useState(0),
+    [showPreview, setShowPreview] = useState(true);
   const [selected, setSelected] = useState('');
   const [draft, setDraft] = useState('');
   const [saving, setSaving] = useState(false);
@@ -56,20 +64,69 @@ export function Workspace() {
   const [settings, setSettings] = useState(false);
   const [sharing, setSharing] = useState(false);
   const [deleteConfirm, setDeleteConfirm] = useState(false);
+  const workspaceRoot = useRef<HTMLDivElement>(null);
   const chatBottom = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (matchMedia('(prefers-reduced-motion:reduce)').matches || !workspaceRoot.current) return;
+    const c = gsap.context(
+      () =>
+        gsap.fromTo(
+          '.message:last-of-type',
+          { opacity: 0, y: 10 },
+          { opacity: 1, y: 0, duration: 0.35, clearProps: 'all' },
+        ),
+      workspaceRoot,
+    );
+    return () => c.revert();
+  }, [messages.length]);
+  useLayoutEffect(() => {
+    if (
+      !showPreview ||
+      !workspaceRoot.current ||
+      matchMedia('(prefers-reduced-motion:reduce)').matches
+    )
+      return;
+    const c = gsap.context(
+      () =>
+        gsap.fromTo(
+          '.artifact-panel',
+          { opacity: 0, x: 12 },
+          { opacity: 1, x: 0, duration: 0.3, clearProps: 'all' },
+        ),
+      workspaceRoot,
+    );
+    return () => c.revert();
+  }, [showPreview, project?.id]);
+  useLayoutEffect(() => {
+    if (!workspaceRoot.current || matchMedia('(prefers-reduced-motion:reduce)').matches) return;
+    const c = gsap.context(
+      () =>
+        gsap.fromTo(
+          '.file-tree button:last-child',
+          { opacity: 0.3, x: -6 },
+          { opacity: 1, x: 0, duration: 0.3, clearProps: 'all' },
+        ),
+      workspaceRoot,
+    );
+    return () => c.revert();
+  }, [files.length, tab]);
   const load = useCallback(async () => {
+    const c = await api('/chats/' + chatId);
+    setChat(c);
+    setProjectId(c.project_id);
+    const id = c.project_id;
     const [p, f, m, j] = await Promise.all([
       api<Project>('/projects/' + id),
       api<ProjectFile[]>('/projects/' + id + '/files'),
-      api<Message[]>('/projects/' + id + '/messages'),
-      api<Job[]>('/projects/' + id + '/jobs'),
+      api<Message[]>('/chats/' + chatId + '/messages'),
+      api<Job[]>('/chats/' + chatId + '/jobs'),
     ]);
     setProject(p);
     setFiles(f);
     setMessages(m);
     setJobs(j);
-    return { p, f, m, j };
-  }, [id]);
+    return { p, f, m, j, c };
+  }, [chatId]);
   useEffect(() => {
     setProject(null);
     setEvents([]);
@@ -77,8 +134,11 @@ export function Workspace() {
     setDraft('');
     setError(location.state?.startError || '');
     load()
-      .then(({ p, f, j }) => {
-        setPrompt(j.length ? '' : p.description);
+      .then(({ f, c, j }) => {
+        const building = location.state?.startMode === 'agent' || j[0]?.kind === 'agent';
+        setMode(building ? 'agent' : 'chat');
+        setShowPreview(f.length > 0 || building || ['image', 'video'].includes(c.kind));
+        setPrompt(c.draft || location.state?.draft || '');
         if (f.length) {
           setSelected(f[0].path);
           setDraft(f[0].content);
@@ -87,6 +147,15 @@ export function Workspace() {
       })
       .catch((e) => setError(e.message));
   }, [load]);
+  useEffect(() => {
+    if (!project || project.role === 'viewer') return;
+    const timer = setTimeout(() => {
+      api('/chats/' + chatId, { method: 'PATCH', body: JSON.stringify({ draft: prompt }) }).catch(
+        () => {},
+      );
+    }, 650);
+    return () => clearTimeout(timer);
+  }, [prompt, chatId, project?.id]);
   const active = jobs.find((j) => activeStates.includes(j.status));
   const liveText = events
     .filter((e) => e.type === 'delta')
@@ -97,7 +166,14 @@ export function Workspace() {
     setEvents([]);
     const source = new EventSource('/api/jobs/' + active.id + '/events');
     source.onmessage = (event) => {
+      setError('');
       const data = JSON.parse(event.data) as RunEvent;
+      if (data.type === 'file') {
+        setShowPreview(true);
+        api<ProjectFile[]>('/projects/' + id + '/files')
+          .then(setFiles)
+          .catch(() => {});
+      }
       setEvents((old) => (old.some((e) => e.id === data.id) ? old : [...old, data]));
     };
     source.addEventListener('end', () => {
@@ -117,15 +193,15 @@ export function Workspace() {
       void refresh();
     });
     source.onerror = () => {
-      source.close();
-      void load().catch((e) => setError(e.message));
+      setError('Connection interrupted. Reconnecting to the active workflow…');
     };
     return () => source.close();
   }, [active?.id, load, refresh]);
   useEffect(() => {
     chatBottom.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   }, [liveText, messages.length]);
-  const media = project?.kind === 'image' || project?.kind === 'video';
+  const mediaKind = ['image', 'video'].includes(chat?.kind) ? chat.kind : project?.kind;
+  const media = mediaKind === 'image' || mediaKind === 'video';
   const successful = jobs.filter(
     (j) => j.status === 'completed' && ['image', 'video'].includes(j.kind),
   );
@@ -136,18 +212,19 @@ export function Workspace() {
     setBusy(true);
     setError('');
     try {
-      const kind = media ? project!.kind : mode;
-      await post('/projects/' + id + '/jobs', {
+      await api('/chats/' + chatId, { method: 'PATCH', body: JSON.stringify({ draft: prompt }) });
+      const kind = media ? mediaKind : mode;
+      await post('/chats/' + chatId + '/jobs', {
         kind,
         prompt,
         config: {
-          model,
           allowExecution: mode === 'agent' && allowExecution,
           ratio,
           ...(reference ? { referenceJobId: reference } : {}),
         },
       });
       setPrompt('');
+      await api('/chats/' + chatId, { method: 'PATCH', body: JSON.stringify({ draft: '' }) });
       await load();
       await refresh();
     } catch (e) {
@@ -199,55 +276,147 @@ export function Workspace() {
     files.find((f) => f.path === 'index.html') || files.find((f) => f.path.endsWith('.html'));
   // The sandbox has an opaque origin and blocks outbound traffic; user code never inherits app cookies.
   return (
-    <div className="workspace">
-      <div className="project-header">
-        <div>
-          <Link to="/projects" className="icon-button" aria-label="All projects">
-            <FolderOpen />
+    <div ref={workspaceRoot} className={'workspace' + (!showPreview ? ' chat-focused' : '')}>
+      <header className="project-header">
+        <div className="conversation-toolbar">
+          <button
+            className="icon-button mobile-menu"
+            aria-label="Open navigation"
+            onClick={() => window.dispatchEvent(new Event('runly:nav'))}
+          >
+            <Menu />
+          </button>
+          <Link
+            className="conversation-title"
+            to={chat?.is_workspace ? '/chats' : '/project/' + id}
+            title="Back to conversations"
+          >
+            <h1>{chat?.name || project.name}</h1>
           </Link>
-          <div>
-            <h1>{project.name}</h1>
-            <span>
-              {kindName(project.kind)} <span className="meta-divider">/</span>{' '}
-              {active ? 'Run in progress' : 'Saved workspace'}
-            </span>
-          </div>
-        </div>
-        <div className="project-actions">
-          <button className="button subtle" onClick={() => setSharing(true)}>
-            <Users />
-            <span>Share</span>
-          </button>
-          <button className="button subtle" disabled={!files.length} onClick={download}>
-            <Download />
-            <span>Export</span>
-          </button>
-          {writable && (
+          <div className="conversation-toolbar-actions">
             <button
               className="icon-button"
-              aria-label="Project settings"
-              onClick={() => setSettings(true)}
+              aria-label={showPreview ? 'Hide workspace panel' : 'Show workspace panel'}
+              title={showPreview ? 'Hide workspace panel' : 'Show workspace panel'}
+              onClick={() => setShowPreview(!showPreview)}
             >
-              <Settings2 />
+              <PanelRight />
             </button>
-          )}
-        </div>
-      </div>
-      <div className={'workbench' + (media ? ' media-workbench' : '')}>
-        <section className="conversation">
-          <div className="conversation-header">
-            <Mark />
-            <span>{media ? 'Creative direction' : 'Build with Runly'}</span>
-            <span className="quiet">{media ? 'Studio' : 'Project context'}</span>
+            <details className="workspace-menu">
+              <summary
+                className="icon-button"
+                aria-label="Conversation options"
+                title="Conversation options"
+              >
+                <MoreHorizontal />
+              </summary>
+              <div>
+                <button onClick={() => setSharing(true)}>
+                  <Users />
+                  Share project
+                </button>
+                <button disabled={!files.length} onClick={download}>
+                  <Download />
+                  Export source files
+                </button>
+                {writable && (
+                  <button onClick={() => setSettings(true)}>
+                    <Settings2 />
+                    Project settings
+                  </button>
+                )}
+              </div>
+            </details>
           </div>
+        </div>
+        {showPreview && (
+          <div className="preview-toolbar">
+            <div className="preview-modes">
+              <button
+                className={tab === 'preview' ? 'selected' : ''}
+                onClick={() => setTab('preview')}
+              >
+                <Eye />
+                <span>Preview</span>
+              </button>
+              <button className={tab === 'files' ? 'selected' : ''} onClick={() => setTab('files')}>
+                <Code2 />
+                <span>Files</span>
+              </button>
+              <button className={tab === 'runs' ? 'selected' : ''} onClick={() => setTab('runs')}>
+                <Terminal />
+                <span>Activity</span>
+              </button>
+            </div>
+            <div className="preview-tools">
+              {tab === 'files' && writable && (
+                <button
+                  className="icon-button"
+                  aria-label="New file"
+                  title="New file"
+                  onClick={() => setNewFile(true)}
+                >
+                  <Plus />
+                </button>
+              )}
+              {tab === 'preview' && (
+                <>
+                  <label className="device-control">
+                    <Monitor />
+                    <select
+                      aria-label="Preview device size"
+                      value={device}
+                      onChange={(e) => setDevice(e.target.value)}
+                    >
+                      <option value="desktop">Desktop</option>
+                      <option value="tablet">Tablet</option>
+                      <option value="mobile">Mobile</option>
+                    </select>
+                  </label>
+                  <button
+                    className="icon-button"
+                    aria-label="Refresh preview"
+                    title="Refresh preview"
+                    disabled={!htmlFile}
+                    onClick={() => setPreviewVersion((v) => v + 1)}
+                  >
+                    <RefreshCw />
+                  </button>
+                  {htmlFile ? (
+                    <a
+                      className="icon-button"
+                      title="Open preview in a new tab"
+                      aria-label="Open preview in a new tab"
+                      href={'/api/projects/' + id + '/preview'}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      <ExternalLink />
+                    </a>
+                  ) : (
+                    <button className="icon-button" disabled aria-label="Open preview in a new tab">
+                      <ExternalLink />
+                    </button>
+                  )}
+                </>
+              )}
+            </div>
+          </div>
+        )}
+      </header>
+      <div
+        className={
+          'workbench' +
+          (media ? ' media-workbench' : '') +
+          (!showPreview ? ' conversation-only' : '')
+        }
+      >
+        <section className="conversation">
           <div className="conversation-scroll">
             {!messages.length && !media && (
               <div className="project-intro">
-                <h2>A brief. Then a first version.</h2>
-                <p>
-                  Describe what you need. Runly can work with the files in this project and save
-                  each change as it goes.
-                </p>
+                <h2>What are we working on?</h2>
+                <p>Ask a question, work through an idea, or switch to Build to create files.</p>
                 {files.length > 0 && (
                   <div className="context-files">
                     <FileText />
@@ -256,17 +425,12 @@ export function Workspace() {
                     </span>
                   </div>
                 )}
-                <div className="run-explanation">
-                  <span>Plan the work</span>
-                  <span>Write the files</span>
-                  <span>Review the result</span>
-                </div>
               </div>
             )}
             {media && (
               <div className="project-intro">
                 <h2>
-                  {project.kind === 'image' ? 'Find the right frame.' : 'A scene, in five seconds.'}
+                  {mediaKind === 'image' ? 'Find the right frame.' : 'A scene, in five seconds.'}
                 </h2>
                 <p>
                   {project.kind === 'image'
@@ -358,37 +522,50 @@ export function Workspace() {
                     <ReactMarkdown remarkPlugins={[remarkGfm]}>{liveText}</ReactMarkdown>
                   </div>
                 )}
-                <div className="run-events">
-                  {events
-                    .filter((e) => ['step', 'tool', 'file'].includes(e.type))
-                    .slice(-6)
-                    .map((e) => {
-                      const p = JSON.parse(e.payload);
-                      return (
-                        <div key={e.id}>
-                          {p.status === 'running' ? <LoaderCircle className="spin" /> : <Check />}
-                          <span>
-                            {p.label || p.path || p.name?.replaceAll('_', ' ')}
-                            {p.status === 'failed' ? ' · ' + p.output?.error : ''}
-                          </span>
-                        </div>
-                      );
-                    })}
-                </div>
+                <p className="stream-stage">
+                  {events.filter((e) => e.type === 'step').length
+                    ? JSON.parse(events.filter((e) => e.type === 'step').at(-1)!.payload).label
+                    : 'Waiting for the worker to begin'}
+                </p>
               </article>
             )}
             {!active && jobs[0]?.status === 'failed' && (
               <ErrorNotice message={jobs[0].error || 'The last run could not finish'} />
             )}
+            {jobs.length > 0 && <Activity key={chatId} jobs={jobs} liveEvents={events} />}
             <div ref={chatBottom} />
           </div>
           <div className="run-composer">
+            <label className="text-attachment">
+              Attach text file
+              <input
+                type="file"
+                aria-label="Attach project text file"
+                accept=".txt,.md,.csv,.json,.html,.css,.js,.ts,.tsx,.jsx,.py,.sql"
+                onChange={async (e) => {
+                  const f = e.target.files?.[0];
+                  if (!f) return;
+                  try {
+                    if (f.size > 200000) throw new Error('Choose a text file under 200 KB');
+                    await api('/projects/' + id + '/files', {
+                      method: 'PUT',
+                      body: JSON.stringify({ path: f.name, content: await f.text() }),
+                    });
+                    await load();
+                    notify('File added to project context');
+                  } catch (e) {
+                    setError((e as Error).message);
+                  }
+                  e.target.value = '';
+                }}
+              />
+            </label>
             {error && <ErrorNotice message={error} />}
             <textarea
               aria-label="Message Runly"
               placeholder={media ? 'Describe the next image or scene…' : 'What should we work on?'}
               value={prompt}
-              maxLength={media && project.kind === 'video' ? 1000 : 16000}
+              maxLength={media && mediaKind === 'video' ? 1000 : 16000}
               onChange={(e) => setPrompt(e.target.value)}
               disabled={!writable}
               onKeyDown={(e) => {
@@ -402,31 +579,16 @@ export function Workspace() {
               <div>
                 {!media && (
                   <>
-                    <Select label="Run mode" value={mode} onChange={setMode}>
+                    <Select
+                      label="Run mode"
+                      value={mode}
+                      onChange={(v) => {
+                        setMode(v);
+                        if (v === 'agent') setShowPreview(true);
+                      }}
+                    >
                       <option value="agent">Build</option>
                       <option value="chat">Discuss</option>
-                    </Select>
-                    <Select label="Model" value={model} onChange={setModel}>
-                      <option value="auto">Auto</option>
-                      {config.models
-                        .filter((m: any) => m.configured)
-                        .map((m: any) => (
-                          <option key={m.id} value={m.id}>
-                            {
-                              (
-                                {
-                                  quick: 'Quick',
-                                  balanced: 'Balanced',
-                                  thoughtful: 'Thoughtful',
-                                  deep: 'Deep reasoning',
-                                  versatile: 'Versatile',
-                                  grok: 'Grok',
-                                  kimi: 'Kimi',
-                                } as any
-                              )[m.id]
-                            }
-                          </option>
-                        ))}
                     </Select>
                   </>
                 )}
@@ -453,8 +615,8 @@ export function Workspace() {
                   disabled={!writable || busy || !prompt.trim()}
                   onClick={() => void submit()}
                 >
-                  {busy ? <LoaderCircle className="spin" /> : <Play />}
-                  {media ? 'Generate' : 'Run'}
+                  {busy ? <span className="loading-stroke" /> : <Send />}
+                  <span className="sr-only">{media ? 'Generate' : 'Send message'}</span>
                 </button>
               )}
             </div>
@@ -469,260 +631,207 @@ export function Workspace() {
               </label>
             )}
             <div className="run-cost">
-              {config.operationCredits[media ? project.kind : mode]} credits per run <span>·</span>{' '}
-              <Link to="/settings">Connection settings</Link>
+              {config.operationCredits[media ? mediaKind : mode]} credits per run <span>·</span>{' '}
+              <Link to="/usage">Usage & billing</Link>
             </div>
           </div>
         </section>
-        <section className="artifact-panel">
-          <div className="artifact-tabs">
+        {showPreview && (
+          <section className="artifact-panel">
             {media ? (
-              <span className="artifact-label">
-                Generations <span className="count">{successful.length}</span>
-              </span>
-            ) : (
-              <div className="tab-group">
-                <button
-                  className={tab === 'preview' ? 'selected' : ''}
-                  onClick={() => setTab('preview')}
-                >
-                  <Eye />
-                  Preview
-                </button>
-                <button
-                  className={tab === 'files' ? 'selected' : ''}
-                  onClick={() => setTab('files')}
-                >
-                  <Code2 />
-                  Files <span className="count">{files.length}</span>
-                </button>
-                <button className={tab === 'runs' ? 'selected' : ''} onClick={() => setTab('runs')}>
-                  <Terminal />
-                  Runs
-                </button>
-              </div>
-            )}
-            {tab === 'files' && writable && !media && (
-              <button
-                className="icon-button"
-                aria-label="New file"
-                onClick={() => setNewFile(true)}
-              >
-                <Plus />
-              </button>
-            )}
-          </div>
-          {media ? (
-            <div className="generation-gallery">
-              {successful.length ? (
-                successful.map((j) => (
-                  <article className="generation" key={j.id}>
-                    {j.kind === 'video' ? (
-                      <video controls src={'/api/media/' + j.id} preload="metadata" />
-                    ) : (
-                      <img src={'/api/media/' + j.id} alt={j.prompt} />
-                    )}
-                    <div>
-                      <p>{j.prompt}</p>
-                      <div>
-                        <span>{new Date(j.created_at).toLocaleString()}</span>
-                        <a
-                          className="text-button"
-                          href={'/api/media/' + j.id}
-                          download={'runly-' + j.id + (j.kind === 'video' ? '.mp4' : '.png')}
-                        >
-                          <Download />
-                          Download
-                        </a>
-                      </div>
-                      {j.kind === 'image' && (
-                        <div className="generation-actions">
-                          <button
-                            className="text-button"
-                            onClick={() => {
-                              setReference(j.id);
-                              setPrompt('');
-                              notify('Image selected as reference');
-                            }}
-                          >
-                            Use as reference
-                          </button>
-                          <button
-                            className="text-button"
-                            onClick={async () => {
-                              try {
-                                const prompt = window.prompt('Describe the motion for this image');
-                                if (!prompt) return;
-                                await post('/projects/' + id + '/jobs', {
-                                  kind: 'video',
-                                  prompt,
-                                  config: { ratio, referenceJobId: j.id },
-                                });
-                                await load();
-                              } catch (e) {
-                                setError((e as Error).message);
-                              }
-                            }}
-                          >
-                            Animate image
-                          </button>
-                        </div>
+              <div className="generation-gallery">
+                {successful.length ? (
+                  successful.map((j) => (
+                    <article className="generation" key={j.id}>
+                      {j.kind === 'video' ? (
+                        <video controls src={'/api/media/' + j.id} preload="metadata" />
+                      ) : (
+                        <img src={'/api/media/' + j.id} alt={j.prompt} />
                       )}
-                    </div>
-                  </article>
-                ))
-              ) : (
-                <div className="media-placeholder">
-                  {project.kind === 'video' ? <Clapperboard /> : <ImageIcon />}
-                  <h3>
-                    {active ? 'Your generation is in progress' : 'The first result belongs here'}
-                  </h3>
-                  <p>
-                    {active
-                      ? 'You can leave this project and come back when it’s ready.'
-                      : 'Add your direction, then generate. Each result stays saved with its prompt.'}
-                  </p>
-                  {active && <Status status={active.status} />}
-                </div>
-              )}
-              {jobs
-                .filter((j) => j.status === 'failed')
-                .map((j) => (
-                  <div className="failed-generation" key={j.id}>
-                    <Status status="failed" />
-                    <p>{j.prompt}</p>
-                    <small>{j.error}</small>
-                    <button className="text-button" onClick={() => setPrompt(j.prompt)}>
-                      Use this prompt again
-                    </button>
+                      <div>
+                        <p>{j.prompt}</p>
+                        <div>
+                          <span>{new Date(j.created_at).toLocaleString()}</span>
+                          <a
+                            className="text-button"
+                            href={'/api/media/' + j.id}
+                            download={'runly-' + j.id + (j.kind === 'video' ? '.mp4' : '.png')}
+                          >
+                            <Download />
+                            Download
+                          </a>
+                        </div>
+                        {j.kind === 'image' && (
+                          <div className="generation-actions">
+                            <button
+                              className="text-button"
+                              onClick={() => {
+                                setReference(j.id);
+                                setPrompt('');
+                                notify('Image selected as reference');
+                              }}
+                            >
+                              Use as reference
+                            </button>
+                            <button
+                              className="text-button"
+                              onClick={async () => {
+                                try {
+                                  const prompt = window.prompt(
+                                    'Describe the motion for this image',
+                                  );
+                                  if (!prompt) return;
+                                  await post('/projects/' + id + '/jobs', {
+                                    kind: 'video',
+                                    prompt,
+                                    config: { ratio, referenceJobId: j.id, chatId },
+                                  });
+                                  await load();
+                                } catch (e) {
+                                  setError((e as Error).message);
+                                }
+                              }}
+                            >
+                              Animate image
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    </article>
+                  ))
+                ) : (
+                  <div className="media-placeholder">
+                    {project.kind === 'video' ? <Clapperboard /> : <ImageIcon />}
+                    <h3>
+                      {active ? 'Your generation is in progress' : 'The first result belongs here'}
+                    </h3>
+                    <p>
+                      {active
+                        ? 'You can leave this project and come back when it’s ready.'
+                        : 'Add your direction, then generate. Each result stays saved with its prompt.'}
+                    </p>
+                    {active && <Status status={active.status} />}
                   </div>
-                ))}
-            </div>
-          ) : tab === 'preview' ? (
-            <div className="preview-panel">
-              {htmlFile ? (
-                <>
-                  <div className="preview-address">
-                    <span>{htmlFile.path}</span>
-                    <span>Isolated HTML preview</span>
-                  </div>
-                  <iframe
-                    key={htmlFile.updated_at}
-                    title="Project preview"
-                    sandbox="allow-scripts allow-forms"
-                    src={'/api/projects/' + id + '/preview?v=' + htmlFile.updated_at}
-                  />
-                </>
-              ) : files.some((f) => f.path.endsWith('.md')) ? (
-                <div className="document-preview markdown">
-                  <ReactMarkdown remarkPlugins={[remarkGfm]}>
-                    {files.find((f) => f.path.endsWith('.md'))!.content}
-                  </ReactMarkdown>
-                </div>
-              ) : (
-                <Empty
-                  title="Your work, taking shape"
-                  action={
-                    <button
-                      className="button"
-                      onClick={() => {
-                        setTab('files');
-                        setNewFile(true);
-                      }}
-                    >
-                      <Plus />
-                      Add a file
-                    </button>
-                  }
-                >
-                  Saved HTML and Markdown files can be previewed here. Other project files are
-                  available in the editor and export.
-                </Empty>
-              )}
-            </div>
-          ) : tab === 'files' ? (
-            <div className="file-workspace">
-              <div className="file-tree">
-                {files.map((f) => (
-                  <button
-                    className={selected === f.path ? 'selected' : ''}
-                    key={f.path}
-                    onClick={() => chooseFile(f)}
-                  >
-                    <FileText />
-                    <span>{f.path}</span>
-                  </button>
-                ))}
-                {!files.length && <p>No files yet</p>}
-              </div>
-              <div className="file-editor">
-                {selected ? (
-                  <>
-                    <div className="editor-toolbar">
-                      <span>
-                        {selected}
-                        {dirty ? ' · Unsaved' : ''}
-                      </span>
-                      <button
-                        className="button small"
-                        disabled={!writable || !dirty || saving || !!active}
-                        onClick={() => void save()}
-                      >
-                        <Save />
-                        {saving ? 'Saving' : 'Save'}
+                )}
+                {jobs
+                  .filter((j) => j.status === 'failed')
+                  .map((j) => (
+                    <div className="failed-generation" key={j.id}>
+                      <Status status="failed" />
+                      <p>{j.prompt}</p>
+                      <small>{j.error}</small>
+                      <button className="text-button" onClick={() => setPrompt(j.prompt)}>
+                        Use this prompt again
                       </button>
                     </div>
-                    <textarea
-                      className="code-editor"
-                      aria-label={'Edit ' + selected}
-                      spellCheck={false}
-                      value={draft}
-                      onChange={(e) => setDraft(e.target.value)}
-                      readOnly={!writable || !!active}
-                      onKeyDown={(e) => {
-                        if ((e.ctrlKey || e.metaKey) && e.key === 's') {
-                          e.preventDefault();
-                          if (!active) void save();
-                        }
-                      }}
+                  ))}
+              </div>
+            ) : tab === 'preview' ? (
+              <div className={'preview-panel device-' + device}>
+                {htmlFile ? (
+                  <>
+                    <iframe
+                      key={htmlFile.updated_at + previewVersion}
+                      title="Project preview"
+                      sandbox="allow-scripts allow-forms"
+                      src={'/api/projects/' + id + '/preview?v=' + htmlFile.updated_at}
                     />
                   </>
+                ) : files.some((f) => f.path.endsWith('.md')) ? (
+                  <div className="document-preview markdown">
+                    <ReactMarkdown remarkPlugins={[remarkGfm]}>
+                      {files.find((f) => f.path.endsWith('.md'))!.content}
+                    </ReactMarkdown>
+                  </div>
                 ) : (
                   <Empty
-                    title="A place for the source"
+                    title="The result belongs here."
                     action={
-                      <button className="button" onClick={() => setNewFile(true)}>
+                      <button
+                        className="button"
+                        onClick={() => {
+                          setTab('files');
+                          setNewFile(true);
+                        }}
+                      >
                         <Plus />
-                        New file
+                        Add a file
                       </button>
                     }
                   >
-                    Add a file yourself, or ask Runly to create one.
+                    Preview your HTML or Markdown as it’s created. Source files stay in Files.
                   </Empty>
                 )}
               </div>
-            </div>
-          ) : (
-            <div className="run-history">
-              {jobs.length ? (
-                jobs.map((j) => (
-                  <article key={j.id}>
-                    <div>
-                      <Status status={j.status} />
-                      <time>{new Date(j.created_at).toLocaleString()}</time>
-                    </div>
-                    <p>{j.prompt}</p>
-                    {j.error && <ErrorNotice message={j.error} />}
-                  </article>
-                ))
-              ) : (
-                <Empty title="No runs yet">
-                  Each request will appear here with its status and original prompt.
-                </Empty>
-              )}
-            </div>
-          )}
-        </section>
+            ) : tab === 'files' ? (
+              <div className="file-workspace">
+                <div className="file-tree">
+                  {files.map((f) => (
+                    <button
+                      className={selected === f.path ? 'selected' : ''}
+                      key={f.path}
+                      onClick={() => chooseFile(f)}
+                    >
+                      <FileText />
+                      <span>{f.path}</span>
+                    </button>
+                  ))}
+                  {!files.length && <p>No files yet</p>}
+                </div>
+                <div className="file-editor">
+                  {selected ? (
+                    <>
+                      <div className="editor-toolbar">
+                        <span>
+                          {selected}
+                          {dirty ? ' · Unsaved' : ''}
+                        </span>
+                        <button
+                          className="button small"
+                          disabled={!writable || !dirty || saving || !!active}
+                          onClick={() => void save()}
+                        >
+                          <Save />
+                          {saving ? 'Saving' : 'Save'}
+                        </button>
+                      </div>
+                      <textarea
+                        className="code-editor"
+                        aria-label={'Edit ' + selected}
+                        spellCheck={false}
+                        value={draft}
+                        onChange={(e) => setDraft(e.target.value)}
+                        readOnly={!writable || !!active}
+                        onKeyDown={(e) => {
+                          if ((e.ctrlKey || e.metaKey) && e.key === 's') {
+                            e.preventDefault();
+                            if (!active) void save();
+                          }
+                        }}
+                      />
+                    </>
+                  ) : (
+                    <Empty
+                      title="A place for the source"
+                      action={
+                        <button className="button" onClick={() => setNewFile(true)}>
+                          <Plus />
+                          New file
+                        </button>
+                      }
+                    >
+                      Add a file yourself, or ask Runly to create one.
+                    </Empty>
+                  )}
+                </div>
+              </div>
+            ) : (
+              <div className="run-history">
+                <Activity jobs={jobs} liveEvents={events} expanded />
+              </div>
+            )}
+          </section>
+        )}
       </div>
       {newFile && (
         <Modal title="New project file" close={() => setNewFile(false)}>

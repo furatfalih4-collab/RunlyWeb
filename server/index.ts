@@ -5,6 +5,9 @@ import { startWorker } from './jobs.js';
 const port = Number(process.env.PORT || 3001);
 if (process.env.NODE_ENV === 'production' && !process.env.APP_ORIGIN?.startsWith('https://'))
   throw new Error('Production requires an HTTPS APP_ORIGIN');
+import { startContentWorker } from './connections.js';
+import { shutdownTelemetry } from './telemetry.js';
+const stopContent = startContentWorker();
 const stopWorker = startWorker();
 const server = app.listen(port, localMode ? '127.0.0.1' : '0.0.0.0', () =>
   console.log(
@@ -14,6 +17,8 @@ const server = app.listen(port, localMode ? '127.0.0.1' : '0.0.0.0', () =>
 for (const signal of ['SIGINT', 'SIGTERM'])
   process.on(signal, () => {
     stopWorker();
+    stopContent();
+    void shutdownTelemetry();
     server.close(() => process.exit(0));
     setTimeout(() => process.exit(1), 10000).unref();
   });

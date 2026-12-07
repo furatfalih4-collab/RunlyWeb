@@ -1,6 +1,6 @@
 import Stripe from 'stripe';
 import type { Request, Response } from 'express';
-import { one, run, transaction } from './db.js';
+import { one, run, transaction, id } from './db.js';
 import { grantCredits } from './auth.js';
 import { plans } from './registry.js';
 export const stripeClient = () => {
@@ -54,6 +54,15 @@ export async function webhook(req: Request, res: Response) {
           plans.studio.monthlyCredits,
           'Subscription credits',
           'invoice:' + data.id,
+        );
+        run(
+          'INSERT OR IGNORE INTO revenue VALUES(?,?,?,?,?,?)',
+          id(),
+          user.id,
+          data.id,
+          data.amount_paid,
+          data.currency || 'usd',
+          Date.now(),
         );
         run('UPDATE users SET plan=? WHERE id=?', 'studio', user.id);
       }

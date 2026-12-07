@@ -318,7 +318,7 @@ test('landing prompt handoff requires authentication and preserves the exact bri
   const before = await owner.get('/api/usage');
   const first = await owner.post('/api/projects/start').send(body).expect(201);
   assert.equal(first.body.project.description, body.prompt);
-  assert.match(first.body.runError, /Connect a text model/);
+  assert.match(first.body.runError, /AI service is temporarily unavailable/);
   assert.equal(first.body.jobId, null);
   const retry = await owner.post('/api/projects/start').send(body).expect(200);
   assert.equal(retry.body.project.id, first.body.project.id);

@@ -22,6 +22,77 @@ CREATE TABLE IF NOT EXISTS audit(id TEXT PRIMARY KEY,user_id TEXT,action TEXT,re
 CREATE TABLE IF NOT EXISTS project_intents(user_id TEXT REFERENCES users(id),request_id TEXT,project_id TEXT REFERENCES projects(id) ON DELETE CASCADE,job_id TEXT,run_error TEXT,PRIMARY KEY(user_id,request_id));
 CREATE INDEX IF NOT EXISTS jobs_queue ON jobs(status,created_at);
 CREATE INDEX IF NOT EXISTS messages_project ON messages(project_id,created_at);`);
+// Additive, idempotent migrations preserve every existing project, message, and run.
+function column(table: string, name: string, definition: string) {
+  if (!(db.prepare(`PRAGMA table_info(${table})`).all() as any[]).some((c) => c.name === name))
+    db.exec(`ALTER TABLE ${table} ADD COLUMN ${name} ${definition}`);
+}
+column('projects', 'is_workspace', 'INTEGER NOT NULL DEFAULT 0');
+column('messages', 'chat_id', 'TEXT REFERENCES chats(id) ON DELETE CASCADE');
+column('jobs', 'chat_id', 'TEXT REFERENCES chats(id) ON DELETE CASCADE');
+column('jobs', 'request_id', 'TEXT');
+column('jobs', 'started_at', 'INTEGER');
+column('jobs', 'finished_at', 'INTEGER');
+column('users', 'auth_subject', 'TEXT');
+column('users', 'telemetry_consent', 'INTEGER NOT NULL DEFAULT 0');
+db.exec(`
+CREATE UNIQUE INDEX IF NOT EXISTS users_auth_subject ON users(auth_subject) WHERE auth_subject IS NOT NULL;
+CREATE TABLE IF NOT EXISTS chats(id TEXT PRIMARY KEY,project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,owner_id TEXT NOT NULL REFERENCES users(id),name TEXT NOT NULL,archived INTEGER NOT NULL DEFAULT 0,created_at INTEGER NOT NULL,updated_at INTEGER NOT NULL);
+CREATE INDEX IF NOT EXISTS chats_project ON chats(project_id,updated_at);
+CREATE TABLE IF NOT EXISTS file_revisions(id TEXT PRIMARY KEY,project_id TEXT REFERENCES projects(id) ON DELETE CASCADE,chat_id TEXT,job_id TEXT,path TEXT,previous_content TEXT,content TEXT,created_at INTEGER);
+CREATE TABLE IF NOT EXISTS plugin_preferences(user_id TEXT REFERENCES users(id),plugin_id TEXT,enabled INTEGER NOT NULL,PRIMARY KEY(user_id,plugin_id));
+CREATE TABLE IF NOT EXISTS oauth_states(state TEXT PRIMARY KEY,user_id TEXT REFERENCES users(id),provider TEXT,verifier TEXT,expires_at INTEGER);
+CREATE TABLE IF NOT EXISTS connections(id TEXT PRIMARY KEY,user_id TEXT REFERENCES users(id),provider TEXT,account_id TEXT,account_name TEXT,scopes TEXT,encrypted_tokens TEXT NOT NULL,expires_at INTEGER,status TEXT NOT NULL DEFAULT 'connected',created_at INTEGER,updated_at INTEGER,UNIQUE(user_id,provider,account_id));
+CREATE TABLE IF NOT EXISTS social_posts(id TEXT PRIMARY KEY,user_id TEXT REFERENCES users(id),connection_id TEXT REFERENCES connections(id) ON DELETE SET NULL,project_id TEXT REFERENCES projects(id) ON DELETE SET NULL,content TEXT,media_url TEXT,status TEXT NOT NULL,scheduled_at INTEGER,published_at INTEGER,remote_id TEXT,error TEXT,created_at INTEGER,updated_at INTEGER);
+CREATE TABLE IF NOT EXISTS auth_tokens(session_token TEXT PRIMARY KEY REFERENCES sessions(token) ON DELETE CASCADE,encrypted_tokens TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS product_events(id TEXT PRIMARY KEY,user_id TEXT,event TEXT,project_id TEXT,chat_id TEXT,job_id TEXT,request_id TEXT,properties TEXT,created_at INTEGER);
+CREATE TABLE IF NOT EXISTS operational_errors(id TEXT PRIMARY KEY,user_id TEXT,project_id TEXT,job_id TEXT,request_id TEXT,message TEXT,created_at INTEGER);
+CREATE TABLE IF NOT EXISTS revenue(id TEXT PRIMARY KEY,user_id TEXT,invoice_id TEXT UNIQUE,amount_minor INTEGER,currency TEXT,created_at INTEGER);
+CREATE TABLE IF NOT EXISTS infrastructure_usage(id TEXT PRIMARY KEY,user_id TEXT,project_id TEXT,job_id TEXT,kind TEXT,duration_ms INTEGER,cost_usd REAL,created_at INTEGER);
+CREATE TABLE IF NOT EXISTS alerts(id TEXT PRIMARY KEY,kind TEXT,resource TEXT,message TEXT,severity TEXT,acknowledged_at INTEGER,created_at INTEGER);
+CREATE UNIQUE INDEX IF NOT EXISTS open_alert ON alerts(kind,resource) WHERE acknowledged_at IS NULL;
+`);
+column('chats', 'draft', "TEXT NOT NULL DEFAULT ''");
+column('chats', 'kind', "TEXT NOT NULL DEFAULT 'chat'");
+runMediaKinds();
+function runMediaKinds() {
+  db.exec(
+    "UPDATE chats SET kind=(SELECT kind FROM projects WHERE projects.id=chats.project_id) WHERE kind='chat' AND project_id IN(SELECT id FROM projects WHERE kind IN ('image','video'))",
+  );
+}
+db.exec('BEGIN IMMEDIATE');
+try {
+  for (const project of db
+    .prepare(
+      'SELECT * FROM projects WHERE NOT EXISTS(SELECT 1 FROM chats WHERE chats.project_id=projects.id)',
+    )
+    .all() as any[]) {
+    const chatId = randomUUID();
+    db.prepare(
+      'INSERT INTO chats(id,project_id,owner_id,name,archived,created_at,updated_at) VALUES(?,?,?,?,?,?,?)',
+    ).run(
+      chatId,
+      project.id,
+      project.owner_id,
+      project.name,
+      0,
+      project.created_at,
+      project.updated_at,
+    );
+    db.prepare('UPDATE messages SET chat_id=? WHERE project_id=? AND chat_id IS NULL').run(
+      chatId,
+      project.id,
+    );
+    db.prepare('UPDATE jobs SET chat_id=? WHERE project_id=? AND chat_id IS NULL').run(
+      chatId,
+      project.id,
+    );
+  }
+  db.exec('COMMIT');
+} catch (error) {
+  db.exec('ROLLBACK');
+  throw error;
+}
 export const one = <T = any>(sql: string, ...args: any[]): T | undefined =>
   db.prepare(sql).get(...args) as T | undefined;
 export const all = <T = any>(sql: string, ...args: any[]): T[] =>

@@ -7,10 +7,14 @@ import { selectModel, operationCredits } from './registry.js';
 import { runAgent } from './agent.js';
 import { providerError } from './providers.js';
 import type { User } from '../shared/types.js';
+import { observe } from './telemetry.js';
 import { access } from './auth.js';
 export const mediaPath = resolve(process.env.MEDIA_PATH || './data/media');
 export type JobConfig = {
   model?: string;
+  chatId?: string;
+  requestId?: string;
+  pluginIds?: string[];
   allowExecution?: boolean;
   ratio?: 'landscape' | 'portrait' | 'square';
   referenceJobId?: string;
@@ -24,17 +28,23 @@ export function enqueue(
   config: JobConfig,
 ) {
   if (kind === 'image' && !process.env.OPENAI_API_KEY)
-    throw Object.assign(new Error('Connect an image provider in Settings before generating'), {
-      status: 503,
-    });
+    throw Object.assign(
+      new Error('Image generation is temporarily unavailable. Your work is saved'),
+      {
+        status: 503,
+      },
+    );
   if (kind === 'video' && !process.env.RUNWAYML_API_SECRET)
-    throw Object.assign(new Error('Connect a video provider in Settings before generating'), {
-      status: 503,
-    });
+    throw Object.assign(
+      new Error('Video generation is temporarily unavailable. Your work is saved'),
+      {
+        status: 503,
+      },
+    );
   const model =
     kind === 'chat' || kind === 'agent' ? selectModel(config.model, kind, user.plan) : undefined;
   if (config.allowExecution && !process.env.E2B_API_KEY)
-    throw Object.assign(new Error('Connect an execution sandbox in Settings first'), {
+    throw Object.assign(new Error('Command execution is temporarily unavailable'), {
       status: 503,
     });
   if (kind === 'video' && prompt.length > 1000)
@@ -52,6 +62,30 @@ export function enqueue(
     if (!ref)
       throw Object.assign(new Error('Choose a completed image from this project'), { status: 400 });
   }
+  access(projectId, user.id, true);
+  let chatId = config.chatId;
+  if (chatId && !one('SELECT id FROM chats WHERE id=? AND project_id=?', chatId, projectId))
+    throw Object.assign(new Error('Conversation not found'), { status: 404 });
+  if (!chatId) {
+    chatId = one(
+      'SELECT id FROM chats WHERE project_id=? ORDER BY created_at LIMIT 1',
+      projectId,
+    )?.id;
+    if (!chatId) {
+      chatId = id();
+      run(
+        'INSERT INTO chats(id,project_id,owner_id,name,archived,created_at,updated_at) VALUES(?,?,?,?,?,?,?)',
+        chatId,
+        projectId,
+        user.id,
+        'Conversation',
+        0,
+        Date.now(),
+        Date.now(),
+      );
+    }
+  }
+  config = { ...config, chatId };
   return transaction(() => {
     const dayStart = Date.now() - 86400000;
     const daily = one(
@@ -107,6 +141,13 @@ export function enqueue(
       now,
     );
     run(
+      'UPDATE jobs SET chat_id=?,request_id=? WHERE id=?',
+      chatId,
+      config.requestId || jobId,
+      jobId,
+    );
+    run('UPDATE chats SET updated_at=? WHERE id=?', now, chatId);
+    run(
       'INSERT INTO ledger VALUES(?,?,?,?,?,?)',
       id(),
       user.id,
@@ -116,7 +157,15 @@ export function enqueue(
       now,
     );
     if (kind === 'chat' || kind === 'agent')
-      run('INSERT INTO messages VALUES(?,?,?,?,?)', id(), projectId, 'user', prompt, now);
+      run(
+        'INSERT INTO messages(id,project_id,role,content,created_at,chat_id) VALUES(?,?,?,?,?,?)',
+        id(),
+        projectId,
+        'user',
+        prompt,
+        now,
+        chatId,
+      );
     event(jobId, 'status', { status: 'queued' });
     return one('SELECT * FROM jobs WHERE id=?', jobId);
   });
@@ -128,6 +177,7 @@ export function cancelJob(job: any) {
       run('UPDATE jobs SET status=?,updated_at=? WHERE id=?', 'cancelled', Date.now(), job.id);
       refund(job);
     });
+    run('UPDATE jobs SET finished_at=? WHERE id=?', Date.now(), job.id);
     event(job.id, 'status', { status: 'cancelled' });
     return;
   }
@@ -250,6 +300,7 @@ async function downloadOutput(url: string) {
   return Buffer.concat(chunks);
 }
 function complete(job: any, result: unknown) {
+  if (controllers.get(job.id)?.signal.aborted) throw new Error('Run cancelled');
   transaction(() => {
     run(
       'UPDATE jobs SET status=?,result=?,updated_at=? WHERE id=?',
@@ -274,6 +325,7 @@ function complete(job: any, result: unknown) {
         Date.now(),
       );
   });
+  run('UPDATE jobs SET finished_at=? WHERE id=?', Date.now(), job.id);
   event(job.id, 'status', { status: 'completed' });
 }
 async function pollVideo(job: any) {
@@ -334,6 +386,7 @@ function fail(job: any, error: string, refundable = false) {
     );
     if (refundable) refund(job);
   });
+  run('UPDATE jobs SET finished_at=? WHERE id=?', Date.now(), job.id);
   event(job.id, 'status', { status: 'failed', error });
 }
 export async function processNext() {
@@ -349,23 +402,35 @@ export async function processNext() {
     return next;
   });
   if (!job) return;
+  run('UPDATE jobs SET started_at=? WHERE id=?', Date.now(), job.id);
   const controller = new AbortController();
   const deadline = setTimeout(() => controller.abort(), 600000);
   controllers.set(job.id, controller);
   event(job.id, 'status', { status: 'running' });
   try {
     access(job.project_id, job.user_id, true);
-    if (job.kind === 'video') await submitVideo(job);
-    else
-      complete(
-        job,
-        job.kind === 'image'
-          ? await imageJob(job, controller.signal)
-          : await runAgent(job, controller.signal),
-      );
+    await observe(job, async () => {
+      if (job.kind === 'video') await submitVideo(job);
+      else
+        complete(
+          job,
+          job.kind === 'image'
+            ? await imageJob(job, controller.signal)
+            : await runAgent(job, controller.signal),
+        );
+    });
   } catch (error) {
     const status = (error as any)?.status;
-    fail(job, providerError(error), [400, 401, 403, 429].includes(status));
+    if (controller.signal.aborted) {
+      run(
+        'UPDATE jobs SET status=?,finished_at=?,updated_at=? WHERE id=?',
+        'cancelled',
+        Date.now(),
+        Date.now(),
+        job.id,
+      );
+      event(job.id, 'status', { status: 'cancelled' });
+    } else fail(job, providerError(error), [400, 401, 403, 429].includes(status));
   } finally {
     clearTimeout(deadline);
     controllers.delete(job.id);

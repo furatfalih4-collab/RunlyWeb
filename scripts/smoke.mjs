@@ -61,13 +61,22 @@ try {
   assert.equal(preview.status, 200);
   assert.match(preview.headers.get('content-security-policy'), /sandbox allow-scripts/);
   const config = await (await fetch(origin + '/api/config')).json();
-  assert.equal(config.providers.length, 8);
+  assert.equal(config.providers, undefined);
+  const chat = await (
+    await fetch(origin + '/api/chats', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ projectId: project.id, name: 'Runtime conversation' }),
+    })
+  ).json();
+  assert.ok(chat.id);
+  assert.equal((await fetch(origin + '/api/chats/' + chat.id + '/messages')).status, 200);
   const publicConfig = await (await fetch(origin + '/api/public/config')).json();
   assert.equal(publicConfig.operationCredits.agent, config.operationCredits.agent);
   const session = await (await fetch(origin + '/api/session')).json();
   assert.equal(session.user.id, 'local');
   console.log(
-    'Production artifact smoke check passed: startup, static assets, API, SQLite persistence, template source, sandboxed preview, and provider configuration.',
+    'Production artifact smoke check passed: startup, static assets, API, SQLite persistence, template source, sandboxed preview, chat persistence, and server-only configuration.',
   );
 } finally {
   child.kill();

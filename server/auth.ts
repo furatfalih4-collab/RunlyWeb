@@ -5,8 +5,7 @@ import { db, one, run, id } from './db.js';
 import type { User } from '../shared/types.js';
 const scrypt = promisify(scryptCallback);
 export const localMode =
-  process.env.LOCAL_MODE === 'true' ||
-  (process.env.LOCAL_MODE === undefined && process.env.NODE_ENV !== 'production');
+  process.env.AUTH_BACKEND !== 'supabase' && process.env.LOCAL_MODE === 'true';
 if (process.env.NODE_ENV === 'production' && localMode)
   throw new Error('LOCAL_MODE must be false in production');
 declare module 'express-serve-static-core' {
@@ -30,11 +29,16 @@ export async function checkPassword(password: string, hash: string) {
   const expected = Buffer.from(key, 'hex');
   return expected.length === value.length && timingSafeEqual(expected, value);
 }
-const digest = (value: string) => createHash('sha256').update(value).digest('hex');
+export const sessionDigest = (value: string) => createHash('sha256').update(value).digest('hex');
 export function setSession(res: Response, userId: string) {
   const token = randomBytes(32).toString('hex');
   run('DELETE FROM sessions WHERE expires_at<?', Date.now());
-  run('INSERT INTO sessions VALUES(?,?,?)', digest(token), userId, Date.now() + 7 * 86400000);
+  run(
+    'INSERT INTO sessions VALUES(?,?,?)',
+    sessionDigest(token),
+    userId,
+    Date.now() + 7 * 86400000,
+  );
   res.cookie('runly_session', token, {
     httpOnly: true,
     sameSite: 'lax',
@@ -42,10 +46,11 @@ export function setSession(res: Response, userId: string) {
     maxAge: 7 * 86400000,
     path: '/',
   });
+  return sessionDigest(token);
 }
 export function logout(req: Request, res: Response) {
   if (req.cookies.runly_session)
-    run('DELETE FROM sessions WHERE token=?', digest(req.cookies.runly_session));
+    run('DELETE FROM sessions WHERE token=?', sessionDigest(req.cookies.runly_session));
   res.clearCookie('runly_session', { path: '/' });
   res.json({ ok: true });
 }
@@ -54,7 +59,7 @@ export function sessionUser(req: Request): User | null {
   let user = token
     ? one(
         'SELECT u.* FROM users u JOIN sessions s ON s.user_id=u.id WHERE s.token=? AND s.expires_at>?',
-        digest(token),
+        sessionDigest(token),
         Date.now(),
       )
     : undefined;
@@ -77,7 +82,14 @@ export function sessionUser(req: Request): User | null {
   }
   return user ? publicUser(user) : null;
 }
-export function auth(req: Request, res: Response, next: NextFunction) {
+export async function auth(req: Request, res: Response, next: NextFunction) {
+  if (process.env.AUTH_BACKEND === 'supabase') {
+    const { verifySupabaseSession } = await import('./supabase.js');
+    if (!(await verifySupabaseSession(req))) {
+      res.status(401).json({ error: 'Sign in to continue' });
+      return;
+    }
+  }
   const user = sessionUser(req);
   if (!user) {
     res.status(401).json({ error: 'Sign in to continue' });

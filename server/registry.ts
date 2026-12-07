@@ -89,9 +89,12 @@ export function selectModel(selection = 'auto', kind = 'chat', plan = 'free') {
     .map((id) => models.find((m) => m.id === id))
     .find((m) => m && process.env[m.key] && m.model);
   if (!model)
-    throw Object.assign(new Error('Connect a text model in Settings to start this run'), {
-      status: 503,
-    });
+    throw Object.assign(
+      new Error('Runly’s AI service is temporarily unavailable. Your conversation is saved'),
+      {
+        status: 503,
+      },
+    );
   if (model.tier === 'premium' && !plans[plan as keyof typeof plans]?.premium)
     throw Object.assign(new Error('This model requires the Studio plan'), { status: 403 });
   return model;
