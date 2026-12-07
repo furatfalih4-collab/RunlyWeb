@@ -49,7 +49,7 @@ export function logout(req: Request, res: Response) {
   res.clearCookie('runly_session', { path: '/' });
   res.json({ ok: true });
 }
-export function auth(req: Request, res: Response, next: NextFunction) {
+export function sessionUser(req: Request): User | null {
   const token = req.cookies.runly_session;
   let user = token
     ? one(
@@ -75,11 +75,15 @@ export function auth(req: Request, res: Response, next: NextFunction) {
       user = one('SELECT * FROM users WHERE id=?', 'local');
     }
   }
+  return user ? publicUser(user) : null;
+}
+export function auth(req: Request, res: Response, next: NextFunction) {
+  const user = sessionUser(req);
   if (!user) {
     res.status(401).json({ error: 'Sign in to continue' });
     return;
   }
-  req.user = publicUser(user);
+  req.user = user;
   next();
 }
 export function access(projectId: string, userId: string, write = false) {

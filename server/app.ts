@@ -17,6 +17,7 @@ import {
   logout,
   access,
   grantCredits,
+  sessionUser,
 } from './auth.js';
 import { providerStatuses, models, plans, operationCredits } from './registry.js';
 import { enqueue, cancelJob, mediaPath } from './jobs.js';
@@ -59,7 +60,7 @@ app.use('/api', (req, res, next) => {
   const origin = req.headers.origin;
   const allowed = new Set([
     process.env.APP_ORIGIN || 'http://localhost:5173',
-    ...(localMode
+    ...(process.env.NODE_ENV !== 'production'
       ? ['http://127.0.0.1:5173', 'http://localhost:3001', 'http://127.0.0.1:3001']
       : []),
   ]);
@@ -125,6 +126,11 @@ app.post('/api/auth/login', authLimit, async (req, res) => {
   res.json(publicUser(user));
 });
 app.post('/api/auth/logout', logout);
+app.get('/api/session', (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  res.json({ user: sessionUser(req), localMode });
+});
+app.get('/api/public/config', (_req, res) => res.json({ operationCredits }));
 app.use('/api', auth);
 app.get('/api/me', (req, res) => res.json({ user: req.user, localMode }));
 app.patch('/api/me', (req, res) => {
@@ -209,6 +215,79 @@ app.post('/api/projects', (req, res) => {
   });
   audit(req.user.id, 'project.create', projectId);
   res.status(201).json(access(projectId, req.user.id));
+});
+// A stable client intent survives authentication and network retries without duplicating projects or paid runs.
+app.post('/api/projects/start', (req, res) => {
+  const body = z
+    .object({
+      requestId: z.string().uuid(),
+      prompt: z.string().trim().min(1).max(4000),
+      kind: z.enum(['app', 'automation']).default('app'),
+    })
+    .parse(req.body);
+  const previous = one(
+    'SELECT * FROM project_intents WHERE user_id=? AND request_id=?',
+    req.user.id,
+    body.requestId,
+  );
+  if (previous) {
+    const project = access(previous.project_id, req.user.id);
+    if (project.description !== body.prompt || project.kind !== body.kind)
+      throw Object.assign(
+        new Error(
+          'This request has already started a different brief. Start a new request for your changes',
+        ),
+        { status: 409 },
+      );
+    res.json({
+      project,
+      jobId: previous.job_id,
+      runError: previous.run_error,
+    });
+    return;
+  }
+  if (one('SELECT COUNT(*) n FROM projects WHERE owner_id=?', req.user.id)!.n >= 200)
+    throw Object.assign(new Error('Your workspace has reached its 200-project limit'), {
+      status: 409,
+    });
+  const projectId = id();
+  transaction(() => {
+    const now = Date.now();
+    run(
+      'INSERT INTO projects(id,owner_id,name,kind,description,created_at,updated_at) VALUES(?,?,?,?,?,?,?)',
+      projectId,
+      req.user.id,
+      body.prompt.split('\n')[0].slice(0, 64),
+      body.kind,
+      body.prompt,
+      now,
+      now,
+    );
+    run(
+      'INSERT INTO project_intents(user_id,request_id,project_id) VALUES(?,?,?)',
+      req.user.id,
+      body.requestId,
+      projectId,
+    );
+    audit(req.user.id, 'project.start', projectId);
+  });
+  let jobId: string | null = null,
+    runError: string | null = null;
+  try {
+    jobId = enqueue(req.user, projectId, 'agent', body.prompt, { model: 'auto' }).id;
+  } catch (error) {
+    // Keep the original brief even when credits or provider configuration prevent a run.
+    runError =
+      error instanceof Error ? error.message : 'The run could not start. Your brief is saved';
+  }
+  run(
+    'UPDATE project_intents SET job_id=?,run_error=? WHERE user_id=? AND request_id=?',
+    jobId,
+    runError,
+    req.user.id,
+    body.requestId,
+  );
+  res.status(201).json({ project: access(projectId, req.user.id), jobId, runError });
 });
 app.get('/api/projects/:id', (req, res) => res.json(access(String(req.params.id), req.user.id)));
 app.patch('/api/projects/:id', (req, res) => {

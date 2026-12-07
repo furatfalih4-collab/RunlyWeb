@@ -19,6 +19,7 @@ CREATE TABLE IF NOT EXISTS usage(id TEXT PRIMARY KEY,user_id TEXT REFERENCES use
 CREATE TABLE IF NOT EXISTS ledger(id TEXT PRIMARY KEY,user_id TEXT,amount INTEGER,reason TEXT,reference TEXT UNIQUE,created_at INTEGER);
 CREATE TABLE IF NOT EXISTS webhook_events(id TEXT PRIMARY KEY,created_at INTEGER);
 CREATE TABLE IF NOT EXISTS audit(id TEXT PRIMARY KEY,user_id TEXT,action TEXT,resource TEXT,created_at INTEGER);
+CREATE TABLE IF NOT EXISTS project_intents(user_id TEXT REFERENCES users(id),request_id TEXT,project_id TEXT REFERENCES projects(id) ON DELETE CASCADE,job_id TEXT,run_error TEXT,PRIMARY KEY(user_id,request_id));
 CREATE INDEX IF NOT EXISTS jobs_queue ON jobs(status,created_at);
 CREATE INDEX IF NOT EXISTS messages_project ON messages(project_id,created_at);`);
 export const one = <T = any>(sql: string, ...args: any[]): T | undefined =>

@@ -27,14 +27,29 @@ import {
   LogOut,
   BookOpen,
 } from 'lucide-react';
-import { api, post } from './api';
+import { api, post, ApiError } from './api';
+import { readIntent, saveIntent, clearIntent, type BuildIntent } from './intake';
 import type { User, Project } from '../shared/types';
 import { Mark, Modal, Loading, ErrorNotice } from './components';
-import { Home, Projects, Templates, Studio } from './pages/Library';
+const Home = lazy(() => import('./pages/Library').then((module) => ({ default: module.Home })));
+const Projects = lazy(() =>
+  import('./pages/Library').then((module) => ({ default: module.Projects })),
+);
+const Templates = lazy(() =>
+  import('./pages/Library').then((module) => ({ default: module.Templates })),
+);
+const Studio = lazy(() => import('./pages/Library').then((module) => ({ default: module.Studio })));
 const Workspace = lazy(() =>
   import('./pages/Workspace').then((module) => ({ default: module.Workspace })),
 );
-import { Settings, Usage, Admin } from './pages/Account';
+const Settings = lazy(() =>
+  import('./pages/Account').then((module) => ({ default: module.Settings })),
+);
+const Usage = lazy(() => import('./pages/Account').then((module) => ({ default: module.Usage })));
+const Admin = lazy(() => import('./pages/Account').then((module) => ({ default: module.Admin })));
+const Landing = lazy(() =>
+  import('./pages/Landing').then((module) => ({ default: module.Landing })),
+);
 type Context = {
   user: User;
   localMode: boolean;
@@ -45,40 +60,151 @@ type Context = {
 const AppContext = createContext<Context>(null!);
 export const useApp = () => useContext(AppContext);
 export function App() {
+  const location = useLocation();
+  const navigate = useNavigate();
   const [session, setSession] = useState<{ user: User; localMode: boolean } | null>(null);
   const [config, setConfig] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [authError, setAuthError] = useState('');
   const [toast, setToast] = useState('');
+  const [authMode, setAuthMode] = useState<'login' | 'signup' | null>(null);
+  const [starting, setStarting] = useState(false);
+  const [startError, setStartError] = useState('');
   const refresh = useCallback(async () => {
     try {
-      const [session, config] = await Promise.all([api('/me'), api('/config')]);
+      const session = await api('/session');
+      if (!session.user) {
+        setSession(null);
+        setConfig(null);
+        setAuthError('Sign in to continue');
+        return null;
+      }
+      const config = await api('/config');
       setSession(session);
       setConfig(config);
       setAuthError('');
+      return session;
     } catch (e) {
       setAuthError((e as Error).message);
+      if (e instanceof ApiError && e.status === 401) setSession(null);
+      return null;
     } finally {
       setLoading(false);
     }
   }, []);
+  async function launch(intent: BuildIntent) {
+    const result = await post('/projects/start', intent);
+    try {
+      clearIntent(sessionStorage);
+    } catch {
+      /* The server still deduplicates the intent. */
+    }
+    setAuthMode(null);
+    setMemoryIntent(null);
+    navigate('/project/' + result.project.id, {
+      state: { startError: result.runError },
+      replace: false,
+    });
+    await refresh();
+  }
+  async function start(prompt = '', kind: 'app' | 'automation' = 'app') {
+    if (starting) return;
+    setStarting(true);
+    setStartError('');
+    const intent: BuildIntent | null = prompt.trim()
+      ? { requestId: crypto.randomUUID(), prompt: prompt.trim(), kind }
+      : null;
+    try {
+      try {
+        if (intent) saveIntent(sessionStorage, intent);
+        else clearIntent(sessionStorage);
+      } catch {
+        /* In-memory intent below remains usable if browser storage is unavailable. */
+      }
+      setMemoryIntent(intent);
+      const account = await api('/session');
+      if (!account.user) {
+        setSession(null);
+        setAuthMode('signup');
+        return;
+      }
+      setSession(account);
+      if (intent) await launch(intent);
+      else navigate('/workspace');
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 401) {
+        setSession(null);
+        setAuthMode('signup');
+      } else setStartError((error as Error).message);
+    } finally {
+      setStarting(false);
+    }
+  }
+  const [memoryIntent, setMemoryIntent] = useState<BuildIntent | null>(null);
+  async function authenticated() {
+    const account = await refresh();
+    if (!account) throw new Error('Could not load your account. Please try again');
+    let intent = memoryIntent;
+    try {
+      intent = readIntent(sessionStorage) || intent;
+    } catch {
+      /* Use the in-memory draft. */
+    }
+    if (intent) await launch(intent);
+    else {
+      setAuthMode(null);
+      if (location.pathname === '/') navigate('/workspace');
+    }
+  }
   useEffect(() => {
     void refresh();
   }, [refresh]);
+  useEffect(() => {
+    document.title =
+      location.pathname === '/'
+        ? 'Runly — Build the software. Start the business.'
+        : 'Runly — Your creation workspace';
+  }, [location.pathname]);
   useEffect(() => {
     if (toast) {
       const timer = setTimeout(() => setToast(''), 4500);
       return () => clearTimeout(timer);
     }
   }, [toast]);
+  if (location.pathname === '/')
+    return (
+      <Suspense
+        fallback={
+          <div className="landing-loading" role="status">
+            Opening Runly
+          </div>
+        }
+      >
+        <Landing
+          signedIn={!!session}
+          busy={starting}
+          error={startError}
+          onStart={start}
+          onLogin={() => setAuthMode('login')}
+        />
+        {authMode && (
+          <Modal
+            title={authMode === 'signup' ? 'Start building with Runly' : 'Sign in to Runly'}
+            close={() => setAuthMode(null)}
+          >
+            <Auth embedded initialMode={authMode} refresh={authenticated} error="" />
+          </Modal>
+        )}
+      </Suspense>
+    );
   if (loading) return <Loading />;
-  if (!session) return <Auth refresh={refresh} error={authError} />;
+  if (!session) return <Auth refresh={authenticated} error={authError} />;
   return (
     <AppContext.Provider value={{ ...session, config, refresh, notify: setToast }}>
       <Shell>
         <Suspense fallback={<Loading />}>
           <Routes>
-            <Route path="/" element={<Home />} />
+            <Route path="/workspace" element={<Home />} />
             <Route path="/projects" element={<Projects />} />
             <Route path="/templates" element={<Templates />} />
             <Route path="/studio" element={<Studio />} />
@@ -91,7 +217,7 @@ export function App() {
               element={
                 <div className="page">
                   <h1>Page not found</h1>
-                  <Link to="/">Open your workspace</Link>
+                  <Link to="/workspace">Open your workspace</Link>
                 </div>
               }
             />
@@ -142,7 +268,7 @@ function Shell({ children }: { children: ReactNode }) {
     ? 'Project workspace'
     : (
         {
-          '/': 'Overview',
+          '/workspace': 'Overview',
           '/projects': 'Projects',
           '/studio': 'Creative studio',
           '/templates': 'Starting points',
@@ -170,7 +296,7 @@ function Shell({ children }: { children: ReactNode }) {
           <span>Search projects</span>
           <kbd>⌘ K</kbd>
         </button>
-        <NavLink to="/" end className="new-project">
+        <NavLink to="/workspace" end className="new-project">
           <Plus />
           <span>Create something</span>
         </NavLink>
@@ -332,12 +458,22 @@ function SearchDialog({ close }: { close: () => void }) {
     </Modal>
   );
 }
-function Auth({ refresh, error }: { refresh: () => Promise<void>; error: string }) {
-  const [register, setRegister] = useState(false);
+function Auth({
+  refresh,
+  error,
+  embedded = false,
+  initialMode = 'login',
+}: {
+  refresh: () => Promise<unknown>;
+  error: string;
+  embedded?: boolean;
+  initialMode?: 'login' | 'signup';
+}) {
+  const [register, setRegister] = useState(initialMode === 'signup');
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
   return (
-    <div className="auth-page">
+    <div className={'auth-page' + (embedded ? ' embedded-auth' : '')}>
       <Link to="/" className="brand">
         <Mark />
         <span>Runly</span>

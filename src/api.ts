@@ -1,3 +1,12 @@
+export class ApiError extends Error {
+  constructor(
+    message: string,
+    public status: number,
+  ) {
+    super(message);
+    this.name = 'ApiError';
+  }
+}
 export async function api<T = any>(path: string, options: RequestInit = {}): Promise<T> {
   const response = await fetch('/api' + path, {
     credentials: 'same-origin',
@@ -7,7 +16,7 @@ export async function api<T = any>(path: string, options: RequestInit = {}): Pro
   const data = await response
     .json()
     .catch(() => ({ error: 'The server returned an unreadable response' }));
-  if (!response.ok) throw new Error(data.error || 'Request failed');
+  if (!response.ok) throw new ApiError(data.error || 'Request failed', response.status);
   return data;
 }
 export const post = <T = any>(path: string, body: unknown = {}) =>

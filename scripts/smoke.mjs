@@ -62,6 +62,10 @@ try {
   assert.match(preview.headers.get('content-security-policy'), /sandbox allow-scripts/);
   const config = await (await fetch(origin + '/api/config')).json();
   assert.equal(config.providers.length, 8);
+  const publicConfig = await (await fetch(origin + '/api/public/config')).json();
+  assert.equal(publicConfig.operationCredits.agent, config.operationCredits.agent);
+  const session = await (await fetch(origin + '/api/session')).json();
+  assert.equal(session.user.id, 'local');
   console.log(
     'Production artifact smoke check passed: startup, static assets, API, SQLite persistence, template source, sandboxed preview, and provider configuration.',
   );

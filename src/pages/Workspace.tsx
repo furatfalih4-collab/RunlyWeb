@@ -75,10 +75,10 @@ export function Workspace() {
     setEvents([]);
     setSelected('');
     setDraft('');
-    setError('');
+    setError(location.state?.startError || '');
     load()
-      .then(({ p, f }) => {
-        setPrompt(p.description);
+      .then(({ p, f, j }) => {
+        setPrompt(j.length ? '' : p.description);
         if (f.length) {
           setSelected(f[0].path);
           setDraft(f[0].content);

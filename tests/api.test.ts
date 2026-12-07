@@ -5,6 +5,7 @@ import Stripe from 'stripe';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { randomUUID } from 'node:crypto';
 const mediaDirectory = await mkdtemp(join(tmpdir(), 'runly-test-'));
 process.env.MEDIA_PATH = mediaDirectory;
 process.env.DATABASE_PATH = ':memory:';
@@ -294,4 +295,66 @@ test('signed Stripe invoice is applied once and cancellation removes premium acc
   delete process.env.STRIPE_SECRET_KEY;
   delete process.env.STRIPE_WEBHOOK_SECRET;
   delete process.env.STRIPE_STUDIO_PRICE_ID;
+});
+test('visitors can inspect session status and centralized credit costs without signing in', async () => {
+  const session = await request(app).get('/api/session').expect(200);
+  assert.equal(session.body.user, null);
+  assert.match(session.headers['cache-control'], /no-store/);
+  const account = await owner.get('/api/session').expect(200);
+  assert.equal(account.body.user.email, 'owner@example.test');
+  assert.equal(account.body.user.password, undefined);
+  const config = await request(app).get('/api/public/config').expect(200);
+  assert.equal(config.body.operationCredits.agent, 120);
+  assert.equal(config.body.providers, undefined);
+});
+test('landing prompt handoff requires authentication and preserves the exact brief on setup failure', async () => {
+  const body = {
+    requestId: randomUUID(),
+    prompt:
+      'Build a booking portal for my studio.\nInclude workshop capacity and cancellation rules.',
+    kind: 'app',
+  };
+  await request(app).post('/api/projects/start').send(body).expect(401);
+  const before = await owner.get('/api/usage');
+  const first = await owner.post('/api/projects/start').send(body).expect(201);
+  assert.equal(first.body.project.description, body.prompt);
+  assert.match(first.body.runError, /Connect a text model/);
+  assert.equal(first.body.jobId, null);
+  const retry = await owner.post('/api/projects/start').send(body).expect(200);
+  assert.equal(retry.body.project.id, first.body.project.id);
+  await owner
+    .post('/api/projects/start')
+    .send({ ...body, prompt: 'A different brief' })
+    .expect(409);
+  const after = await owner.get('/api/usage');
+  assert.equal(after.body.balance, before.body.balance);
+  await other.get('/api/projects/' + first.body.project.id).expect(404);
+  await owner
+    .post('/api/projects/start')
+    .send({ ...body, requestId: randomUUID(), prompt: ' ' })
+    .expect(400);
+});
+test('authenticated landing handoff queues one real run and charges once across retries', async () => {
+  process.env.OPENAI_API_KEY = 'test-only';
+  try {
+    const body = {
+      requestId: randomUUID(),
+      prompt: 'Create a CSV validation script with tests',
+      kind: 'automation',
+    };
+    const before = (await owner.get('/api/usage')).body.balance;
+    const first = await owner.post('/api/projects/start').send(body).expect(201);
+    assert.ok(first.body.jobId);
+    assert.equal(first.body.project.kind, 'automation');
+    assert.equal(first.body.runError, null);
+    const retry = await owner.post('/api/projects/start').send(body).expect(200);
+    assert.equal(retry.body.jobId, first.body.jobId);
+    assert.equal((await owner.get('/api/usage')).body.balance, before - 120);
+    const jobs = await owner.get('/api/projects/' + first.body.project.id + '/jobs');
+    assert.equal(jobs.body.length, 1);
+    assert.equal(jobs.body[0].prompt, body.prompt);
+    cancelJob(one('SELECT * FROM jobs WHERE id=?', first.body.jobId));
+  } finally {
+    delete process.env.OPENAI_API_KEY;
+  }
 });

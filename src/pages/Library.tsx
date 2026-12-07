@@ -416,7 +416,7 @@ export function Projects() {
         title="Your projects"
         description="Everything you’re building, writing, and making."
         action={
-          <Link className="button primary" to="/">
+          <Link className="button primary" to="/workspace">
             <Plus />
             New project
           </Link>
@@ -484,7 +484,7 @@ export function Projects() {
           }
           action={
             !search && !archived ? (
-              <Link to="/" className="button">
+              <Link to="/workspace" className="button">
                 Create a project
               </Link>
             ) : undefined
