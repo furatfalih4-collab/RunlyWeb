@@ -9,7 +9,7 @@ import { startContentWorker } from './connections.js';
 import { shutdownTelemetry } from './telemetry.js';
 const stopContent = startContentWorker();
 const stopWorker = startWorker();
-const server = app.listen(port, localMode ? '127.0.0.1' : '0.0.0.0', () =>
+const server = app.listen(port, localMode ? '127.0.0.1' : process.env.HOST || '0.0.0.0', () =>
   console.log(
     `Runly API listening on http://127.0.0.1:${port}${localMode ? ' (local workspace)' : ''}`,
   ),
@@ -18,7 +18,7 @@ for (const signal of ['SIGINT', 'SIGTERM'])
   process.on(signal, () => {
     stopWorker();
     stopContent();
-    void shutdownTelemetry();
-    server.close(() => process.exit(0));
-    setTimeout(() => process.exit(1), 10000).unref();
+    const closed = new Promise<void>((resolve) => server.close(() => resolve()));
+    void Promise.all([closed, shutdownTelemetry()]).then(() => process.exit(0));
+    setTimeout(() => process.exit(1), 15000).unref();
   });

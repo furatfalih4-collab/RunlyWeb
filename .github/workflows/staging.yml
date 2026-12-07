@@ -1,0 +1,99 @@
+name: Staging verification
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish one labeled test post to the dedicated account
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  supabase-auth:
+    name: Runly with local Supabase Auth
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - uses: supabase/setup-cli@v1
+        with:
+          version: '3.5.0'
+      - run: npm ci
+      - run: npm run build
+      - name: Start isolated Supabase and verify sign-up and sign-in
+        shell: bash
+        run: |
+          supabase init
+          trap 'supabase stop --no-backup >/dev/null 2>&1' EXIT
+          supabase start -x realtime,storage-api,imgproxy,postgrest,postgres-meta,studio,edge-runtime,logflare,vector,supavisor >/dev/null
+          status=$(supabase status -o json)
+          export SUPABASE_URL=$(jq -er '.API_URL' <<< "$status")
+          export SUPABASE_ANON_KEY=$(jq -er '.PUBLISHABLE_KEY // .ANON_KEY' <<< "$status")
+          node scripts/staging.mjs --local-supabase
+
+  live:
+    name: Hosted integrations
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: staging
+    concurrency:
+      group: runly-live-staging
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - name: Verify hosted sign-in, AI runs, telemetry, and optional publishing
+        env:
+          SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+          STAGING_EMAIL: ${{ secrets.STAGING_EMAIL }}
+          STAGING_PASSWORD: ${{ secrets.STAGING_PASSWORD }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          OPENAI_MODEL: ${{ vars.OPENAI_MODEL }}
+          OPENAI_ECONOMY_MODEL: ${{ vars.OPENAI_ECONOMY_MODEL }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          ANTHROPIC_MODEL: ${{ vars.ANTHROPIC_MODEL }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_MODEL: ${{ vars.GEMINI_MODEL }}
+          LANGFUSE_PUBLIC_KEY: ${{ secrets.LANGFUSE_PUBLIC_KEY }}
+          LANGFUSE_SECRET_KEY: ${{ secrets.LANGFUSE_SECRET_KEY }}
+          LANGFUSE_BASE_URL: ${{ vars.LANGFUSE_BASE_URL }}
+          POSTHOG_PROJECT_TOKEN: ${{ secrets.POSTHOG_PROJECT_TOKEN }}
+          POSTHOG_HOST: ${{ vars.POSTHOG_HOST }}
+          POSTHOG_API_HOST: ${{ vars.POSTHOG_API_HOST }}
+          POSTHOG_PROJECT_ID: ${{ vars.POSTHOG_PROJECT_ID }}
+          POSTHOG_READ_TOKEN: ${{ secrets.POSTHOG_READ_TOKEN }}
+          SENTRY_DSN: ${{ secrets.SENTRY_DSN }}
+          SENTRY_API_HOST: ${{ vars.SENTRY_API_HOST }}
+          SENTRY_ORG: ${{ vars.SENTRY_ORG }}
+          SENTRY_PROJECT: ${{ vars.SENTRY_PROJECT }}
+          SENTRY_READ_TOKEN: ${{ secrets.SENTRY_READ_TOKEN }}
+          STAGING_SOCIAL_ORIGIN: ${{ vars.STAGING_SOCIAL_ORIGIN }}
+          STAGING_SOCIAL_EMAIL: ${{ secrets.STAGING_SOCIAL_EMAIL }}
+          STAGING_SOCIAL_PASSWORD: ${{ secrets.STAGING_SOCIAL_PASSWORD }}
+          STAGING_SOCIAL_PROVIDER: ${{ vars.STAGING_SOCIAL_PROVIDER }}
+          STAGING_SOCIAL_ACCOUNT_ID: ${{ vars.STAGING_SOCIAL_ACCOUNT_ID }}
+          STAGING_SOCIAL_MEDIA_URL: ${{ vars.STAGING_SOCIAL_MEDIA_URL }}
+          PUBLISH: ${{ inputs.publish }}
+        shell: bash
+        run: |
+          args=()
+          if [ "$PUBLISH" = "true" ]; then args+=(--publish); fi
+          node --import tsx scripts/staging.mjs "${args[@]}"

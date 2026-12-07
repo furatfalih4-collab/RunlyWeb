@@ -17,7 +17,8 @@ jobs:
       - run: npm run lint
       - run: npm test
       - run: npm run build
-      - run: npm run smoke
+      - run: npx playwright install --with-deps chromium
+      - run: npm run smoke -- --browser
       - run: npm audit --audit-level=high
       - name: Build and smoke-test the production container
         run: |

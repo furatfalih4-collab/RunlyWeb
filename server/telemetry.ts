@@ -14,7 +14,7 @@ const posthog = process.env.POSTHOG_PROJECT_TOKEN
 if (process.env.SENTRY_DSN)
   Sentry.init({
     dsn: process.env.SENTRY_DSN,
-    environment: process.env.NODE_ENV,
+    environment: process.env.SENTRY_ENVIRONMENT || process.env.NODE_ENV,
     tracesSampleRate: Number(process.env.SENTRY_TRACE_SAMPLE_RATE || 0.1),
   });
 const tracing =
@@ -52,10 +52,10 @@ export function captureError(
     message.slice(0, 2000),
     Date.now(),
   );
-  Sentry.withScope((scope) => {
+  return Sentry.withScope((scope) => {
     if (context.userId) scope.setUser({ id: context.userId });
     for (const [k, v] of Object.entries(context)) if (v) scope.setTag(k, v);
-    Sentry.captureException(error);
+    return Sentry.captureException(error);
   });
 }
 const workflows = new Map<string, LangfuseAgent>();

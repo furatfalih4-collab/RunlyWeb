@@ -6,6 +6,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
+import { renderDemoPage } from '../shared/fieldwork.js';
 const mediaDirectory = await mkdtemp(join(tmpdir(), 'runly-test-'));
 process.env.MEDIA_PATH = mediaDirectory;
 process.env.DATABASE_PATH = ':memory:';
@@ -50,6 +51,26 @@ after(async () => {
 });
 test('protected APIs require a session', async () => {
   await request(app).get('/api/projects').expect(401);
+});
+test('anonymous demo exports match the preview source and use a safe attachment name', async () => {
+  const title = 'Piñon & <Ash> "Studio"';
+  for (const edition of ['paper', 'ink'] as const) {
+    const result = await request(app)
+      .get('/api/public/demo/download')
+      .query({ title, edition })
+      .expect('Content-Disposition', /^attachment; filename="?index\.html"?$/)
+      .expect('Content-Type', 'text/html; charset=utf-8')
+      .expect('Cache-Control', 'no-store')
+      .expect(200);
+    assert.equal(result.text, renderDemoPage(title, edition));
+    assert.match(result.text, /<h1>Piñon &amp; &lt;Ash&gt; &quot;Studio&quot;<\/h1>/);
+  }
+  for (const query of [
+    { title: '<script>', edition: 'invalid' },
+    { title: 'x'.repeat(73), edition: 'ink' },
+    { title: '   ', edition: 'paper' },
+  ])
+    await request(app).get('/api/public/demo/download').query(query).expect(400);
 });
 test('session cookies are HttpOnly and SameSite', async () => {
   const r = await request(app)

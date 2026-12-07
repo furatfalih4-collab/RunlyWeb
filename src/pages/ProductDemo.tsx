@@ -2,53 +2,14 @@ import { useId, useLayoutEffect, useRef, useState, type FormEvent } from 'react'
 import { gsap } from 'gsap';
 import { Code2, Download, Monitor, Smartphone, RotateCcw } from 'lucide-react';
 import { Mark } from '../components';
+import {
+  demoEditions,
+  demoHeadlineLimit,
+  initialDemoHeadline,
+  renderDemoPage,
+  type DemoEdition,
+} from '../../shared/fieldwork';
 import './product-demo.css';
-
-const initialTitle = 'Objects made to last.';
-const escape = (value: string) =>
-  value.replace(
-    /[&<>"']/g,
-    (character) =>
-      ({
-        '&': '&amp;',
-        '<': '&lt;',
-        '>': '&gt;',
-        '"': '&quot;',
-        "'": '&#39;',
-      })[character]!,
-  );
-
-function renderPage(title: string, edition: 'paper' | 'ink') {
-  return `<!doctype html>
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
-  <title>Fieldwork Studio</title>
-  <style>
-    body { margin: 0; background: ${edition === 'paper' ? '#eeece5' : '#1e1e1c'}; color: ${edition === 'paper' ? '#242421' : '#efede5'}; font: 14px system-ui, sans-serif; }
-    main { max-width: 960px; margin: auto; padding: clamp(20px, 5vw, 52px); }
-    header { display: flex; justify-content: space-between; align-items: center; gap: 16px; border-bottom: 1px solid currentColor; padding-bottom: 16px; }
-    header strong { letter-spacing: -.04em; font-size: 22px; }
-    small { font-size: 10px; }
-    h1 { max-width: 14ch; font-size: clamp(36px, 8vw, 76px); font-weight: 450; line-height: 1; letter-spacing: -.07em; margin: 48px 0 20px; overflow-wrap: anywhere; }
-    p { max-width: 30ch; line-height: 1.65; margin: 0 0 28px; }
-    details { border-top: 1px solid currentColor; padding: 18px 0 0; }
-    summary { cursor: pointer; width: fit-content; }
-    details p { margin-top: 14px; }
-  </style>
-</head>
-<body>
-  <main>
-    <header><strong>Fieldwork.</strong><small>Independent design studio</small></header>
-    <h1>${escape(title)}</h1>
-    <p>Small-batch furniture and objects made from responsibly sourced timber.</p>
-    <details><summary>About the collection</summary><p>Three pieces in solid ash, finished by hand in our workshop.</p></details>
-  </main>
-</body>
-</html>`;
-}
 
 export function ProductDemo({
   busy,
@@ -57,16 +18,17 @@ export function ProductDemo({
   busy: boolean;
   onStart: (prompt?: string, kind?: 'app' | 'automation') => Promise<void>;
 }) {
-  const [draft, setDraft] = useState(initialTitle);
-  const [title, setTitle] = useState(initialTitle);
-  const [edition, setEdition] = useState<'paper' | 'ink'>('paper');
+  const [draft, setDraft] = useState(initialDemoHeadline);
+  const [title, setTitle] = useState(initialDemoHeadline);
+  const [edition, setEdition] = useState<DemoEdition>('paper');
   const [view, setView] = useState<'preview' | 'source'>('preview');
   const [phone, setPhone] = useState(false);
   const [revision, setRevision] = useState(0);
   const [status, setStatus] = useState('');
   const stage = useRef<HTMLDivElement>(null);
   const headingId = useId();
-  const source = renderPage(title, edition);
+  const source = renderDemoPage(title, edition);
+  const downloadUrl = '/api/public/demo/download?' + new URLSearchParams({ title, edition });
 
   useLayoutEffect(() => {
     const surface = stage.current?.querySelector('.demo-artifact');
@@ -95,15 +57,6 @@ export function ProductDemo({
     setView('preview');
     setRevision((value) => value + 1);
     setStatus('Headline updated in index.html');
-  }
-
-  function download() {
-    const url = URL.createObjectURL(new Blob([source], { type: 'text/html' }));
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = 'index.html';
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
   return (
@@ -151,15 +104,15 @@ export function ProductDemo({
               Source
             </button>
           </div>
-          <button
+          <a
             className="icon-button"
-            type="button"
+            href={downloadUrl}
+            download="index.html"
             title="Download index.html"
             aria-label="Download index.html"
-            onClick={download}
           >
             <Download />
-          </button>
+          </a>
         </header>
         <div className="demo-workbench">
           <div className="demo-controls">
@@ -168,7 +121,7 @@ export function ProductDemo({
                 Page headline
                 <input
                   value={draft}
-                  maxLength={72}
+                  maxLength={demoHeadlineLimit}
                   required
                   onChange={(event) => setDraft(event.target.value)}
                 />
@@ -180,7 +133,7 @@ export function ProductDemo({
             <div className="demo-control-group">
               <p>Appearance</p>
               <div className="demo-choices">
-                {(['paper', 'ink'] as const).map((value) => (
+                {demoEditions.map((value) => (
                   <button
                     key={value}
                     type="button"
@@ -247,8 +200,8 @@ export function ProductDemo({
             type="button"
             className="text-button"
             onClick={() => {
-              setDraft(initialTitle);
-              setTitle(initialTitle);
+              setDraft(initialDemoHeadline);
+              setTitle(initialDemoHeadline);
               setEdition('paper');
               setPhone(false);
               setView('preview');

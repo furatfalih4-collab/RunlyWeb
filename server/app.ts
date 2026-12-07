@@ -3,6 +3,7 @@ import helmet from 'helmet';
 import cookieParser from 'cookie-parser';
 import rateLimit from 'express-rate-limit';
 import { z, ZodError } from 'zod';
+import { demoEditions, demoHeadlineLimit, renderDemoPage } from '../shared/fieldwork.js';
 import { resolve, join } from 'node:path';
 import { existsSync } from 'node:fs';
 import { mkdir, writeFile } from 'node:fs/promises';
@@ -170,6 +171,19 @@ app.get('/api/session', async (req, res) => {
   res.json({ user: sessionUser(req), localMode });
 });
 app.get('/api/public/config', (_req, res) => res.json({ operationCredits }));
+app.get('/api/public/demo/download', (req, res) => {
+  const { title, edition } = z
+    .object({
+      title: z.string().trim().min(1).max(demoHeadlineLimit),
+      edition: z.enum(demoEditions),
+    })
+    .parse(req.query);
+  res
+    .set('Cache-Control', 'no-store')
+    .attachment('index.html')
+    .type('html')
+    .send(renderDemoPage(title, edition));
+});
 app.use('/api', auth);
 app.use('/api', (req, res, next) => {
   if (req.method !== 'GET')
