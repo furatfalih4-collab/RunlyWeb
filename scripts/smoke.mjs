@@ -19,6 +19,7 @@ const child = spawn(process.execPath, ['dist/server/index.js'], {
     NODE_ENV: 'test',
     LOCAL_MODE: 'false',
     AUTH_BACKEND: 'local',
+    APP_ORIGIN: 'http://127.0.0.1:' + port,
     PORT: String(port),
     DATABASE_PATH: join(folder, 'runly.db'),
     MEDIA_PATH: join(folder, 'media'),
@@ -125,6 +126,94 @@ try {
       assert.equal(await readFile(path, 'utf8'), source);
       assert.match(source, /background: #1e1e1c/);
       console.log('Chromium downloaded index.html and its bytes match the edited demo source.');
+      await page.goto(origin + '/login');
+      await page.getByLabel('Email address').fill('smoke@example.test');
+      await page.getByLabel('Password').fill('Runly smoke test password');
+      await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+      await page.setViewportSize({ width: 1366, height: 900 });
+      await page.getByRole('link', { name: 'Projects', exact: true }).click();
+      const createProject = async (name) => {
+        await page.getByRole('button', { name: 'New project', exact: true }).click();
+        await page.getByLabel('Project name', { exact: true }).fill(name);
+        await page.getByRole('radio', { name: 'book' }).check();
+        await page.getByLabel(/Project instructions/).fill('Answer in short paragraphs.');
+        await page.getByRole('button', { name: 'Create project', exact: true }).click();
+        await page.getByRole('heading', { name, exact: true }).waitFor();
+        await page.getByRole('heading', { name: 'No conversations yet' }).waitFor();
+        return page.url();
+      };
+      const sourceProject = await createProject('Studio notes');
+      await page.getByLabel('Project options', { exact: true }).click();
+      await page.getByRole('button', { name: 'Project settings', exact: true }).click();
+      await page.getByLabel(/Project instructions/).fill('Answer with one concrete example.');
+      await page.getByRole('button', { name: 'Save changes' }).click();
+      await page.getByRole('status').filter({ hasText: 'Project settings saved' }).waitFor();
+      await page.getByRole('button', { name: 'Knowledge 0' }).click();
+      await page.getByLabel('Choose a knowledge file').setInputFiles({
+        name: 'brief.md',
+        mimeType: 'text/markdown',
+        buffer: Buffer.from('Launch on Monday.'),
+      });
+      await page.getByRole('button', { name: 'Upload file' }).click();
+      await page.getByRole('link', { name: /^brief\.md/ }).waitFor();
+      await page.getByRole('button', { name: 'Conversations', exact: true }).click();
+      const openNewChat = () =>
+        page.locator('.projects-heading').getByRole('button', { name: 'New chat' }).click();
+      await openNewChat();
+      await page.waitForURL('**/chat/*');
+      await page.getByRole('heading', { name: 'New conversation', exact: true }).waitFor();
+      assert.equal(await page.locator('.preview-toolbar').count(), 0);
+      const firstChat = page.url();
+      await page.getByLabel('Conversation options', { exact: true }).click();
+      await page.getByRole('link', { name: 'Project knowledge', exact: true }).click();
+      await page.getByRole('link', { name: /^brief\.md/ }).waitFor();
+      await page.getByRole('button', { name: 'Conversations', exact: true }).click();
+      await page.getByLabel('Options for New conversation').click();
+      await page.getByRole('button', { name: 'Rename chat', exact: true }).click();
+      await page.getByLabel('Chat name').fill('Launch research');
+      await page.getByRole('button', { name: 'Save name' }).click();
+      await page.getByLabel('Options for Launch research').click();
+      await page.getByRole('button', { name: 'Pin chat', exact: true }).click();
+      await openNewChat();
+      await page.waitForURL((url) => url.pathname.startsWith('/chat/') && url.href !== firstChat);
+      await page.locator('.project-chat-parent').click();
+      await page.getByLabel('Search conversations in this project').fill('Launch research');
+      await page
+        .locator('.project-rows')
+        .getByRole('link', { name: /Launch research/ })
+        .waitFor();
+      assert.equal(await page.locator('.project-rows li').count(), 1);
+      await page
+        .locator('.project-rows')
+        .getByRole('link', { name: /Launch research/ })
+        .click();
+      await page.waitForURL(firstChat);
+      await page.locator('.project-chat-parent').click();
+      if (process.env.PROJECTS_SMOKE_SCREENSHOT) {
+        const toast = page.getByRole('button', { name: 'Dismiss notification' });
+        if (await toast.isVisible()) await toast.click();
+        await page.screenshot({ path: process.env.PROJECTS_SMOKE_SCREENSHOT });
+      }
+      await page.getByRole('link', { name: 'All projects' }).click();
+      const targetProject = await createProject('Launch archive');
+      await page.goto(sourceProject);
+      await page.getByLabel('Options for Launch research').click();
+      await page.getByRole('button', { name: 'Move to project', exact: true }).click();
+      await page.getByLabel('Destination project').selectOption({ label: 'Launch archive' });
+      await page.getByRole('button', { name: 'Move chat', exact: true }).click();
+      await page.getByRole('status').filter({ hasText: 'Conversation moved' }).waitFor();
+      await page.goto(targetProject);
+      await page.getByLabel('Options for Launch research').click();
+      await page.getByRole('button', { name: 'Delete chat', exact: true }).click();
+      await page.getByRole('button', { name: 'Delete chat', exact: true }).click();
+      await page.getByRole('heading', { name: 'No conversations yet' }).waitFor();
+      await page.setViewportSize({ width: 390, height: 844 });
+      assert.ok(
+        await page.locator('html').evaluate((node) => node.scrollWidth <= node.clientWidth),
+      );
+      console.log(
+        'Chromium verified project creation, shared upload, independent chat routes, search, pin, move, and deletion.',
+      );
     } finally {
       await browser.close();
     }

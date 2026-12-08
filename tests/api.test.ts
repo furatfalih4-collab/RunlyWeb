@@ -52,6 +52,97 @@ after(async () => {
 test('protected APIs require a session', async () => {
   await request(app).get('/api/projects').expect(401);
 });
+test('project folders preserve private knowledge and move chat history without moving shared files', async () => {
+  const create = (name: string) =>
+    owner
+      .post('/api/projects')
+      .send({ name, kind: 'app', icon: 'book', instructions: 'Answer in short paragraphs' })
+      .expect(201);
+  const source = (await create('Project source')).body;
+  const target = (await create('Project destination')).body;
+  const list = (id: string, q = '') =>
+    owner.get('/api/chats').query({ projectId: id, q }).expect(200);
+  assert.equal((await list(source.id)).body.length, 0);
+  assert.equal((await owner.get('/api/projects/' + source.id)).body.icon, 'book');
+  const root = '/api/projects/' + source.id + '/knowledge';
+  await owner
+    .post(root)
+    .send({ name: 'reference.md', content: 'Project source knowledge' })
+    .expect(201);
+  await owner.post(root).send({ name: 'reference.md', content: 'Duplicate data' }).expect(409);
+  await owner.post(root).send({ name: '../private.md', content: 'bad path' }).expect(400);
+  await other.get(root).expect(404);
+  await other.post(root).send({ name: 'bad.md', content: 'forbidden' }).expect(404);
+  const downloaded = await owner
+    .get(root + '/download')
+    .query({ name: 'reference.md' })
+    .expect(200);
+  assert.equal(downloaded.text, 'Project source knowledge');
+  await other
+    .get(root + '/download')
+    .query({ name: 'reference.md' })
+    .expect(404);
+  const chat = (
+    await owner.post('/api/chats').send({ projectId: source.id, name: 'Research' }).expect(201)
+  ).body;
+  const sibling = (
+    await owner.post('/api/chats').send({ projectId: source.id, name: 'Draft' }).expect(201)
+  ).body;
+  run(
+    'INSERT INTO messages(id,project_id,chat_id,role,content,created_at) VALUES(?,?,?,?,?,?)',
+    randomUUID(),
+    source.id,
+    chat.id,
+    'assistant',
+    'A searchable conversation result',
+    Date.now(),
+  );
+  const jobId = randomUUID();
+  run(
+    'INSERT INTO jobs(id,project_id,chat_id,user_id,kind,status,prompt,created_at) VALUES(?,?,?,?,?,?,?,?)',
+    jobId,
+    source.id,
+    chat.id,
+    chat.owner_id,
+    'chat',
+    'queued',
+    'Run history',
+    Date.now(),
+  );
+  assert.equal((await list(source.id, 'searchable conversation')).body[0].id, chat.id);
+  assert.equal((await owner.get('/api/chats/' + sibling.id + '/messages')).body.length, 0);
+  await owner
+    .patch('/api/chats/' + chat.id)
+    .send({ pinned: true, name: 'Research notes' })
+    .expect(200);
+  assert.equal((await list(source.id)).body[0].id, chat.id);
+  const move = '/api/chats/' + chat.id + '/move';
+  await other.post(move).send({ projectId: target.id }).expect(404);
+  await owner.post(move).send({ projectId: target.id }).expect(409);
+  run("UPDATE jobs SET status='completed' WHERE id=?", jobId);
+  await owner.post(move).send({ projectId: target.id }).expect(200);
+  assert.deepEqual(
+    (await list(source.id)).body.map((c: any) => c.id),
+    [sibling.id],
+  );
+  assert.equal((await list(target.id, 'searchable conversation')).body[0].pinned, 1);
+  assert.equal((await owner.get('/api/projects/' + target.id + '/knowledge')).body.length, 0);
+  await owner
+    .delete('/api/projects/' + source.id)
+    .send({})
+    .expect(200);
+  assert.equal(
+    (await owner.get('/api/chats/' + chat.id + '/messages')).body[0].content,
+    'A searchable conversation result',
+  );
+  assert.equal((await owner.get('/api/chats/' + chat.id + '/jobs')).body[0].project_id, target.id);
+  await owner
+    .delete('/api/chats/' + chat.id)
+    .send({})
+    .expect(200);
+  assert.equal((await list(target.id)).body.length, 0);
+  await owner.delete('/api/projects/' + target.id).send({}).expect(200);
+});
 test('anonymous demo exports match the preview source and use a safe attachment name', async () => {
   const title = 'Piñon & <Ash> "Studio"';
   for (const edition of ['paper', 'ink'] as const) {

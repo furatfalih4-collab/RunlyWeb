@@ -36,6 +36,9 @@ import { Activity } from './Activity';
 const activeStates = ['queued', 'running', 'waiting'];
 export function Workspace() {
   const { chatId } = useParams();
+  return <Conversation key={chatId} chatId={chatId} />;
+}
+function Conversation({ chatId }: { chatId?: string }) {
   const [id, setProjectId] = useState('');
   const [chat, setChat] = useState<any>(null);
   const location = useLocation();
@@ -137,7 +140,9 @@ export function Workspace() {
       .then(({ f, c, j }) => {
         const building = location.state?.startMode === 'agent' || j[0]?.kind === 'agent';
         setMode(building ? 'agent' : 'chat');
-        setShowPreview(f.length > 0 || building || ['image', 'video'].includes(c.kind));
+        setShowPreview(
+          (!!c.is_workspace && f.length > 0) || building || ['image', 'video'].includes(c.kind),
+        );
         setPrompt(c.draft || location.state?.draft || '');
         if (f.length) {
           setSelected(f[0].path);
@@ -200,7 +205,11 @@ export function Workspace() {
   useEffect(() => {
     chatBottom.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   }, [liveText, messages.length]);
-  const mediaKind = ['image', 'video'].includes(chat?.kind) ? chat.kind : project?.kind;
+  const mediaKind = ['image', 'video'].includes(chat?.kind)
+    ? chat.kind
+    : chat?.is_workspace
+      ? project?.kind
+      : undefined;
   const media = mediaKind === 'image' || mediaKind === 'video';
   const successful = jobs.filter(
     (j) => j.status === 'completed' && ['image', 'video'].includes(j.kind),
@@ -276,7 +285,14 @@ export function Workspace() {
     files.find((f) => f.path === 'index.html') || files.find((f) => f.path.endsWith('.html'));
   // The sandbox has an opaque origin and blocks outbound traffic; user code never inherits app cookies.
   return (
-    <div ref={workspaceRoot} className={'workspace' + (!showPreview ? ' chat-focused' : '')}>
+    <div
+      ref={workspaceRoot}
+      className={
+        'workspace' +
+        (!showPreview ? ' chat-focused' : '') +
+        (!chat?.is_workspace ? ' project-chat' : '')
+      }
+    >
       <header className="project-header">
         <div className="conversation-toolbar">
           <button
@@ -286,13 +302,14 @@ export function Workspace() {
           >
             <Menu />
           </button>
-          <Link
-            className="conversation-title"
-            to={chat?.is_workspace ? '/chats' : '/project/' + id}
-            title="Back to conversations"
-          >
+          <div className="conversation-title">
+            {!chat?.is_workspace && (
+              <Link className="project-chat-parent" to={'/project/' + id}>
+                {project.name}
+              </Link>
+            )}
             <h1>{chat?.name || project.name}</h1>
-          </Link>
+          </div>
           <div className="conversation-toolbar-actions">
             <button
               className="icon-button"
@@ -319,11 +336,18 @@ export function Workspace() {
                   <Download />
                   Export source files
                 </button>
-                {writable && (
-                  <button onClick={() => setSettings(true)}>
-                    <Settings2 />
-                    Project settings
-                  </button>
+                {!chat?.is_workspace ? (
+                  <Link to={'/project/' + id + '?view=knowledge'}>
+                    <FileText />
+                    Project knowledge
+                  </Link>
+                ) : (
+                  writable && (
+                    <button onClick={() => setSettings(true)}>
+                      <Settings2 />
+                      Project settings
+                    </button>
+                  )
                 )}
               </div>
             </details>

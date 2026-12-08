@@ -66,7 +66,7 @@
   z-index: 25;
   animation: menu-entrance var(--motion-normal) var(--ease);
 }
-.workspace-menu > div > button {
+.workspace-menu > div > :is(button, a) {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -77,7 +77,7 @@
   border-radius: 5px;
   color: var(--secondary);
 }
-.workspace-menu > div > button:hover {
+.workspace-menu > div > :is(button, a):hover {
   background: var(--raised);
   color: var(--text);
 }

@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   Plus,
   Search,
@@ -23,13 +23,11 @@ import {
 import { api, post } from '../api';
 import { useApp } from '../App';
 import { ErrorNotice, Loading, Empty, Modal, Status } from '../components';
-export default function Hub({ section }: { section: string }) {
-  const { id } = useParams(),
-    navigate = useNavigate(),
+export default function Hub({ section }: { section: 'new' | 'chats' | 'plugins' | 'connect' }) {
+  const navigate = useNavigate(),
     { user, refresh, revision, notify } = useApp();
   const [items, setItems] = useState<any[]>([]),
     [projects, setProjects] = useState<any[]>([]),
-    [project, setProject] = useState<any>(null),
     [loading, setLoading] = useState(true),
     [error, setError] = useState(''),
     [query, setQuery] = useState(''),
@@ -40,19 +38,14 @@ export default function Hub({ section }: { section: string }) {
     setError('');
     try {
       if (section === 'plugins') setItems(await api('/plugins'));
-      else if (section === 'projects') setItems(await api('/projects?archived=' + archived));
-      else {
-        const chats = await api('/chats?archived=' + archived);
-        setItems(section === 'project' ? chats.filter((c: any) => c.project_id === id) : chats);
-        if (section === 'project') setProject(await api('/projects/' + id));
-      }
+      else setItems(await api('/chats?archived=' + archived));
       setProjects(await api('/projects'));
     } catch (e) {
       setError((e as Error).message);
     } finally {
       setLoading(false);
     }
-  }, [section, id, archived]);
+  }, [section, archived]);
   useEffect(() => {
     setLoading(true);
     setQuery('');
@@ -100,13 +93,12 @@ export default function Hub({ section }: { section: string }) {
       clearTimeout(timer);
     };
   }, [query, archived, section]);
-  const target = section === 'projects' ? 'projects' : 'chats';
   async function mutate(item: any, action: string, value?: string) {
     try {
       if (action === 'delete') {
-        await api('/' + target + '/' + item.id, { method: 'DELETE' });
+        await api('/chats/' + item.id, { method: 'DELETE' });
       } else
-        await api('/' + target + '/' + item.id, {
+        await api('/chats/' + item.id, {
           method: 'PATCH',
           body: JSON.stringify(
             action === 'rename' ? { name: value } : { archived: !item.archived },
@@ -124,8 +116,6 @@ export default function Hub({ section }: { section: string }) {
     return (
       <div className="new-chat-page">
         <div className="new-chat-center">
-
-
           <h1>
             What are we working on
             {user.name.split(' ')[0] && !['Personal', 'Local'].includes(user.name.split(' ')[0])
@@ -189,70 +179,22 @@ export default function Hub({ section }: { section: string }) {
     <div className="hub-page">
       <header className="hub-heading">
         <div>
-          <p className="section-overline">
-            {section === 'plugins'
-              ? 'Tools'
-              : section === 'project'
-                ? 'Project workspace'
-                : 'Your workspace'}
-          </p>
-          <h1>
-            {section === 'project'
-              ? project?.name || 'Project'
-              : section === 'plugins'
-                ? 'Plugins'
-                : section === 'projects'
-                  ? 'Projects'
-                  : 'Conversations'}
-          </h1>
+          <p className="section-overline">{section === 'plugins' ? 'Tools' : 'Your workspace'}</p>
+          <h1>{section === 'plugins' ? 'Plugins' : 'Conversations'}</h1>
           <p>
             {section === 'plugins'
               ? 'Choose the tools Runly can use. You stay in control of their permissions.'
-              : section === 'project'
-                ? 'Conversations share the files and brief in this project.'
-                : section === 'projects'
-                  ? 'Bring the conversations, files, and context for each idea together.'
-                  : 'Pick up a thought where you left it.'}
+              : 'Pick up a thought where you left it.'}
           </p>
         </div>
         {section !== 'plugins' && (
-          <button
-            className="button primary"
-            disabled={busy}
-            onClick={() =>
-              section === 'projects'
-                ? setDialog({ action: 'create' })
-                : void newChat(section === 'project' ? id : undefined)
-            }
-          >
+          <button className="button primary" disabled={busy} onClick={() => void newChat()}>
             <Plus />
-            {section === 'projects' ? 'New project' : 'New chat'}
+            New chat
           </button>
         )}
       </header>
       {error && <ErrorNotice message={error} />}
-      {section === 'project' && project && (
-        <div className="project-context">
-          <div>
-            <FolderOpen />
-            <strong>Shared context</strong>
-            <button className="text-button" onClick={() => setDialog({ action: 'context' })}>
-              Edit brief
-            </button>
-          </div>
-          <p>
-            {project.description ||
-              'Add a brief to give every conversation in this project a common starting point.'}
-          </p>
-          <Link
-            className="text-button"
-            to={'/chat/' + items[0]?.id}
-            style={!items.length ? { display: 'none' } : {}}
-          >
-            Open project files
-          </Link>
-        </div>
-      )}
       <div className="hub-toolbar">
         <label className="hub-search">
           <Search />
@@ -330,22 +272,16 @@ export default function Hub({ section }: { section: string }) {
           ))}
         </div>
       ) : filtered.length ? (
-        <div className={section === 'projects' ? 'project-grid' : 'chat-list'}>
+        <div className="chat-list">
           {filtered.map((c) => (
             <article key={c.id} className="hub-item">
-              <Link to={section === 'projects' ? '/project/' + c.id : '/chat/' + c.id}>
+              <Link to={'/chat/' + c.id}>
                 <div className="hub-item-icon">
-                  {section === 'projects' ? <FolderOpen /> : <MessageSquare />}
+                  <MessageSquare />
                 </div>
                 <div>
                   <h2>{c.name}</h2>
-                  <p>
-                    {section === 'projects'
-                      ? c.description || 'Conversations, files, and shared context'
-                      : c.is_workspace
-                        ? 'Personal conversation'
-                        : c.project_name}
-                  </p>
+                  <p>{c.is_workspace ? 'Personal conversation' : c.project_name}</p>
                   <time>
                     {new Date(c.updated_at).toLocaleDateString(undefined, {
                       month: 'short',
@@ -382,33 +318,17 @@ export default function Hub({ section }: { section: string }) {
         </div>
       ) : (
         <Empty
-          title={
-            query
-              ? 'No matches'
-              : archived
-                ? 'Nothing archived'
-                : section === 'projects'
-                  ? 'Give your next idea a home.'
-                  : 'Start a conversation.'
-          }
+          title={query ? 'No matches' : archived ? 'Nothing archived' : 'Start a conversation.'}
         >
-          {query
-            ? 'Try a different name.'
-            : section === 'projects'
-              ? 'Create a project to keep related conversations and files together.'
-              : 'Your conversations will be saved here as you work.'}
+          {query ? 'Try a different name.' : 'Your conversations will be saved here as you work.'}
         </Empty>
       )}
       {dialog && (
         <Modal
           title={
-            dialog.action === 'create'
-              ? 'New project'
-              : dialog.action === 'context'
-                ? 'Project brief'
-                : dialog.action === 'delete'
-                  ? 'Delete ' + dialog.item.name + '?'
-                  : 'Rename ' + dialog.item.name
+            dialog.action === 'delete'
+              ? 'Delete ' + dialog.item.name + '?'
+              : 'Rename ' + dialog.item.name
           }
           close={() => setDialog(null)}
         >
@@ -418,23 +338,7 @@ export default function Hub({ section }: { section: string }) {
               setBusy(true);
               const data = new FormData(e.currentTarget);
               try {
-                if (dialog.action === 'create') {
-                  const p = await post('/projects', {
-                    name: data.get('name'),
-                    description: data.get('description'),
-                    kind: 'app',
-                  });
-                  setDialog(null);
-                  await refresh();
-                  navigate('/project/' + p.id);
-                } else if (dialog.action === 'context') {
-                  await api('/projects/' + id, {
-                    method: 'PATCH',
-                    body: JSON.stringify({ description: data.get('description') }),
-                  });
-                  setDialog(null);
-                  await load();
-                } else await mutate(dialog.item, dialog.action, String(data.get('name') || ''));
+                await mutate(dialog.item, dialog.action, String(data.get('name') || ''));
               } catch (e) {
                 setError((e as Error).message);
               } finally {
@@ -443,39 +347,18 @@ export default function Hub({ section }: { section: string }) {
             }}
           >
             {dialog.action === 'delete' ? (
-              <p>
-                This removes the{' '}
-                {target === 'projects'
-                  ? 'project and its conversations, files, and runs'
-                  : 'conversation and its history'}
-                . This cannot be undone.
-              </p>
+              <p>This permanently deletes the conversation and its history.</p>
             ) : (
-              <>
-                {dialog.action !== 'context' && (
-                  <label>
-                    Name
-                    <input
-                      name="name"
-                      defaultValue={dialog.item?.name}
-                      required
-                      maxLength={100}
-                      autoFocus
-                    />
-                  </label>
-                )}
-                {['create', 'context'].includes(dialog.action) && (
-                  <label>
-                    Shared brief
-                    <textarea
-                      name="description"
-                      defaultValue={project?.description || ''}
-                      maxLength={16000}
-                      rows={6}
-                    />
-                  </label>
-                )}
-              </>
+              <label>
+                Name
+                <input
+                  name="name"
+                  defaultValue={dialog.item.name}
+                  required
+                  maxLength={100}
+                  autoFocus
+                />
+              </label>
             )}
             <div className="modal-actions">
               <button className="button" type="button" onClick={() => setDialog(null)}>
@@ -550,7 +433,6 @@ function NewComposer({ projects }: { projects: any[] }) {
           e.preventDefault();
           void submit();
         }}
-
       >
         <textarea
           ref={input}

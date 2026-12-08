@@ -35,18 +35,31 @@ export function chatAccess(chatId: string, userId: string, write = false) {
 }
 export const chatRouter = Router();
 chatRouter.get('/chats', (req, res) => {
-  const q = z
-    .string()
-    .max(200)
-    .parse(String(req.query.q || ''));
+  const { q, projectId, archived } = z
+    .object({
+      q: z.string().max(200).default(''),
+      projectId: z.string().optional(),
+      archived: z.enum(['true', 'false']).default('false'),
+    })
+    .parse(req.query);
+  if (projectId) access(projectId, req.user.id);
   res.json(
     all(
-      `SELECT DISTINCT c.*,p.name project_name,p.is_workspace FROM chats c JOIN projects p ON p.id=c.project_id LEFT JOIN members m ON m.project_id=p.id WHERE (p.owner_id=? OR m.user_id=?) AND c.archived=? AND p.archived=0 AND (c.name LIKE ? OR EXISTS(SELECT 1 FROM messages msg WHERE msg.chat_id=c.id AND msg.content LIKE ?)) ORDER BY c.updated_at DESC LIMIT 200`,
+      `SELECT c.*,p.name project_name,p.is_workspace FROM chats c JOIN projects p ON p.id=c.project_id
+       WHERE (p.owner_id=? OR EXISTS(SELECT 1 FROM members m WHERE m.project_id=p.id AND m.user_id=?))
+       AND c.archived=? AND ((? IS NULL AND p.archived=0) OR p.id=?)
+       AND (?='' OR instr(lower(c.name),lower(?))>0 OR EXISTS(
+         SELECT 1 FROM messages msg WHERE msg.chat_id=c.id AND instr(lower(msg.content),lower(?))>0))
+       ORDER BY c.pinned DESC,c.updated_at DESC,c.id LIMIT ?`,
       req.user.id,
       req.user.id,
-      req.query.archived === 'true' ? 1 : 0,
-      '%' + q + '%',
-      '%' + q + '%',
+      Number(archived === 'true'),
+      projectId ?? null,
+      projectId ?? null,
+      q,
+      q,
+      q,
+      projectId ? -1 : 200,
     ),
   );
 });
@@ -58,7 +71,10 @@ chatRouter.post('/chats', (req, res) => {
       kind: z.enum(['app', 'image', 'video']).default('app'),
     })
     .parse(req.body);
-  if(one('SELECT COUNT(*) n FROM chats WHERE owner_id=?',req.user.id)!.n>=1000)throw Object.assign(new Error('Your workspace has reached its conversation limit'),{status:409});
+  if (one('SELECT COUNT(*) n FROM chats WHERE owner_id=?', req.user.id)!.n >= 1000)
+    throw Object.assign(new Error('Your workspace has reached its conversation limit'), {
+      status: 409,
+    });
   const chat = transaction(() => {
     const now = Date.now();
     let projectId = b.projectId;
@@ -105,18 +121,51 @@ chatRouter.patch('/chats/:id', (req, res) => {
     .object({
       name: z.string().trim().min(1).max(100).optional(),
       archived: z.boolean().optional(),
+      pinned: z.boolean().optional(),
       draft: z.string().max(16000).optional(),
     })
     .parse(req.body);
   run(
-    'UPDATE chats SET name=?,archived=?,updated_at=? WHERE id=?',
+    'UPDATE chats SET name=?,archived=?,pinned=? WHERE id=?',
     b.name || c.name,
     b.archived === undefined ? c.archived : Number(b.archived),
-    Date.now(),
+    b.pinned === undefined ? c.pinned : Number(b.pinned),
     c.id,
   );
   if (b.draft !== undefined) run('UPDATE chats SET draft=? WHERE id=?', b.draft, c.id);
   res.json(chatAccess(c.id, req.user.id));
+});
+chatRouter.post('/chats/:id/move', (req, res) => {
+  const chat = chatAccess(String(req.params.id), req.user.id, true);
+  const source = access(chat.project_id, req.user.id, true);
+  const { projectId } = z.object({ projectId: z.string().uuid() }).parse(req.body);
+  const target = access(projectId, req.user.id, true);
+  if (source.role !== 'owner' || target.role !== 'owner' || chat.owner_id !== req.user.id)
+    throw Object.assign(new Error('You must own this conversation and both projects to move it'), {
+      status: 403,
+    });
+  if (source.is_workspace || target.is_workspace || target.archived)
+    throw Object.assign(new Error('Choose an active project to move this conversation'), {
+      status: 409,
+    });
+  if (source.id === target.id) {
+    res.json(chat);
+    return;
+  }
+  if (
+    one("SELECT id FROM jobs WHERE chat_id=? AND status IN ('queued','running','waiting')", chat.id)
+  )
+    throw Object.assign(new Error('Finish the active run before moving this conversation'), {
+      status: 409,
+    });
+  transaction(() => {
+    run('UPDATE chats SET project_id=? WHERE id=?', target.id, chat.id);
+    run('UPDATE messages SET project_id=? WHERE chat_id=?', target.id, chat.id);
+    run('UPDATE jobs SET project_id=? WHERE chat_id=?', target.id, chat.id);
+    run('UPDATE file_revisions SET project_id=? WHERE chat_id=?', target.id, chat.id);
+    audit(req.user.id, 'chat.move', chat.id);
+  });
+  res.json(chatAccess(chat.id, req.user.id));
 });
 chatRouter.delete('/chats/:id', (req, res) => {
   const c = chatAccess(String(req.params.id), req.user.id, true);
@@ -157,7 +206,8 @@ chatRouter.post('/chats/:id/jobs', (req, res) => {
         .default({}),
     })
     .parse(req.body);
-  if(c.name==='New conversation')run('UPDATE chats SET name=? WHERE id=?',b.prompt.split('\n')[0].slice(0,80),c.id);
+  if (c.name === 'New conversation')
+    run('UPDATE chats SET name=? WHERE id=?', b.prompt.split('\n')[0].slice(0, 80), c.id);
   res.status(202).json(
     enqueue(req.user, c.project_id, b.kind, b.prompt, {
       ...b.config,

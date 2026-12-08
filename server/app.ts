@@ -25,7 +25,7 @@ import { enqueue, cancelJob, mediaPath } from './jobs.js';
 import { templates } from './templates.js';
 import { approvedSkills, toolRegistry } from './agent.js';
 import { webhook, stripeClient } from './billing.js';
-import { chatRouter, defaultChat } from './chats.js';
+import { chatAccess, chatRouter, defaultChat } from './chats.js';
 import { pluginRouter } from './plugins.js';
 import { connectionRouter } from './connections.js';
 import {
@@ -35,6 +35,8 @@ import {
   verifySupabaseSession,
 } from './supabase.js';
 import { track, operations, captureError } from './telemetry.js';
+import { projectKnowledgeRouter } from './project-knowledge.js';
+import { projectIcons } from '../shared/types.js';
 const telemetryOrigins = () =>
   [process.env.POSTHOG_HOST || 'https://us.i.posthog.com', process.env.SENTRY_PUBLIC_DSN]
     .filter(Boolean)
@@ -93,7 +95,9 @@ app.use('/api', (req, res, next) => {
     res.status(403).json({ error: 'This request came from an untrusted origin' });
     return;
   }
-  if (!['GET', 'HEAD', 'OPTIONS'].includes(req.method) && !req.is('application/json')) {
+  const jsonBody = req.is('application/json');
+  const bodylessDelete = req.method === 'DELETE' && jsonBody === null;
+  if (!['GET', 'HEAD', 'OPTIONS'].includes(req.method) && !jsonBody && !bodylessDelete) {
     res.status(415).json({ error: 'Use application/json' });
     return;
   }
@@ -193,7 +197,7 @@ app.use('/api', (req, res, next) => {
     });
   next();
 });
-app.use('/api', chatRouter, pluginRouter, connectionRouter);
+app.use('/api', chatRouter, pluginRouter, connectionRouter, projectKnowledgeRouter);
 app.get('/api/admin/operations', (req, res) => {
   if (req.user.role !== 'admin') {
     res.status(403).json({ error: 'Administrator access required' });
@@ -275,7 +279,11 @@ app.get('/api/projects', (req, res) => {
   const archived = req.query.archived === 'true' ? 1 : 0;
   res.json(
     all(
-      'SELECT DISTINCT p.* FROM projects p LEFT JOIN members m ON m.project_id=p.id WHERE (p.owner_id=? OR m.user_id=?) AND p.archived=? AND p.is_workspace=0 ORDER BY p.updated_at DESC LIMIT 200',
+      `SELECT p.*,
+       (SELECT COUNT(*) FROM chats c WHERE c.project_id=p.id AND c.archived=0) chat_count,
+       MAX(p.updated_at,COALESCE((SELECT MAX(c.updated_at) FROM chats c WHERE c.project_id=p.id AND c.archived=0),0)) activity_at
+       FROM projects p WHERE (p.owner_id=? OR EXISTS(SELECT 1 FROM members m WHERE m.project_id=p.id AND m.user_id=?))
+       AND p.archived=? AND p.is_workspace=0 ORDER BY activity_at DESC,p.id LIMIT 200`,
       req.user.id,
       req.user.id,
       archived,
@@ -286,6 +294,8 @@ const projectSchema = z.object({
   name: z.string().trim().min(1).max(100),
   kind: z.enum(['app', 'image', 'video', 'document', 'automation']),
   description: z.string().max(4000).default(''),
+  icon: z.enum(projectIcons).default('folder'),
+  instructions: z.string().max(8000).default(''),
   templateId: z.string().optional(),
 });
 app.post('/api/projects', (req, res) => {
@@ -301,7 +311,7 @@ app.post('/api/projects', (req, res) => {
   transaction(() => {
     const now = Date.now();
     run(
-      'INSERT INTO projects(id,owner_id,name,kind,description,created_at,updated_at) VALUES(?,?,?,?,?,?,?)',
+      'INSERT INTO projects(id,owner_id,name,kind,description,created_at,updated_at,icon,instructions) VALUES(?,?,?,?,?,?,?,?,?)',
       projectId,
       req.user.id,
       b.name,
@@ -309,6 +319,8 @@ app.post('/api/projects', (req, res) => {
       b.description,
       now,
       now,
+      b.icon,
+      b.instructions,
     );
     if (template)
       for (const [path, content] of Object.entries(template.files))
@@ -332,15 +344,19 @@ app.post('/api/projects/start', (req, res) => {
     body.requestId,
   );
   if (previous) {
-    const project = access(previous.project_id, req.user.id);
-    const chat = defaultChat(project.id, req.user.id);
-    if (project.description !== body.prompt || project.kind !== body.kind)
+    const original = access(previous.project_id, req.user.id);
+    if (original.description !== body.prompt || original.kind !== body.kind)
       throw Object.assign(
         new Error(
           'This request has already started a different brief. Start a new request for your changes',
         ),
         { status: 409 },
       );
+    const chatId =
+      previous.chat_id ||
+      (previous.job_id && one('SELECT chat_id FROM jobs WHERE id=?', previous.job_id)?.chat_id);
+    const chat = chatId ? chatAccess(chatId, req.user.id) : defaultChat(original.id, req.user.id);
+    const project = access(chat.project_id, req.user.id);
     res.json({
       project,
       chat,
@@ -374,30 +390,32 @@ app.post('/api/projects/start', (req, res) => {
     );
     audit(req.user.id, 'project.start', projectId);
   });
+  const chat = defaultChat(projectId, req.user.id);
   let jobId: string | null = null,
     runError: string | null = null;
   try {
     jobId = enqueue(req.user, projectId, 'agent', body.prompt, {
       model: 'auto',
+      chatId: chat.id,
       requestId: String(res.getHeader('X-Request-ID')),
     }).id;
   } catch (error) {
     // Keep the original brief even when credits or provider configuration prevent a run.
     runError =
       error instanceof Error ? error.message : 'The run could not start. Your brief is saved';
-    const chat = defaultChat(projectId, req.user.id);
     run('UPDATE chats SET draft=? WHERE id=?', body.prompt, chat.id);
   }
   run(
-    'UPDATE project_intents SET job_id=?,run_error=? WHERE user_id=? AND request_id=?',
+    'UPDATE project_intents SET job_id=?,run_error=?,chat_id=? WHERE user_id=? AND request_id=?',
     jobId,
     runError,
+    chat.id,
     req.user.id,
     body.requestId,
   );
   res.status(201).json({
     project: access(projectId, req.user.id),
-    chat: defaultChat(projectId, req.user.id),
+    chat,
     jobId,
     runError,
   });
@@ -410,13 +428,17 @@ app.patch('/api/projects/:id', (req, res) => {
       name: z.string().trim().min(1).max(100).optional(),
       archived: z.boolean().optional(),
       description: z.string().max(16000).optional(),
+      icon: z.enum(projectIcons).optional(),
+      instructions: z.string().max(8000).optional(),
     })
     .parse(req.body);
   run(
-    'UPDATE projects SET name=?,archived=?,updated_at=? WHERE id=?',
+    'UPDATE projects SET name=?,archived=?,updated_at=?,icon=?,instructions=? WHERE id=?',
     b.name || p.name,
     b.archived === undefined ? p.archived : Number(b.archived),
     Date.now(),
+    b.icon ?? p.icon,
+    b.instructions ?? p.instructions,
     p.id,
   );
   if (b.description !== undefined)

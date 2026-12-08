@@ -62,7 +62,9 @@ export function enqueue(
     if (!ref)
       throw Object.assign(new Error('Choose a completed image from this project'), { status: 400 });
   }
-  access(projectId, user.id, true);
+  const project = access(projectId, user.id, true);
+  if (project.archived)
+    throw Object.assign(new Error('Restore this project before starting a run'), { status: 409 });
   let chatId = config.chatId;
   if (chatId && !one('SELECT id FROM chats WHERE id=? AND project_id=?', chatId, projectId))
     throw Object.assign(new Error('Conversation not found'), { status: 404 });
@@ -98,11 +100,23 @@ export function enqueue(
       });
     if (
       one(
-        "SELECT id FROM jobs WHERE project_id=? AND status IN ('queued','running','waiting')",
+        "SELECT id FROM jobs WHERE chat_id=? AND status IN ('queued','running','waiting')",
+        chatId,
+      )
+    )
+      throw Object.assign(new Error('This conversation already has an active run'), {
+        status: 409,
+      });
+    if (
+      kind !== 'chat' &&
+      one(
+        "SELECT id FROM jobs WHERE project_id=? AND kind<>'chat' AND status IN ('queued','running','waiting')",
         projectId,
       )
     )
-      throw Object.assign(new Error('This project already has an active run'), { status: 409 });
+      throw Object.assign(new Error('Finish the active build or media run in this project first'), {
+        status: 409,
+      });
     if (
       one(
         "SELECT COUNT(*) n FROM jobs WHERE user_id=? AND status IN ('queued','running','waiting')",

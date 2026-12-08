@@ -41,9 +41,12 @@ import type { User } from '../shared/types';
 import { Mark, Loading, ErrorNotice } from './components';
 import { initializeTelemetry, recordPage } from './telemetry';
 import './workspace-shell.css';
+import './pages/projects.css';
+import { ProjectIcon } from './pages/ProjectIcon';
 const Landing = lazy(() => import('./pages/Landing').then((m) => ({ default: m.Landing })));
 const Workspace = lazy(() => import('./pages/Workspace').then((m) => ({ default: m.Workspace })));
 const Hub = lazy(() => import('./pages/Hub'));
+const Projects = lazy(() => import('./pages/Projects'));
 const Settings = lazy(() => import('./pages/Account').then((m) => ({ default: m.Settings })));
 const Usage = lazy(() => import('./pages/Account').then((m) => ({ default: m.Usage })));
 const Admin = lazy(() => import('./pages/Operations'));
@@ -162,8 +165,8 @@ export function App() {
           <Routes>
             <Route path="/workspace" element={<Hub section="new" />} />
             <Route path="/chats" element={<Hub section="chats" />} />
-            <Route path="/projects" element={<Hub section="projects" />} />
-            <Route path="/project/:id" element={<Hub section="project" />} />
+            <Route path="/projects" element={<Projects />} />
+            <Route path="/project/:id" element={<Projects />} />
             <Route path="/chat/:chatId" element={<Workspace />} />
             <Route path="/plugins" element={<Hub section="plugins" />} />
             <Route path="/connect" element={<Hub section="connect" />} />
@@ -211,6 +214,7 @@ function Shell({ children }: { children: ReactNode }) {
     [projects, setProjects] = useState<any[]>([]),
     [theme, setTheme] = useState(() => localStorage.getItem('runly-theme') || 'dark');
   const isChat = location.pathname.startsWith('/chat/');
+  const isProject = location.pathname === '/projects' || location.pathname.startsWith('/project/');
   const [narrow, setNarrow] = useState(() => matchMedia('(max-width:760px)').matches);
   useEffect(() => {
     const media = matchMedia('(max-width:760px)'),
@@ -295,7 +299,8 @@ function Shell({ children }: { children: ReactNode }) {
         'runly-app' +
         (collapsed ? ' compact' : '') +
         (mobile ? ' nav-open' : '') +
-        (isChat ? ' conversation-route' : '')
+        (isChat ? ' conversation-route' : '') +
+        (isProject ? ' project-route' : '')
       }
     >
       {mobile && (
@@ -359,13 +364,19 @@ function Shell({ children }: { children: ReactNode }) {
               className="history-project"
               key={p.id}
               open={
+                location.pathname === '/project/' + p.id ||
                 chats.some((c) => c.project_id === p.id && location.pathname === '/chat/' + c.id) ||
                 undefined
               }
             >
               <summary>
-                <FolderOpen />
-                <Link to={'/project/' + p.id}>{p.name}</Link>
+                <ProjectIcon name={p.icon} />
+                <Link
+                  to={'/project/' + p.id}
+                  aria-current={location.pathname === '/project/' + p.id ? 'page' : undefined}
+                >
+                  {p.name}
+                </Link>
                 <ChevronDown />
               </summary>
               <div>
