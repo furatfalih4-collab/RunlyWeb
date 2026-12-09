@@ -5,6 +5,7 @@ import { trace } from '@opentelemetry/api';
 import { LangfuseSpanProcessor } from '@langfuse/otel';
 import { startObservation, type LangfuseAgent } from '@langfuse/tracing';
 import { all, one, run, id } from './db.js';
+import { errorDataCollection } from '../shared/error-reporting.js';
 const posthog = process.env.POSTHOG_PROJECT_TOKEN
   ? new PostHog(process.env.POSTHOG_PROJECT_TOKEN, {
       host: process.env.POSTHOG_HOST || 'https://us.i.posthog.com',
@@ -16,6 +17,11 @@ if (process.env.SENTRY_DSN)
     dsn: process.env.SENTRY_DSN,
     environment: process.env.SENTRY_ENVIRONMENT || process.env.NODE_ENV,
     tracesSampleRate: Number(process.env.SENTRY_TRACE_SAMPLE_RATE || 0.1),
+    dataCollection: errorDataCollection,
+    beforeSend(event) {
+      delete event.request;
+      return event;
+    },
   });
 const tracing =
   process.env.LANGFUSE_SECRET_KEY && process.env.LANGFUSE_PUBLIC_KEY
@@ -23,8 +29,8 @@ const tracing =
     : null;
 if (tracing) trace.setGlobalTracerProvider(tracing);
 export function track(event: string, userId: string, properties: Record<string, unknown> = {}) {
-  run(
-    'INSERT INTO product_events VALUES(?,?,?,?,?,?,?,?,?)',
+  const written = run(
+    'INSERT INTO product_events VALUES(?,?,?,?,?,?,?,?,?) ON CONFLICT DO NOTHING',
     id(),
     userId,
     event,
@@ -35,11 +41,17 @@ export function track(event: string, userId: string, properties: Record<string, 
     JSON.stringify(properties),
     Date.now(),
   );
-  posthog?.capture({ distinctId: userId, event, properties });
+  if (written.changes) posthog?.capture({ distinctId: userId, event, properties });
 }
 export function captureError(
   error: unknown,
-  context: { userId?: string; projectId?: string; jobId?: string; requestId?: string },
+  context: {
+    userId?: string;
+    projectId?: string;
+    jobId?: string;
+    requestId?: string;
+    method?: string;
+  },
 ) {
   const message = error instanceof Error ? error.message : 'Operation failed';
   run(
@@ -181,7 +193,7 @@ export function operations() {
   refreshAlerts();
   return {
     totals: one(
-      `SELECT (SELECT COUNT(*) FROM users) users,(SELECT COUNT(DISTINCT user_id) FROM product_events WHERE created_at>?) activeUsers,(SELECT COUNT(*) FROM jobs) requests,(SELECT COALESCE(SUM(input_tokens+output_tokens),0) FROM usage) tokens,(SELECT COALESCE(SUM(cost_usd),0) FROM usage WHERE cost_basis<>'credits') recordedCost,(SELECT COALESCE(SUM(-amount),0) FROM ledger WHERE amount<0) reservedCredits,(SELECT AVG(finished_at-started_at) FROM jobs WHERE finished_at IS NOT NULL AND started_at IS NOT NULL) responseMs`,
+      `SELECT (SELECT COUNT(*) FROM users) users,(SELECT COUNT(DISTINCT e.user_id) FROM product_events e JOIN users u ON u.id=e.user_id WHERE e.created_at>?) activeUsers,(SELECT COUNT(*) FROM jobs) requests,(SELECT COALESCE(SUM(input_tokens+output_tokens),0) FROM usage) tokens,(SELECT COALESCE(SUM(cost_usd),0) FROM usage WHERE cost_basis<>'credits') recordedCost,(SELECT COALESCE(SUM(-amount),0) FROM ledger WHERE amount<0) reservedCredits,(SELECT AVG(finished_at-started_at) FROM jobs WHERE finished_at IS NOT NULL AND started_at IS NOT NULL) responseMs`,
       Date.now() - 30 * 86400000,
     ),
     daily: all(

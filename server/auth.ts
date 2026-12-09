@@ -31,6 +31,8 @@ export async function checkPassword(password: string, hash: string) {
 }
 export const sessionDigest = (value: string) => createHash('sha256').update(value).digest('hex');
 export function setSession(res: Response, userId: string) {
+  if (one('SELECT suspended FROM users WHERE id=?', userId)?.suspended)
+    throw Object.assign(new Error('Account suspended'), { status: 403 });
   const token = randomBytes(32).toString('hex');
   run('DELETE FROM sessions WHERE expires_at<?', Date.now());
   run(
@@ -48,39 +50,60 @@ export function setSession(res: Response, userId: string) {
   });
   return sessionDigest(token);
 }
-export function logout(req: Request, res: Response) {
+export async function logout(req: Request, res: Response) {
+  const token = req.cookies.runly_session;
+  const remote =
+    token && process.env.AUTH_BACKEND === 'supabase'
+      ? one('SELECT encrypted_tokens FROM auth_tokens WHERE session_token=?', sessionDigest(token))
+      : undefined;
   if (req.cookies.runly_session)
     run('DELETE FROM sessions WHERE token=?', sessionDigest(req.cookies.runly_session));
   res.clearCookie('runly_session', { path: '/' });
+  if (remote) {
+    try {
+      const { revokeSupabaseSession } = await import('./supabase.js');
+      await revokeSupabaseSession(remote.encrypted_tokens);
+    } catch {
+      console.warn('Runly session cleared. Remote session revocation could not be confirmed.');
+    }
+  }
   res.json({ ok: true });
 }
 export function sessionUser(req: Request): User | null {
   const token = req.cookies.runly_session;
-  let user = token
+  const user = token
     ? one(
         'SELECT u.* FROM users u JOIN sessions s ON s.user_id=u.id WHERE s.token=? AND s.expires_at>?',
         sessionDigest(token),
         Date.now(),
       )
     : undefined;
-  if (!user && localMode) {
-    // Local mode is served only on loopback and must never be enabled in production.
-    user = one('SELECT * FROM users WHERE id=?', 'local');
-    if (!user) {
-      run(
-        'INSERT INTO users(id,email,name,role,credits,plan,created_at) VALUES(?,?,?,?,?,?,?)',
-        'local',
-        'local@runly.local',
-        'Personal workspace',
-        'admin',
-        Number(process.env.LOCAL_CREDITS || 1000),
-        'local',
-        Date.now(),
-      );
-      user = one('SELECT * FROM users WHERE id=?', 'local');
-    }
+  return user && (localMode || user.id !== 'local') && !user.suspended ? publicUser(user) : null;
+}
+export function openLocal(req: Request, res: Response) {
+  if (
+    !localMode ||
+    !['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.socket.remoteAddress || '')
+  ) {
+    res.sendStatus(404);
+    return;
   }
-  return user ? publicUser(user) : null;
+  let user = one('SELECT * FROM users WHERE id=?', 'local');
+  if (!user) {
+    run(
+      'INSERT INTO users(id,email,name,role,credits,plan,created_at) VALUES(?,?,?,?,?,?,?)',
+      'local',
+      'local@runly.local',
+      'Personal workspace',
+      'admin',
+      Number(process.env.LOCAL_CREDITS || 1000),
+      'local',
+      Date.now(),
+    );
+    user = one('SELECT * FROM users WHERE id=?', 'local');
+  }
+  setSession(res, 'local');
+  res.json(publicUser(user));
 }
 export async function auth(req: Request, res: Response, next: NextFunction) {
   if (process.env.AUTH_BACKEND === 'supabase') {

@@ -7,7 +7,13 @@ import './daisy.css';
 import './styles.css';
 import './design/components.css';
 import { App } from './App';
-ReactDOM.createRoot(document.getElementById('root')!).render(
+import { initializeCrashReporting, reportClientError } from './telemetry';
+
+void initializeCrashReporting();
+ReactDOM.createRoot(document.getElementById('root')!, {
+  onUncaughtError: reportClientError,
+  onCaughtError: reportClientError,
+}).render(
   <React.StrictMode>
     <BrowserRouter>
       <App />

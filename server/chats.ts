@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { all, one, run, id, transaction, audit } from './db.js';
 import { access } from './auth.js';
 import { enqueue } from './jobs.js';
+import { track } from './telemetry.js';
 export function defaultChat(projectId: string, userId: string) {
   let chat = one('SELECT * FROM chats WHERE project_id=? ORDER BY created_at LIMIT 1', projectId);
   if (!chat) {
@@ -110,6 +111,11 @@ chatRouter.post('/chats', (req, res) => {
     audit(req.user.id, 'chat.create', chatId);
     return chatAccess(chatId, req.user.id);
   });
+  track('conversation_created', req.user.id, {
+    projectId: chat.project_id,
+    chatId: chat.id,
+    kind: b.kind,
+  });
   res.status(201).json(chat);
 });
 chatRouter.get('/chats/:id', (req, res) =>
@@ -199,6 +205,8 @@ chatRouter.post('/chats/:id/jobs', (req, res) => {
       prompt: z.string().trim().min(1).max(16000),
       config: z
         .object({
+          model: z.string().max(40).optional(),
+          referenceJobId: z.string().uuid().optional(),
           allowExecution: z.boolean().optional(),
           pluginIds: z.array(z.string()).max(20).optional(),
           ratio: z.enum(['square', 'portrait', 'landscape']).optional(),
@@ -213,7 +221,7 @@ chatRouter.post('/chats/:id/jobs', (req, res) => {
       ...b.config,
       chatId: c.id,
       requestId: String(res.getHeader('X-Request-ID')),
-      model: 'auto',
+      model: b.config.model || 'auto',
     }),
   );
 });

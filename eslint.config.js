@@ -2,7 +2,7 @@ import js from '@eslint/js';
 import ts from 'typescript-eslint';
 import globals from 'globals';
 export default ts.config(
-  { ignores: ['dist/**', 'node_modules/**', 'data/**'] },
+  { ignores: ['test-results/**', 'dist/**', 'node_modules/**', 'data/**'] },
   js.configs.recommended,
   ...ts.configs.recommended,
   {

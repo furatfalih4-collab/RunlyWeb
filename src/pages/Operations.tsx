@@ -1,10 +1,15 @@
+import { Management } from './Management';
+import './management.css';
 import { useEffect, useState } from 'react';
-import { RefreshCw, Activity, Users, Coins, Clock, ShieldCheck, Check, Plus } from 'lucide-react';
+import { RefreshCw, Activity, Users, Coins, Clock, ShieldCheck, Check } from 'lucide-react';
 import { api, post } from '../api';
 import { useApp } from '../App';
 import { ErrorNotice, Loading, Modal, Status, Empty } from '../components';
 export default function Operations() {
-  const { user, notify } = useApp();
+  const [granting, setGranting] = useState(false);
+  const { user, notify, refresh } = useApp();
+  const [section, setSection] = useState('Overview');
+  const [version, update] = useState(0);
   const [data, setData] = useState<any>(null),
     [error, setError] = useState(''),
     [trace, setTrace] = useState<any>(null),
@@ -12,6 +17,7 @@ export default function Operations() {
   const load = async () => {
     try {
       const [base, operations] = await Promise.all([api('/admin'), api('/admin/operations')]);
+      setError('');
       setData({ ...base, ...operations });
     } catch (e) {
       setError((e as Error).message);
@@ -39,16 +45,38 @@ export default function Operations() {
             <ShieldCheck size={14} />
             Administration
           </p>
-          <h1>The operating picture.</h1>
-          <p>Recorded usage, workflow health, and platform economics.</p>
+          <h1>Admin dashboard</h1>
+          <p>Usage, account access and platform controls.</p>
         </div>
-        <button className="button" onClick={() => void load()}>
+        <button
+          className="button"
+          onClick={() => {
+            update((v) => v + 1);
+            void load();
+          }}
+        >
           <RefreshCw />
           Refresh data
         </button>
       </header>
+      <nav className="admin-nav" aria-label="Administration">
+        {[
+          'Overview',
+          'Accounts & billing',
+          'Projects & chats',
+          'Models & keys',
+          'System',
+          'Activity log',
+        ].map((label) => (
+          <button key={label} aria-pressed={section === label} onClick={() => setSection(label)}>
+            {label}
+          </button>
+        ))}
+      </nav>
       {error && <ErrorNotice message={error} />}{' '}
-      {!data ? (
+      {section !== 'Overview' ? (
+        <Management key={section + version} section={section} grant={setGrant} />
+      ) : !data ? (
         <Loading />
       ) : (
         <>
@@ -76,9 +104,11 @@ export default function Operations() {
                 Clock,
                 'Mean workflow time',
                 data.totals.responseMs === null
-                  ? 'No completed runs'
+                  ? '—'
                   : (data.totals.responseMs / 1000).toFixed(1) + 's',
-                'Measured from worker start to terminal state',
+                data.totals.responseMs === null
+                  ? 'No completed runs'
+                  : 'From worker start to completion',
               ],
             ].map(([Icon, label, value, note]: any) => (
               <article key={label}>
@@ -313,25 +343,6 @@ export default function Operations() {
             <div className="inline-empty">No paid subscription invoices recorded</div>
           )}
           <div className="section-heading">
-            <h2>Accounts</h2>
-          </div>
-          <div className="admin-users">
-            {data.users.map((u: any) => (
-              <div key={u.id}>
-                <span>
-                  <strong>{u.name}</strong>
-                  <small>{u.email}</small>
-                </span>
-                <span>{u.plan}</span>
-                <span>{u.credits.toLocaleString()} credits</span>
-                <button className="button small" onClick={() => setGrant(u)}>
-                  <Plus />
-                  Grant credits
-                </button>
-              </div>
-            ))}
-          </div>
-          <div className="section-heading">
             <h2>Workflow history</h2>
           </div>
           <div className="data-table-wrap">
@@ -410,9 +421,12 @@ export default function Operations() {
       )}
       {grant && (
         <Modal title={'Grant credits to ' + grant.name} close={() => setGrant(null)}>
+          {error && <ErrorNotice message={error} />}
           <form
             onSubmit={async (e) => {
               e.preventDefault();
+              if (granting) return;
+              setGranting(true);
               const f = new FormData(e.currentTarget);
               try {
                 await post('/admin/credits', {
@@ -421,10 +435,13 @@ export default function Operations() {
                   reason: f.get('reason'),
                 });
                 setGrant(null);
-                await load();
+                update((v) => v + 1);
+                await Promise.all([load(), refresh()]);
                 notify('Credits granted and recorded');
               } catch (e) {
                 setError((e as Error).message);
+              } finally {
+                setGranting(false);
               }
             }}
           >
@@ -436,7 +453,9 @@ export default function Operations() {
               Reason
               <input name="reason" minLength={3} maxLength={200} required />
             </label>
-            <button className="button primary">Grant credits</button>
+            <button disabled={granting} className="button primary">
+              Grant credits
+            </button>
           </form>
         </Modal>
       )}

@@ -1,3 +1,4 @@
+import { credential } from './policy.js';
 import OpenAI from 'openai';
 import Anthropic from '@anthropic-ai/sdk';
 import type { ModelSpec } from './registry.js';
@@ -32,7 +33,7 @@ export async function generateText(
   const calls: Turn['calls'] = [];
   if (model.provider === 'anthropic') {
     const client = new Anthropic({
-      apiKey: process.env[model.key],
+      apiKey: credential(model.key),
       maxRetries: 0,
       timeout: 180000,
     });
@@ -82,7 +83,7 @@ export async function generateText(
       if (block.type === 'tool_use')
         calls.push({ id: block.id, name: block.name, arguments: JSON.stringify(block.input) });
   } else if (model.provider === 'openai') {
-    const client = new OpenAI({ apiKey: process.env[model.key], maxRetries: 0, timeout: 180000 });
+    const client = new OpenAI({ apiKey: credential(model.key), maxRetries: 0, timeout: 180000 });
     const inputItems: OpenAI.Responses.ResponseInputItem[] = messages.flatMap(
       (m): OpenAI.Responses.ResponseInputItem[] =>
         m.role === 'tool'
@@ -140,7 +141,7 @@ export async function generateText(
       moonshot: 'https://api.moonshot.ai/v1',
     };
     const client = new OpenAI({
-      apiKey: process.env[model.key],
+      apiKey: credential(model.key),
       baseURL: baseURLs[model.provider],
       maxRetries: 0,
       timeout: 180000,

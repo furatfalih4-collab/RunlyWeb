@@ -1,8 +1,9 @@
+import { filesFor } from './files.js';
 import { Router } from 'express';
 import { z } from 'zod';
-import { all, one, run, id, safePath } from './db.js';
+import { one, run, id, safePath } from './db.js';
 import type { ToolDefinition } from './providers.js';
-type Context = { userId: string; projectId: string; chatId: string };
+type Context = { scopedFiles?: boolean; userId: string; projectId: string; chatId: string };
 type Plugin = {
   id: string;
   name: string;
@@ -33,14 +34,14 @@ export const plugins: Plugin[] = [
         parameters: schema({ query: { type: 'string' } }, ['query']),
         execute(args, ctx) {
           const q = z.string().min(1).max(200).parse(args.query);
-          return all(
-            'SELECT path,content FROM files WHERE project_id=? AND instr(lower(content),lower(?))>0 LIMIT 12',
-            ctx.projectId,
-            q,
-          ).map((f) => {
-            const at = f.content.toLowerCase().indexOf(q.toLowerCase());
-            return { path: f.path, excerpt: f.content.slice(Math.max(0, at - 100), at + 900) };
-          });
+          return filesFor(ctx.projectId, ctx.scopedFiles ? ctx.chatId : undefined)
+            .list()
+            .filter((f) => f.content.toLowerCase().includes(q.toLowerCase()))
+            .slice(0, 12)
+            .map((f) => {
+              const at = f.content.toLowerCase().indexOf(q.toLowerCase());
+              return { path: f.path, excerpt: f.content.slice(Math.max(0, at - 100), at + 900) };
+            });
         },
       },
     ],
@@ -58,11 +59,7 @@ export const plugins: Plugin[] = [
         parameters: schema({ path: { type: 'string' } }, ['path']),
         execute(args, ctx) {
           const path = safePath(z.string().parse(args.path));
-          const f = one(
-            'SELECT content FROM files WHERE project_id=? AND path=?',
-            ctx.projectId,
-            path,
-          );
+          const f = filesFor(ctx.projectId, ctx.scopedFiles ? ctx.chatId : undefined).read(path);
           if (!f) throw new Error('File not found');
           const rows = parseCsv(f.content);
           const headers = rows.shift() || [];

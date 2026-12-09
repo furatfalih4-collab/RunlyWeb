@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useRef, useState, useLayoutEffect } from 'react';
+import { Prompt, ModelChoice } from '../Composer';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate, useParams, Link } from 'react-router-dom';
 import {
   Code2,
@@ -8,7 +9,7 @@ import {
   MoreHorizontal,
   PanelRight,
   Menu,
-  Send,
+  ArrowUp,
   Eye,
   FileText,
   Plus,
@@ -27,7 +28,7 @@ import {
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { zipSync, strToU8 } from 'fflate';
-import { gsap } from 'gsap';
+
 import { api, post } from '../api';
 import { useApp } from '../App';
 import { Empty, ErrorNotice, Loading, Mark, Modal, Select, Status } from '../components';
@@ -59,7 +60,7 @@ function Conversation({ chatId }: { chatId?: string }) {
   const [tab, setTab] = useState('preview');
   const [device, setDevice] = useState('desktop'),
     [previewVersion, setPreviewVersion] = useState(0),
-    [showPreview, setShowPreview] = useState(true);
+    [panelOpen, setShowPreview] = useState(false);
   const [selected, setSelected] = useState('');
   const [draft, setDraft] = useState('');
   const [saving, setSaving] = useState(false);
@@ -67,52 +68,9 @@ function Conversation({ chatId }: { chatId?: string }) {
   const [settings, setSettings] = useState(false);
   const [sharing, setSharing] = useState(false);
   const [deleteConfirm, setDeleteConfirm] = useState(false);
-  const workspaceRoot = useRef<HTMLDivElement>(null);
-  const chatBottom = useRef<HTMLDivElement>(null);
-  useLayoutEffect(() => {
-    if (matchMedia('(prefers-reduced-motion:reduce)').matches || !workspaceRoot.current) return;
-    const c = gsap.context(
-      () =>
-        gsap.fromTo(
-          '.message:last-of-type',
-          { opacity: 0, y: 10 },
-          { opacity: 1, y: 0, duration: 0.35, clearProps: 'all' },
-        ),
-      workspaceRoot,
-    );
-    return () => c.revert();
-  }, [messages.length]);
-  useLayoutEffect(() => {
-    if (
-      !showPreview ||
-      !workspaceRoot.current ||
-      matchMedia('(prefers-reduced-motion:reduce)').matches
-    )
-      return;
-    const c = gsap.context(
-      () =>
-        gsap.fromTo(
-          '.artifact-panel',
-          { opacity: 0, x: 12 },
-          { opacity: 1, x: 0, duration: 0.3, clearProps: 'all' },
-        ),
-      workspaceRoot,
-    );
-    return () => c.revert();
-  }, [showPreview, project?.id]);
-  useLayoutEffect(() => {
-    if (!workspaceRoot.current || matchMedia('(prefers-reduced-motion:reduce)').matches) return;
-    const c = gsap.context(
-      () =>
-        gsap.fromTo(
-          '.file-tree button:last-child',
-          { opacity: 0.3, x: -6 },
-          { opacity: 1, x: 0, duration: 0.3, clearProps: 'all' },
-        ),
-      workspaceRoot,
-    );
-    return () => c.revert();
-  }, [files.length, tab]);
+  const chatBottom = useRef<HTMLDivElement>(null),
+    follow = useRef(true);
+  const [model, setModel] = useState(location.state?.model || 'auto');
   const load = useCallback(async () => {
     const c = await api('/chats/' + chatId);
     setChat(c);
@@ -120,7 +78,7 @@ function Conversation({ chatId }: { chatId?: string }) {
     const id = c.project_id;
     const [p, f, m, j] = await Promise.all([
       api<Project>('/projects/' + id),
-      api<ProjectFile[]>('/projects/' + id + '/files'),
+      api<ProjectFile[]>('/chats/' + chatId + '/files'),
       api<Message[]>('/chats/' + chatId + '/messages'),
       api<Job[]>('/chats/' + chatId + '/jobs'),
     ]);
@@ -140,9 +98,7 @@ function Conversation({ chatId }: { chatId?: string }) {
       .then(({ f, c, j }) => {
         const building = location.state?.startMode === 'agent' || j[0]?.kind === 'agent';
         setMode(building ? 'agent' : 'chat');
-        setShowPreview(
-          (!!c.is_workspace && f.length > 0) || building || ['image', 'video'].includes(c.kind),
-        );
+        setShowPreview(f.length > 0 || ['image', 'video'].includes(c.kind));
         setPrompt(c.draft || location.state?.draft || '');
         if (f.length) {
           setSelected(f[0].path);
@@ -162,20 +118,29 @@ function Conversation({ chatId }: { chatId?: string }) {
     return () => clearTimeout(timer);
   }, [prompt, chatId, project?.id]);
   const active = jobs.find((j) => activeStates.includes(j.status));
-  const liveText = events
-    .filter((e) => e.type === 'delta')
-    .map((e) => JSON.parse(e.payload).text)
-    .join('');
+  const [liveText, setLiveText] = useState('');
   useEffect(() => {
     if (!active) return;
     setEvents([]);
+    let buffer = '',
+      frame = 0;
+    setLiveText('');
     const source = new EventSource('/api/jobs/' + active.id + '/events');
     source.onmessage = (event) => {
       setError('');
       const data = JSON.parse(event.data) as RunEvent;
+      if (data.type === 'delta') {
+        buffer += JSON.parse(data.payload).text;
+        if (!frame)
+          frame = requestAnimationFrame(() => {
+            frame = 0;
+            setLiveText(buffer);
+          });
+        return;
+      }
       if (data.type === 'file') {
         setShowPreview(true);
-        api<ProjectFile[]>('/projects/' + id + '/files')
+        api<ProjectFile[]>('/chats/' + chatId + '/files')
           .then(setFiles)
           .catch(() => {});
       }
@@ -200,10 +165,14 @@ function Conversation({ chatId }: { chatId?: string }) {
     source.onerror = () => {
       setError('Connection interrupted. Reconnecting to the active workflow…');
     };
-    return () => source.close();
+    return () => {
+      cancelAnimationFrame(frame);
+      source.close();
+    };
   }, [active?.id, load, refresh]);
   useEffect(() => {
-    chatBottom.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    const pane = chatBottom.current?.parentElement;
+    if (pane && follow.current) pane.scrollTop = pane.scrollHeight;
   }, [liveText, messages.length]);
   const mediaKind = ['image', 'video'].includes(chat?.kind)
     ? chat.kind
@@ -211,13 +180,16 @@ function Conversation({ chatId }: { chatId?: string }) {
       ? project?.kind
       : undefined;
   const media = mediaKind === 'image' || mediaKind === 'video';
+  const hasOutput = files.length > 0 || media;
+  const showPreview = hasOutput && panelOpen;
   const successful = jobs.filter(
     (j) => j.status === 'completed' && ['image', 'video'].includes(j.kind),
   );
-  const writable = project?.role !== 'viewer';
+  const writable = project?.role !== 'viewer' && !project?.archived && !chat?.archived;
   const dirty = files.find((f) => f.path === selected)?.content !== draft;
   async function submit() {
-    if (!prompt.trim() || busy || active) return;
+    if (!writable || !prompt.trim() || busy || active) return;
+    follow.current = true;
     setBusy(true);
     setError('');
     try {
@@ -227,6 +199,7 @@ function Conversation({ chatId }: { chatId?: string }) {
         kind,
         prompt,
         config: {
+          model,
           allowExecution: mode === 'agent' && allowExecution,
           ratio,
           ...(reference ? { referenceJobId: reference } : {}),
@@ -246,11 +219,11 @@ function Conversation({ chatId }: { chatId?: string }) {
     if (!selected) return;
     setSaving(true);
     try {
-      await api('/projects/' + id + '/files', {
+      await api('/chats/' + chatId + '/files', {
         method: 'PUT',
         body: JSON.stringify({ path: selected, content: draft }),
       });
-      setFiles(await api('/projects/' + id + '/files'));
+      setFiles(await api('/chats/' + chatId + '/files'));
       notify('File saved');
     } catch (e) {
       setError((e as Error).message);
@@ -286,7 +259,6 @@ function Conversation({ chatId }: { chatId?: string }) {
   // The sandbox has an opaque origin and blocks outbound traffic; user code never inherits app cookies.
   return (
     <div
-      ref={workspaceRoot}
       className={
         'workspace' +
         (!showPreview ? ' chat-focused' : '') +
@@ -311,14 +283,16 @@ function Conversation({ chatId }: { chatId?: string }) {
             <h1>{chat?.name || project.name}</h1>
           </div>
           <div className="conversation-toolbar-actions">
-            <button
-              className="icon-button"
-              aria-label={showPreview ? 'Hide workspace panel' : 'Show workspace panel'}
-              title={showPreview ? 'Hide workspace panel' : 'Show workspace panel'}
-              onClick={() => setShowPreview(!showPreview)}
-            >
-              <PanelRight />
-            </button>
+            {hasOutput && (
+              <button
+                className="icon-button"
+                aria-label={showPreview ? 'Hide workspace panel' : 'Show workspace panel'}
+                title={showPreview ? 'Hide workspace panel' : 'Show workspace panel'}
+                onClick={() => setShowPreview(!showPreview)}
+              >
+                <PanelRight />
+              </button>
+            )}
             <details className="workspace-menu">
               <summary
                 className="icon-button"
@@ -332,10 +306,12 @@ function Conversation({ chatId }: { chatId?: string }) {
                   <Users />
                   Share project
                 </button>
-                <button disabled={!files.length} onClick={download}>
-                  <Download />
-                  Export source files
-                </button>
+                {files.length > 0 && (
+                  <button onClick={download}>
+                    <Download />
+                    Export source files
+                  </button>
+                )}
                 {!chat?.is_workspace ? (
                   <Link to={'/project/' + id + '?view=knowledge'}>
                     <FileText />
@@ -359,15 +335,27 @@ function Conversation({ chatId }: { chatId?: string }) {
               <button
                 className={tab === 'preview' ? 'selected' : ''}
                 onClick={() => setTab('preview')}
+                aria-label="Preview"
+                title="Preview"
               >
                 <Eye />
                 <span>Preview</span>
               </button>
-              <button className={tab === 'files' ? 'selected' : ''} onClick={() => setTab('files')}>
+              <button
+                className={tab === 'files' ? 'selected' : ''}
+                onClick={() => setTab('files')}
+                aria-label="Files"
+                title="Files"
+              >
                 <Code2 />
                 <span>Files</span>
               </button>
-              <button className={tab === 'runs' ? 'selected' : ''} onClick={() => setTab('runs')}>
+              <button
+                className={tab === 'runs' ? 'selected' : ''}
+                onClick={() => setTab('runs')}
+                aria-label="Activity"
+                title="Activity"
+              >
                 <Terminal />
                 <span>Activity</span>
               </button>
@@ -385,7 +373,7 @@ function Conversation({ chatId }: { chatId?: string }) {
               )}
               {tab === 'preview' && (
                 <>
-                  <label className="device-control">
+                  <label className="device-control" title="Preview device size">
                     <Monitor />
                     <select
                       aria-label="Preview device size"
@@ -411,7 +399,7 @@ function Conversation({ chatId }: { chatId?: string }) {
                       className="icon-button"
                       title="Open preview in a new tab"
                       aria-label="Open preview in a new tab"
-                      href={'/api/projects/' + id + '/preview'}
+                      href={'/api/chats/' + chatId + '/preview'}
                       target="_blank"
                       rel="noopener noreferrer"
                     >
@@ -435,18 +423,33 @@ function Conversation({ chatId }: { chatId?: string }) {
           (!showPreview ? ' conversation-only' : '')
         }
       >
-        <section className="conversation">
-          <div className="conversation-scroll">
+        <section
+          className={
+            !messages.length && !jobs.length && !media && !files.length
+              ? 'conversation awaiting-prompt'
+              : 'conversation'
+          }
+        >
+          <div
+            className="conversation-scroll"
+            onScroll={({ currentTarget: el }) => {
+              follow.current = el.scrollHeight - el.scrollTop - el.clientHeight < 60;
+            }}
+          >
             {!messages.length && !media && (
               <div className="project-intro">
-                <h2>What are we working on?</h2>
-                <p>Ask a question, work through an idea, or switch to Build to create files.</p>
+                <h2>
+                  {files.length
+                    ? 'What would you like to change?'
+                    : mode === 'agent'
+                      ? 'What should we build?'
+                      : 'What are we working on?'}
+                </h2>
+                {files.length > 0 && <p>Switch to Build to edit the files in this conversation.</p>}
                 {files.length > 0 && (
                   <div className="context-files">
                     <FileText />
-                    <span>
-                      {files.length} {files.length === 1 ? 'file' : 'files'} ready to work with
-                    </span>
+                    <span>{files.length === 1 ? files[0].path : files.length + ' files'}</span>
                   </div>
                 )}
               </div>
@@ -457,7 +460,7 @@ function Conversation({ chatId }: { chatId?: string }) {
                   {mediaKind === 'image' ? 'Find the right frame.' : 'A scene, in five seconds.'}
                 </h2>
                 <p>
-                  {project.kind === 'image'
+                  {mediaKind === 'image'
                     ? 'Write a specific direction. Completed images can be used as references for edits and further generations.'
                     : 'Describe what moves, what stays still, and how the camera sees it. Video runs continue in the background.'}
                 </p>
@@ -466,7 +469,7 @@ function Conversation({ chatId }: { chatId?: string }) {
                   <Select label="Aspect ratio" value={ratio} onChange={setRatio}>
                     <option value="landscape">Landscape</option>
                     <option value="portrait">Portrait</option>
-                    {project.kind === 'image' && <option value="square">Square</option>}
+                    {mediaKind === 'image' && <option value="square">Square</option>}
                   </Select>
                 </label>
                 <label className="field-label">
@@ -499,6 +502,7 @@ function Conversation({ chatId }: { chatId?: string }) {
                         let binary = '';
                         for (const byte of bytes) binary += String.fromCharCode(byte);
                         const result = await post('/projects/' + id + '/reference', {
+                          chatId,
                           name: file.name,
                           base64: btoa(binary),
                         });
@@ -541,11 +545,7 @@ function Conversation({ chatId }: { chatId?: string }) {
                   <Mark />
                   Runly <Status status={active.status} />
                 </div>
-                {liveText && (
-                  <div className="markdown">
-                    <ReactMarkdown remarkPlugins={[remarkGfm]}>{liveText}</ReactMarkdown>
-                  </div>
-                )}
+                {liveText && <div className="markdown live-answer">{liveText}</div>}
                 <p className="stream-stage">
                   {events.filter((e) => e.type === 'step').length
                     ? JSON.parse(events.filter((e) => e.type === 'step').at(-1)!.payload).label
@@ -560,40 +560,16 @@ function Conversation({ chatId }: { chatId?: string }) {
             <div ref={chatBottom} />
           </div>
           <div className="run-composer">
-            <label className="text-attachment">
-              Attach text file
-              <input
-                type="file"
-                aria-label="Attach project text file"
-                accept=".txt,.md,.csv,.json,.html,.css,.js,.ts,.tsx,.jsx,.py,.sql"
-                onChange={async (e) => {
-                  const f = e.target.files?.[0];
-                  if (!f) return;
-                  try {
-                    if (f.size > 200000) throw new Error('Choose a text file under 200 KB');
-                    await api('/projects/' + id + '/files', {
-                      method: 'PUT',
-                      body: JSON.stringify({ path: f.name, content: await f.text() }),
-                    });
-                    await load();
-                    notify('File added to project context');
-                  } catch (e) {
-                    setError((e as Error).message);
-                  }
-                  e.target.value = '';
-                }}
-              />
-            </label>
             {error && <ErrorNotice message={error} />}
-            <textarea
+            <Prompt
               aria-label="Message Runly"
-              placeholder={media ? 'Describe the next image or scene…' : 'What should we work on?'}
+              placeholder={media ? 'Describe the scene' : 'Message Runly'}
               value={prompt}
               maxLength={media && mediaKind === 'video' ? 1000 : 16000}
               onChange={(e) => setPrompt(e.target.value)}
               disabled={!writable}
               onKeyDown={(e) => {
-                if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+                if (!e.nativeEvent.isComposing && !e.shiftKey && e.key === 'Enter') {
                   e.preventDefault();
                   void submit();
                 }
@@ -601,6 +577,35 @@ function Conversation({ chatId }: { chatId?: string }) {
             />
             <div className="run-controls">
               <div>
+                <label className="text-attachment icon-button" title="Attach a text file">
+                  <Plus />
+                  <input
+                    type="file"
+                    disabled={!writable}
+                    aria-label="Attach project text file"
+                    accept=".txt,.md,.csv,.json,.html,.css,.js,.ts,.tsx,.jsx,.py,.sql"
+                    onChange={async (e) => {
+                      const f = e.target.files?.[0];
+                      if (!f) return;
+                      try {
+                        if (f.size > 200000) throw new Error('Choose a text file under 200 KB');
+                        await api('/chats/' + chatId + '/files', {
+                          method: 'PUT',
+                          body: JSON.stringify({ path: f.name, content: await f.text() }),
+                        });
+                        const { f: updated } = await load();
+                        if (!selected) {
+                          setSelected(f.name);
+                          setDraft(updated.find((file) => file.path === f.name)?.content || '');
+                        }
+                        notify('File attached to this conversation');
+                      } catch (e) {
+                        setError((e as Error).message);
+                      }
+                      e.target.value = '';
+                    }}
+                  />
+                </label>
                 {!media && (
                   <>
                     <Select
@@ -608,19 +613,21 @@ function Conversation({ chatId }: { chatId?: string }) {
                       value={mode}
                       onChange={(v) => {
                         setMode(v);
-                        if (v === 'agent') setShowPreview(true);
                       }}
                     >
                       <option value="agent">Build</option>
                       <option value="chat">Discuss</option>
                     </Select>
+                    <ModelChoice value={model} change={setModel} />
                   </>
                 )}
               </div>
               {active ? (
                 <button
-                  className="button"
-                  disabled={project.kind === 'video'}
+                  className="composer-send"
+                  aria-label="Stop response"
+                  title="Stop response"
+                  disabled={mediaKind === 'video'}
                   onClick={async () => {
                     try {
                       await post('/jobs/' + active.id + '/cancel');
@@ -630,21 +637,20 @@ function Conversation({ chatId }: { chatId?: string }) {
                     }
                   }}
                 >
-                  <Square />
-                  Stop
+                  <Square fill="currentColor" />
                 </button>
               ) : (
                 <button
-                  className="button primary"
+                  className="composer-send"
                   disabled={!writable || busy || !prompt.trim()}
                   onClick={() => void submit()}
                 >
-                  {busy ? <span className="loading-stroke" /> : <Send />}
+                  {busy ? <span className="loading-stroke" /> : <ArrowUp />}
                   <span className="sr-only">{media ? 'Generate' : 'Send message'}</span>
                 </button>
               )}
             </div>
-            {!media && mode === 'agent' && (
+            {!media && mode === 'agent' && config.executionAvailable && (
               <label className="execution-permission">
                 <input
                   type="checkbox"
@@ -654,10 +660,10 @@ function Conversation({ chatId }: { chatId?: string }) {
                 Allow commands in an isolated sandbox
               </label>
             )}
-            <div className="run-cost">
-              {config.operationCredits[media ? mediaKind : mode]} credits per run <span>·</span>{' '}
-              <Link to="/usage">Usage & billing</Link>
-            </div>
+          </div>
+          <div className="run-cost">
+            {config.operationCredits[media ? mediaKind : mode]} credits per run <span>·</span>{' '}
+            <Link to="/usage">Usage & billing</Link>
           </div>
         </section>
         {showPreview && (
@@ -705,7 +711,7 @@ function Conversation({ chatId }: { chatId?: string }) {
                                     'Describe the motion for this image',
                                   );
                                   if (!prompt) return;
-                                  await post('/projects/' + id + '/jobs', {
+                                  await post('/chats/' + chatId + '/jobs', {
                                     kind: 'video',
                                     prompt,
                                     config: { ratio, referenceJobId: j.id, chatId },
@@ -725,7 +731,7 @@ function Conversation({ chatId }: { chatId?: string }) {
                   ))
                 ) : (
                   <div className="media-placeholder">
-                    {project.kind === 'video' ? <Clapperboard /> : <ImageIcon />}
+                    {mediaKind === 'video' ? <Clapperboard /> : <ImageIcon />}
                     <h3>
                       {active ? 'Your generation is in progress' : 'The first result belongs here'}
                     </h3>
@@ -758,7 +764,7 @@ function Conversation({ chatId }: { chatId?: string }) {
                       key={htmlFile.updated_at + previewVersion}
                       title="Project preview"
                       sandbox="allow-scripts allow-forms"
-                      src={'/api/projects/' + id + '/preview?v=' + htmlFile.updated_at}
+                      src={'/api/chats/' + chatId + '/preview?v=' + htmlFile.updated_at}
                     />
                   </>
                 ) : files.some((f) => f.path.endsWith('.md')) ? (
@@ -865,7 +871,7 @@ function Conversation({ chatId }: { chatId?: string }) {
               const path = String(new FormData(e.currentTarget).get('path'));
               try {
                 if (files.some((f) => f.path === path)) throw new Error('This file already exists');
-                await api('/projects/' + id + '/files', {
+                await api('/chats/' + chatId + '/files', {
                   method: 'PUT',
                   body: JSON.stringify({ path, content: '' }),
                 });

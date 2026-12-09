@@ -1,25 +1,3 @@
-.project-route,
-.workspace.project-chat {
-  --bg: #0d0d0d;
-  --sidebar: #111;
-  --surface: #171717;
-  --raised: #222;
-  --hover: #252525;
-  --line: #2e2e2e;
-  --soft-line: #202020;
-  --text: #f1f1f1;
-  --secondary: #b5b5b5;
-  --muted: #949494;
-  --focus: #aaa;
-  --button: #f1f1f1;
-  --button-text: #171717;
-  --app-selected: #252525;
-  --app-accent: var(--text);
-  --app-primary: var(--button);
-  color: var(--text);
-  background: var(--bg);
-  color-scheme: dark;
-}
 .project-route .app-main,
 .project-route .app-topbar {
   background: var(--bg);

@@ -1,6 +1,6 @@
-import { useEffect, useState, useLayoutEffect, useRef } from 'react';
+import { useEffect, useState } from 'react';
 import { Terminal, FileCode2, Check, Clock, CircleAlert, Square } from 'lucide-react';
-import { gsap } from 'gsap';
+
 import { api } from '../api';
 import type { Job, RunEvent } from '../../shared/types';
 import { Status } from '../components';
@@ -13,7 +13,6 @@ export function Activity({
   liveEvents: RunEvent[];
   expanded?: boolean;
 }) {
-  const root = useRef<HTMLDetailsElement>(null);
   const [selected, setSelected] = useState(jobs[0]?.id),
     [data, setData] = useState<any>(null),
     [error, setError] = useState('');
@@ -62,22 +61,8 @@ export function Activity({
       }
     } else activity.push(e);
   }
-  useLayoutEffect(() => {
-    if (!root.current || matchMedia('(prefers-reduced-motion:reduce)').matches) return;
-    const last = root.current.querySelector('.activity-event:last-of-type');
-    if (!last) return;
-    const t = gsap.fromTo(
-      last,
-      { opacity: 0.25, y: 5 },
-      { opacity: 1, y: 0, duration: 0.3, clearProps: 'all' },
-    );
-    return () => {
-      t.kill();
-    };
-  }, [raw.length]);
   return (
     <details
-      ref={root}
       className="activity-panel"
       open={expanded || (job && ['queued', 'running', 'waiting'].includes(job.status)) || undefined}
     >

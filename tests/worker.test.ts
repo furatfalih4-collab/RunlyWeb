@@ -86,6 +86,10 @@ test('worker performs a real tool loop with durable source and conversation outp
   );
   assert.ok(all('SELECT * FROM events WHERE job_id=?', job.id).some((e) => e.type === 'file'));
   assert.equal(one('SELECT credits FROM users WHERE id=?', 'owner')!.credits, 880);
+  const funnel = all('SELECT event FROM product_events WHERE job_id=? ORDER BY rowid', job.id).map(
+    ({ event }) => event,
+  );
+  assert.deepEqual(funnel, ['run_submitted', 'run_started', 'activated', 'run_completed']);
 });
 test('rejected provider requests fail and refund exactly once', async () => {
   process.env.OPENAI_API_KEY = 'test-only';
@@ -100,6 +104,8 @@ test('rejected provider requests fail and refund exactly once', async () => {
   assert.equal(one('SELECT status FROM jobs WHERE id=?', job.id)!.status, 'failed');
   assert.equal(one('SELECT credits FROM users WHERE id=?', 'owner')!.credits, user.credits);
   assert.equal(one('SELECT COUNT(*) n FROM ledger WHERE reference=?', job.id + ':refund')!.n, 1);
+  assert.ok(one("SELECT id FROM product_events WHERE job_id=? AND event='run_failed'", job.id));
+  assert.ok(!one("SELECT id FROM product_events WHERE job_id=? AND event='activated'", job.id));
 });
 test('restart recovery preserves files and does not reissue ambiguous paid requests', () => {
   process.env.OPENAI_API_KEY = 'test-only';

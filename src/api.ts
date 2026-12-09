@@ -16,6 +16,8 @@ export async function api<T = any>(path: string, options: RequestInit = {}): Pro
   const data = await response
     .json()
     .catch(() => ({ error: 'The server returned an unreadable response' }));
+  if (response.status === 401 && !path.startsWith('/auth/') && path !== '/me/password')
+    window.dispatchEvent(new Event('runly:expired'));
   if (!response.ok) throw new ApiError(data.error || 'Request failed', response.status);
   return data;
 }

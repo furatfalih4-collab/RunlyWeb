@@ -52,7 +52,7 @@ See [workspace architecture, configuration, and verification](docs/workspace.md)
 | Billing                    | `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_STUDIO_PRICE_ID`, `APP_ORIGIN` |
 | Administrator account      | Register an account, then run `npm run admin -- account@example.com` on the server   |
 
-AI credentials are never sent to the browser or code sandbox. No provider management or configuration interface is exposed, including to administrators. Pricing and credit allowances are centralized in `server/registry.ts`. If you override model names, update their cost rates there too.
+Administrators can change routing, disable models, and set write-only text-provider overrides in Models & keys. Overrides require TOKEN_ENCRYPTION_KEY and are stored encrypted. The API never returns stored credentials. Removing an override restores the environment credential. Pricing and credit allowances are centralized in `server/registry.ts`. If you override model names, update their cost rates there too.
 
 Stripe's webhook endpoint is `/api/billing/webhook`. Subscribe to `checkout.session.completed`, `invoice.paid`, and `customer.subscription.deleted`. Set the Studio price to your own recurring price; no price or successful transaction is invented by this application. Test with Stripe's test mode before enabling live billing.
 

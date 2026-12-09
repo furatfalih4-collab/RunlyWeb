@@ -1,3 +1,4 @@
+import { Prompt, ModelChoice } from '../Composer';
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
@@ -14,8 +15,7 @@ import {
   Pencil,
   Trash2,
   Check,
-  Send,
-  Paperclip,
+  ArrowUp,
   X,
   CalendarDays,
   ExternalLink,
@@ -281,7 +281,7 @@ export default function Hub({ section }: { section: 'new' | 'chats' | 'plugins' 
                 </div>
                 <div>
                   <h2>{c.name}</h2>
-                  <p>{c.is_workspace ? 'Personal conversation' : c.project_name}</p>
+                  {!c.is_workspace && <p>{c.project_name}</p>}
                   <time>
                     {new Date(c.updated_at).toLocaleDateString(undefined, {
                       month: 'short',
@@ -376,6 +376,7 @@ export default function Hub({ section }: { section: 'new' | 'chats' | 'plugins' 
 }
 function NewComposer({ projects }: { projects: any[] }) {
   const [prompt, setPrompt] = useState(''),
+    [model, setModel] = useState('auto'),
     [projectId, setProjectId] = useState(''),
     [mode, setMode] = useState('chat'),
     [busy, setBusy] = useState(false),
@@ -392,32 +393,36 @@ function NewComposer({ projects }: { projects: any[] }) {
     window.addEventListener('runly:prompt', fn);
     return () => window.removeEventListener('runly:prompt', fn);
   }, []);
+  const availableProjects = projects.filter((p) => p.role !== 'viewer');
   async function submit() {
     if (!prompt.trim() || busy) return;
     setBusy(true);
     setError('');
     try {
+      if (attachment && attachment.size > 200000)
+        throw new Error('Choose a text file under 200 KB');
       const c = await post('/chats', {
         projectId: projectId || undefined,
         kind: ['image', 'video'].includes(mode) ? mode : 'app',
         name: prompt.trim().split('\n')[0].slice(0, 80),
       });
       if (attachment) {
-        if (attachment.size > 200000) throw new Error('Choose a text file under 200 KB');
-        await api('/projects/' + c.project_id + '/files', {
+        await api('/chats/' + c.id + '/files', {
           method: 'PUT',
           body: JSON.stringify({ path: attachment.name, content: await attachment.text() }),
         });
       }
       let runError = '';
       try {
-        await post('/chats/' + c.id + '/jobs', { kind: mode, prompt });
+        await post('/chats/' + c.id + '/jobs', { kind: mode, prompt, config: { model } });
       } catch (e) {
         runError = (e as Error).message;
         await api('/chats/' + c.id, { method: 'PATCH', body: JSON.stringify({ draft: prompt }) });
       }
       await refresh();
-      navigate('/chat/' + c.id, { state: { startError: runError, draft: runError ? prompt : '' } });
+      navigate('/chat/' + c.id, {
+        state: { model, startMode: mode, startError: runError, draft: runError ? prompt : '' },
+      });
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -434,11 +439,11 @@ function NewComposer({ projects }: { projects: any[] }) {
           void submit();
         }}
       >
-        <textarea
+        <Prompt
           ref={input}
           aria-label="Message Runly"
-          placeholder="Ask anything, or describe what you want to build…"
-          maxLength={16000}
+          placeholder="Message Runly"
+          maxLength={mode === 'video' ? 1000 : 16000}
           value={prompt}
           onChange={(e) => setPrompt(e.target.value)}
           onKeyDown={(e) => {
@@ -465,7 +470,7 @@ function NewComposer({ projects }: { projects: any[] }) {
         <div className="welcome-composer-tools">
           <div>
             <label className="icon-button" title="Attach a text file">
-              <Paperclip />
+              <Plus />
               <input
                 type="file"
                 aria-label="Attach a text file"
@@ -483,27 +488,35 @@ function NewComposer({ projects }: { projects: any[] }) {
               <option value="image">Image</option>
               <option value="video">Video</option>
             </select>
-            <select
-              className="project-select"
-              aria-label="Project context"
-              value={projectId}
-              onChange={(e) => setProjectId(e.target.value)}
-            >
-              <option value="">No project</option>
-              {projects.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name}
-                </option>
-              ))}
-            </select>
+            {['agent', 'chat'].includes(mode) && <ModelChoice value={model} change={setModel} />}
+            {availableProjects.length > 0 && (
+              <label
+                className="project-context-pick"
+                data-selected={Boolean(projectId)}
+                title="Choose a project"
+              >
+                <FolderOpen />
+                <select
+                  aria-label="Project context"
+                  value={projectId}
+                  onChange={(e) => setProjectId(e.target.value)}
+                >
+                  <option value="">No project</option>
+                  {availableProjects.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
           </div>
           <button
             className="composer-send"
             aria-label="Send message"
             disabled={!prompt.trim() || busy}
           >
-            <Send />
-            {busy && <span className="sr-only">Starting conversation</span>}
+            {busy ? <span className="loading-stroke" /> : <ArrowUp />}
           </button>
         </div>
       </form>

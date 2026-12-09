@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process';
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { createServer } from 'node:net';
@@ -72,7 +72,7 @@ try {
     await fetch(origin + '/api/projects/' + project.id + '/files', { headers: { cookie } })
   ).json();
   assert.equal(files[0].path, 'index.html');
-  const preview = await fetch(origin + '/api/projects/' + project.id + '/preview', {
+  const preview = await fetch(origin + '/api/chats/' + project.chatId + '/preview', {
     headers: { cookie },
   });
   assert.equal(preview.status, 200);
@@ -103,33 +103,75 @@ try {
     const { chromium } = await import('playwright');
     const browser = await chromium.launch({ channel: process.env.PLAYWRIGHT_CHANNEL });
     try {
-      const context = await browser.newContext({ acceptDownloads: true, reducedMotion: 'reduce' });
+      const context = await browser.newContext({ reducedMotion: 'reduce' });
       const page = await context.newPage();
       await page.goto(origin);
-      const demo = page.locator('#product');
-      const title = 'Piñon & <Ash> "Studio"';
-      await demo.getByLabel('Page headline').fill(title);
-      await demo.getByRole('button', { name: 'Apply headline' }).click();
-      await demo.getByRole('button', { name: 'Ink' }).click();
-      const preview = demo.frameLocator('iframe').getByRole('heading', { name: title });
-      assert.equal(await preview.textContent(), title);
-      await demo.getByRole('button', { name: 'Source' }).click();
-      const source = await demo.locator('pre code').textContent();
-      const [download] = await Promise.all([
-        page.waitForEvent('download', { timeout: 10000 }),
-        demo.getByRole('link', { name: 'Download index.html' }).click(),
-      ]);
-      assert.equal(download.suggestedFilename(), 'index.html');
-      assert.equal(await download.failure(), null);
-      const path = join(folder, 'index.html');
-      await download.saveAs(path);
-      assert.equal(await readFile(path, 'utf8'), source);
-      assert.match(source, /background: #1e1e1c/);
-      console.log('Chromium downloaded index.html and its bytes match the edited demo source.');
-      await page.goto(origin + '/login');
+      const prompt = page.getByLabel('Describe your idea');
+      await prompt.waitFor();
+      assert.equal(await page.locator('iframe').count(), 0);
+      for (const [width, height] of [
+        [1366, 768],
+        [390, 844],
+        [320, 568],
+      ]) {
+        await page.setViewportSize({ width, height });
+        assert.ok(
+          await page
+            .locator('html')
+            .evaluate(
+              (el) =>
+                el.scrollWidth <= el.clientWidth + 1 && el.scrollHeight <= el.clientHeight + 1,
+            ),
+          'Landing page overflow at ' + width + ' × ' + height,
+        );
+      }
+      await page
+        .getByRole('link', { name: 'Pricing', exact: true })
+        .filter({ visible: true })
+        .click();
+      await page.getByRole('heading', { name: 'Pricing', exact: true }).waitFor();
+      await page
+        .getByText(publicConfig.operationCredits.agent + ' credits', { exact: true })
+        .first()
+        .waitFor();
+      await page.getByRole('link', { name: 'Runly home', exact: true }).click();
+      const brief = 'Build a page for a bookshop';
+      await prompt.fill(brief);
+      await prompt.press('Shift+Enter');
+      await prompt.pressSequentially('Show opening hours.');
+      await prompt.press('Enter');
+      await page.waitForURL(origin + '/signup');
+      assert.equal(
+        await page.evaluate(() => JSON.parse(sessionStorage.getItem('runly.pending-build')).prompt),
+        brief + '\nShow opening hours.',
+      );
+      await page.getByRole('link', { name: 'Sign in', exact: true }).click();
       await page.getByLabel('Email address').fill('smoke@example.test');
       await page.getByLabel('Password').fill('Runly smoke test password');
       await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+      await page.waitForURL('**/chat/*');
+      await page.getByRole('heading', { name: brief, exact: true }).waitFor();
+      console.log(
+        'Chromium verified the compact landing page, live pricing, and prompt handoff through sign-in.',
+      );
+      await page.setViewportSize({ width: 1366, height: 900 });
+      await page.getByRole('link', { name: 'Feedback', exact: true }).click();
+      await page.getByLabel('Title', { exact: true }).fill('Export selected files');
+      await page
+        .getByLabel('Details', { exact: true })
+        .fill('Allow selecting files before exporting a project.');
+      await page.getByRole('button', { name: 'Post feedback' }).click();
+      await page.getByRole('heading', { name: 'Export selected files' }).waitFor();
+      await page.getByRole('button', { name: 'Vote for Export selected files, 0 votes' }).click();
+      await page
+        .getByRole('button', { name: 'Vote for Export selected files, 1 vote', pressed: true })
+        .waitFor();
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.getByRole('button', { name: 'Search', exact: true }).waitFor();
+      assert.ok(
+        await page.locator('html').evaluate((node) => node.scrollWidth <= node.clientWidth),
+      );
+      console.log('Chromium verified signed-in feedback posting, voting, and mobile width.');
       await page.setViewportSize({ width: 1366, height: 900 });
       await page.getByRole('link', { name: 'Projects', exact: true }).click();
       const createProject = async (name) => {
