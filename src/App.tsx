@@ -88,18 +88,26 @@ function workspaceReturn(state: unknown) {
 }
 export function App() {
   const [localLogin, setLocalLogin] = useState(false);
+  const [startedChat, setStartedChat] = useState<{
+    entryKey: string;
+    id: string;
+    runError?: string;
+  } | null>(null);
   const [session, setSession] = useState<{ user: User; localMode: boolean } | null>(null),
     [config, setConfig] = useState<any>(null),
     [loading, setLoading] = useState(true),
     [error, setError] = useState(''),
     [toast, setToast] = useState(''),
     [busy, setBusy] = useState(false),
+    [entering, setEntering] = useState(false),
     [revision, setRevision] = useState(0);
   useLayoutEffect(() => {
     document.documentElement.dataset.theme = localStorage.getItem('runly-theme') || 'dark';
   }, []);
   const navigate = useNavigate(),
     location = useLocation();
+  const authRoute = ['/login', '/signup'].includes(location.pathname);
+  const publicRoute = Object.hasOwn(publicTitles, location.pathname);
   const refresh = useCallback(async () => {
     const s = await api('/session');
     setLocalLogin(s.localMode);
@@ -139,16 +147,25 @@ export function App() {
     }
   }, [toast]);
   async function enter() {
-    await refresh();
-    const intent = readIntent(sessionStorage);
-    if (intent) {
-      const result = await post('/projects/start', intent);
-      clearIntent(sessionStorage);
-      navigate('/chat/' + result.chat.id, {
-        replace: true,
-        state: { startError: result.runError, startMode: 'agent' },
-      });
-    } else navigate(workspaceReturn(location.state), { replace: true });
+    setEntering(true);
+    try {
+      await refresh();
+      const intent = readIntent(sessionStorage);
+      if (!intent) return;
+      try {
+        const result = await post('/projects/start', intent);
+        setStartedChat({
+          entryKey: location.key,
+          id: result.chat.id,
+          runError: result.runError,
+        });
+        clearIntent(sessionStorage);
+      } catch (error) {
+        setToast((error as Error).message);
+      }
+    } finally {
+      setEntering(false);
+    }
   }
   async function start(prompt = '', kind: 'app' | 'automation' = 'app') {
     setBusy(true);
@@ -182,9 +199,7 @@ export function App() {
       window.removeEventListener('runly:expired', out);
     };
   }, [session]);
-  if (loading) return <Loading />;
-  const authRoute = ['/login', '/signup'].includes(location.pathname);
-  const publicRoute = Object.hasOwn(publicTitles, location.pathname);
+  if (loading || (entering && session)) return <Loading />;
   if (!session) {
     if (publicRoute)
       return (
@@ -202,7 +217,16 @@ export function App() {
       />
     );
   }
-  if (publicRoute || authRoute) return <Navigate to={workspaceReturn(location.state)} replace />;
+  if (publicRoute || authRoute) {
+    const chat = startedChat?.entryKey === location.key ? startedChat : null;
+    return (
+      <Navigate
+        to={chat ? '/chat/' + chat.id : workspaceReturn(location.state)}
+        state={chat && { startError: chat.runError, startMode: 'agent' }}
+        replace
+      />
+    );
+  }
   if (!config)
     return error ? (
       <div className="page">

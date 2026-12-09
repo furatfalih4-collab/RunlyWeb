@@ -105,6 +105,20 @@ try {
     try {
       const context = await browser.newContext({ reducedMotion: 'reduce' });
       const page = await context.newPage();
+      const signInRequests = [];
+      page.on('response', (response) => {
+        if (
+          /^\/api\/(auth\/login|session|config|projects\/start)$/.test(
+            new URL(response.url()).pathname,
+          )
+        ) {
+          signInRequests.push([
+            response.request().method(),
+            new URL(response.url()).pathname,
+            response.status(),
+          ]);
+        }
+      });
       await page.goto(origin);
       const prompt = page.getByLabel('Describe your idea');
       await prompt.waitFor();
@@ -146,11 +160,25 @@ try {
         brief + '\nShow opening hours.',
       );
       await page.getByRole('link', { name: 'Sign in', exact: true }).click();
+      await page.waitForURL(origin + '/login');
+      await page.getByRole('heading', { name: 'Welcome back.', exact: true }).waitFor();
       await page.getByLabel('Email address').fill('smoke@example.test');
       await page.getByLabel('Password').fill('Runly smoke test password');
       await page.getByRole('button', { name: 'Sign in', exact: true }).click();
-      await page.waitForURL('**/chat/*');
-      await page.getByRole('heading', { name: brief, exact: true }).waitFor();
+      try {
+        await page.waitForURL('**/chat/*', { timeout: 10000 });
+        await page.getByRole('heading', { name: brief, exact: true }).waitFor({ timeout: 6000 });
+      } catch (error) {
+        const notice = await page.locator('.error-notice,.toast').allTextContents();
+        const headings = await page.getByRole('heading').allTextContents();
+        throw new Error(
+          'Prompt handoff stopped at ' +
+            new URL(page.url()).pathname +
+            ': ' +
+            JSON.stringify({ requests: signInRequests, notice, headings }),
+          { cause: error },
+        );
+      }
       console.log(
         'Chromium verified the compact landing page, live pricing, and prompt handoff through sign-in.',
       );
