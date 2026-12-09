@@ -51,6 +51,166 @@ after(async () => {
 });
 test('protected APIs require a session', async () => {
   await request(app).get('/api/projects').expect(401);
+  await request(app).get('/api/feedback').expect(401);
+});
+test('project folders preserve private knowledge and move chat history without moving shared files', async () => {
+  const create = (name: string) =>
+    owner
+      .post('/api/projects')
+      .send({ name, kind: 'app', icon: 'book', instructions: 'Answer in short paragraphs' })
+      .expect(201);
+  const source = (await create('Project source')).body;
+  const target = (await create('Project destination')).body;
+  const list = (id: string, q = '') =>
+    owner.get('/api/chats').query({ projectId: id, q }).expect(200);
+  assert.equal((await list(source.id)).body.length, 0);
+  assert.equal((await owner.get('/api/projects/' + source.id)).body.icon, 'book');
+  const root = '/api/projects/' + source.id + '/knowledge';
+  await owner
+    .post(root)
+    .send({ name: 'reference.md', content: 'Project source knowledge' })
+    .expect(201);
+  await owner.post(root).send({ name: 'reference.md', content: 'Duplicate data' }).expect(409);
+  await owner.post(root).send({ name: '../private.md', content: 'bad path' }).expect(400);
+  await other.get(root).expect(404);
+  await other.post(root).send({ name: 'bad.md', content: 'forbidden' }).expect(404);
+  const downloaded = await owner
+    .get(root + '/download')
+    .query({ name: 'reference.md' })
+    .expect(200);
+  assert.equal(downloaded.text, 'Project source knowledge');
+  await other
+    .get(root + '/download')
+    .query({ name: 'reference.md' })
+    .expect(404);
+  const chat = (
+    await owner.post('/api/chats').send({ projectId: source.id, name: 'Research' }).expect(201)
+  ).body;
+  const sibling = (
+    await owner.post('/api/chats').send({ projectId: source.id, name: 'Draft' }).expect(201)
+  ).body;
+  run(
+    'INSERT INTO messages(id,project_id,chat_id,role,content,created_at) VALUES(?,?,?,?,?,?)',
+    randomUUID(),
+    source.id,
+    chat.id,
+    'assistant',
+    'A searchable conversation result',
+    Date.now(),
+  );
+  const jobId = randomUUID();
+  run(
+    'INSERT INTO jobs(id,project_id,chat_id,user_id,kind,status,prompt,created_at) VALUES(?,?,?,?,?,?,?,?)',
+    jobId,
+    source.id,
+    chat.id,
+    chat.owner_id,
+    'chat',
+    'queued',
+    'Run history',
+    Date.now(),
+  );
+  assert.equal((await list(source.id, 'searchable conversation')).body[0].id, chat.id);
+  assert.equal((await owner.get('/api/chats/' + sibling.id + '/messages')).body.length, 0);
+  await owner
+    .patch('/api/chats/' + chat.id)
+    .send({ pinned: true, name: 'Research notes' })
+    .expect(200);
+  assert.equal((await list(source.id)).body[0].id, chat.id);
+  const move = '/api/chats/' + chat.id + '/move';
+  await other.post(move).send({ projectId: target.id }).expect(404);
+  await owner.post(move).send({ projectId: target.id }).expect(409);
+  run("UPDATE jobs SET status='completed' WHERE id=?", jobId);
+  await owner.post(move).send({ projectId: target.id }).expect(200);
+  assert.deepEqual(
+    (await list(source.id)).body.map((c: any) => c.id),
+    [sibling.id],
+  );
+  assert.equal((await list(target.id, 'searchable conversation')).body[0].pinned, 1);
+  assert.equal((await owner.get('/api/projects/' + target.id + '/knowledge')).body.length, 0);
+  await owner
+    .delete('/api/projects/' + source.id)
+    .send({})
+    .expect(200);
+  assert.equal(
+    (await owner.get('/api/chats/' + chat.id + '/messages')).body[0].content,
+    'A searchable conversation result',
+  );
+  assert.equal((await owner.get('/api/chats/' + chat.id + '/jobs')).body[0].project_id, target.id);
+  await owner
+    .delete('/api/chats/' + chat.id)
+    .send({})
+    .expect(200);
+  assert.equal((await list(target.id)).body.length, 0);
+  await owner
+    .delete('/api/projects/' + target.id)
+    .send({})
+    .expect(200);
+});
+test('signup and workspace funnel events are deduplicated and contain no signup details', async () => {
+  const account = one('SELECT * FROM users WHERE email=?', 'owner@example.test')!;
+  await owner.get('/api/config').expect(200);
+  await owner.get('/api/config').expect(200);
+  const signup = one(
+    'SELECT COUNT(*) n FROM product_events WHERE user_id=? AND event=?',
+    account.id,
+    'signup_completed',
+  )!;
+  const onboarding = one(
+    'SELECT COUNT(*) n FROM product_events WHERE user_id=? AND event=?',
+    account.id,
+    'workspace_ready',
+  )!;
+  assert.equal(signup.n, 1);
+  assert.equal(onboarding.n, 1);
+  const telemetry = one(
+    "SELECT group_concat(properties) properties FROM product_events WHERE event LIKE 'signup_%'",
+  )!.properties;
+  assert.doesNotMatch(telemetry, /owner@example\.test|a secure testing password/);
+  const launch = await request(app).get('/api/public/launch-config').expect(200);
+  assert.equal(launch.body.welcomeAvailable, false);
+  assert.equal(launch.body.LOOPS_API_KEY, undefined);
+});
+test('feedback entries can be searched and voted on once without disclosing accounts', async () => {
+  const created = (
+    await owner
+      .post('/api/feedback')
+      .send({
+        category: 'feature',
+        title: 'Select files to export',
+        description: 'Choose the project files included in an export.',
+      })
+      .expect(201)
+  ).body;
+  const path = '/api/feedback/' + created.id;
+  assert.equal(created.own, 1);
+  assert.equal(created.author_id, undefined);
+  const board = (
+    await other.get('/api/feedback').query({ category: 'feature', q: 'select files' }).expect(200)
+  ).body;
+  assert.equal(board.items[0].id, created.id);
+  assert.equal(board.items[0].own, 0);
+  assert.equal(board.items[0].email, undefined);
+  assert.equal(
+    (await other.get('/api/feedback').query({ category: 'bug' }).expect(200)).body.items.length,
+    0,
+  );
+  await other.delete(path).send({}).expect(404);
+  for (const active of [true, true, false, false]) {
+    const vote = (
+      await other
+        .put(path + '/vote')
+        .send({ active })
+        .expect(200)
+    ).body;
+    assert.equal(vote.votes, Number(active));
+    assert.equal(vote.voted, Number(active));
+  }
+  await owner.delete(path).send({}).expect(200);
+  await other
+    .put(path + '/vote')
+    .send({ active: true })
+    .expect(404);
 });
 test('anonymous demo exports match the preview source and use a safe attachment name', async () => {
   const title = 'Piñon & <Ash> "Studio"';
@@ -232,11 +392,15 @@ test('archive and restore preserve project files', async () => {
   assert.ok((await owner.get(`/api/projects/${projectId}/files`)).body.length > 0);
 });
 test('HTML preview is authorized and remains sandboxed even when opened directly', async () => {
-  const response = await owner.get(`/api/projects/${projectId}/preview`).expect(200);
+  await owner.get('/api/projects/' + projectId + '/preview').expect(404);
+  const chat = (await owner.get('/api/chats?projectId=' + projectId)).body.find(
+    (c: any) => c.name === 'Portfolio',
+  );
+  const response = await owner.get('/api/chats/' + chat.id + '/preview').expect(200);
   assert.match(response.headers['content-security-policy'], /sandbox allow-scripts/);
   assert.match(response.headers['content-security-policy'], /connect-src 'none'/);
   assert.doesNotMatch(response.headers['content-security-policy'], /allow-same-origin/);
-  await other.get(`/api/projects/${projectId}/preview`).expect(404);
+  await other.get('/api/chats/' + chat.id + '/preview').expect(404);
 });
 test('PNG reference upload is private and rejects other file formats', async () => {
   await owner

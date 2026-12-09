@@ -27,6 +27,42 @@ Social publishing needs an HTTPS staging web deployment to complete the provider
 
 The hosted job reports missing configuration by name before attempting external work. To check those names locally without starting Runly or contacting any provider, run `node scripts/staging.mjs --preflight` with the staging environment loaded. The GitHub runner itself does not host a persistent public staging site.
 
+## Launch monitoring
+
+Start the reporting window on the confirmed public launch date in the launch timezone. Check the four sources daily through launch day 21, with reports on days 7, 14 and 21. Label data by environment and time window. Record what was inaccessible or incomplete and include a source link and sample size for each recommendation.
+
+| Source   | Launch gate                                                                                                          | Daily evidence                                                                                                       |
+| -------- | -------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| PostHog  | Read back the signup-to-activation events from a dedicated staging project                                           | Verified signups, conversion and time between steps, AI submission blocks and failures, eligible D1 and D7 retention |
+| Sentry   | Retrieve an intentional staging exception with its request ID and confirm production alert routing separately        | New issues, regressions, affected users, frequency, and the routes and releases involved                             |
+| Loops    | With email send approval, confirm opt-in, both send times, delivered messages and working links in a dedicated inbox | Trigger acceptance, sends, delivery and bounce signals where available, clicks, unsubscribes and spam reports        |
+| Feedback | Sign in as two users and confirm posting, discovery, voting and moderation work                                      | Deduplicated reports, reproduction evidence, unique votes, and joinable crash or funnel evidence                     |
+
+### Analytics event definitions
+
+Use unique users in the PostHog funnel. Filter for verified signup and exclude local fixtures and QA accounts. `signup_submitted` records a form submission accepted for processing. `signup_verification_required` records a verification response. These attempt IDs do not carry identity across devices, so use them for aggregate attempt counts.
+
+- `signup_completed` with `verified=true` is the first verified account created through Runly signup and issued a session. A later sign-in does not count again.
+- `workspace_ready` marks the first successful authenticated workspace configuration request.
+- `run_submitted` marks an AI request committed to the queue. Use `run_submission_blocked` and its HTTP status to study attempts that never reached the worker.
+- `activated` marks the first chat or build run that completed and saved its result. The launch activation rate is the share of verified signups that reached this state within 24 hours.
+- Use another `run_submitted`, project creation, or conversation creation on D1 and D7 as meaningful return activity. Use only cohorts old enough to have completed the interval.
+
+Use a staging Sentry project to test ingestion independently of AI and email with `node --import tsx scripts/staging.mjs --sentry-only`. Set `SENTRY_DSN`, `SENTRY_ORG`, `SENTRY_PROJECT`, and a read token in a secure environment. Set up native Sentry alerts for new high-impact signup or AI errors, regressions, and spikes. An event reported by a live provider and a daily check-in have different detection times. [PostHog funnels](https://posthog.com/docs/product-analytics/funnels) · [PostHog retention](https://posthog.com/docs/product-analytics/retention) · [Sentry event verification](https://docs.sentry.io/api/events/retrieve-an-event-for-a-project/)
+
+### Welcome workflow
+
+The Loops event is `runly_verified_signup`. Runly queues it after a new Supabase user verifies their address, signs in, and has chosen the two onboarding emails. The Loops contact sync preserves the contact’s subscription state, and retries reuse the same event key. Trigger acceptance indicates Loops acknowledged the event. Delivery and engagement come from Loops metrics.
+
+Use a one-time event trigger and a 24-hour delay between messages. Keep the workflow in draft and `LOOPS_WELCOME_ENABLED=false` until sending is approved. Configure `LOOPS_API_KEY` as a backend secret after setting up the sending domain and unsubscribe handling. Use the deployed HTTPS origin for links.
+
+| Timing                    | Subject                              | Draft                                                                                                                                                                                 | Link         |
+| ------------------------- | ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------ |
+| After the verified signup | Start your first Runly conversation  | Open Runly and tell it one job you’d like to get done. Try “Build a booking page for my studio with a service list and a contact form.” Read the first result and ask for one change. | `/workspace` |
+| 24 hours later            | Start with an example you can change | If you’re still deciding what to build, open Starting points and choose a project. Ask Runly to change one thing, then check the result in the preview.                               | `/templates` |
+
+For the inbox check, confirm an opted-out signup receives no workflow event. Use a second, approved test address for both messages. Compare the actual sent timestamps to the trigger and delay, open each link signed out, then confirm it reaches the intended page after sign-in. Check for click records and any sandbox delivery or bounce errors. [Loops signup workflows](https://loops.so/resources/send-welcome-email-after-signup) · [Loops email metrics](https://loops.so/changelog/email-metrics-api-chatgpt)
+
 ## Before opening registration to customers
 
 1. Configure an HTTPS origin and disable local mode. Put the server behind a reverse proxy; configure proxy trust only for that known proxy, rather than accepting arbitrary forwarded headers.

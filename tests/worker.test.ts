@@ -86,6 +86,10 @@ test('worker performs a real tool loop with durable source and conversation outp
   );
   assert.ok(all('SELECT * FROM events WHERE job_id=?', job.id).some((e) => e.type === 'file'));
   assert.equal(one('SELECT credits FROM users WHERE id=?', 'owner')!.credits, 880);
+  const funnel = all('SELECT event FROM product_events WHERE job_id=? ORDER BY rowid', job.id).map(
+    ({ event }) => event,
+  );
+  assert.deepEqual(funnel, ['run_submitted', 'run_started', 'activated', 'run_completed']);
 });
 test('rejected provider requests fail and refund exactly once', async () => {
   process.env.OPENAI_API_KEY = 'test-only';
@@ -100,6 +104,8 @@ test('rejected provider requests fail and refund exactly once', async () => {
   assert.equal(one('SELECT status FROM jobs WHERE id=?', job.id)!.status, 'failed');
   assert.equal(one('SELECT credits FROM users WHERE id=?', 'owner')!.credits, user.credits);
   assert.equal(one('SELECT COUNT(*) n FROM ledger WHERE reference=?', job.id + ':refund')!.n, 1);
+  assert.ok(one("SELECT id FROM product_events WHERE job_id=? AND event='run_failed'", job.id));
+  assert.ok(!one("SELECT id FROM product_events WHERE job_id=? AND event='activated'", job.id));
 });
 test('restart recovery preserves files and does not reissue ambiguous paid requests', () => {
   process.env.OPENAI_API_KEY = 'test-only';
@@ -116,4 +122,73 @@ test('restart recovery preserves files and does not reissue ambiguous paid reque
   assert.equal(one('SELECT status FROM jobs WHERE id=?', job.id)!.status, 'failed');
   assert.match(one('SELECT error FROM jobs WHERE id=?', job.id)!.error, /server restarted/);
   assert.ok(one('SELECT path FROM files WHERE project_id=?', 'project'));
+});
+test('project chats share instructions and read-only knowledge while keeping histories separate', async () => {
+  process.env.OPENAI_API_KEY = 'test-only';
+  const user = one('SELECT * FROM users WHERE id=?', 'owner')!;
+  run("UPDATE projects SET instructions='Explain in two short paragraphs' WHERE id='project'");
+  run(
+    'INSERT INTO project_knowledge VALUES(?,?,?,?,?)',
+    'project',
+    'reference.md',
+    'Workshop starts on Monday',
+    25,
+    Date.now(),
+  );
+  for (const channel of ['independent-first', 'independent-second'])
+    run(
+      'INSERT INTO chats(id,project_id,owner_id,name,created_at,updated_at) VALUES(?,?,?,?,?,?)',
+      channel,
+      'project',
+      'owner',
+      channel,
+      Date.now(),
+      Date.now(),
+    );
+  let turns = 0;
+  globalThis.fetch = async (_input, options) => {
+    const body = JSON.parse(String(options?.body));
+    assert.match(body.instructions, /Explain in two short paragraphs/);
+    assert.match(body.instructions, /reference.md/);
+    assert.doesNotMatch(JSON.stringify(body.input), /Saved by the worker test/);
+    assert.deepEqual(
+      body.tools.map(({ name }: { name: string }) => name),
+      ['read_project_knowledge'],
+    );
+    const wantsFile = turns++ % 2 === 0;
+    const event = wantsFile
+      ? {
+          type: 'response.output_item.done',
+          item: {
+            type: 'function_call',
+            call_id: 'read-knowledge',
+            name: 'read_project_knowledge',
+            arguments: '{"name":"reference.md","offset":0}',
+          },
+        }
+      : { type: 'response.output_text.delta', delta: 'The workshop starts on Monday.' };
+    if (!wantsFile) assert.match(JSON.stringify(body.input), /Workshop starts on Monday/);
+    return new Response('data: ' + JSON.stringify(event) + '\n\n', {
+      headers: { 'content-type': 'text/event-stream' },
+    });
+  };
+  const jobs = ['independent-first', 'independent-second'].map((chatId) =>
+    enqueue(user, 'project', 'chat', 'When does the workshop start?', {
+      model: 'balanced',
+      chatId,
+    }),
+  );
+  await processNext();
+  await processNext();
+  assert.equal(turns, 4);
+  for (const job of jobs) {
+    assert.equal(one('SELECT status FROM jobs WHERE id=?', job.id)?.status, 'completed');
+    assert.equal(
+      one(
+        "SELECT content FROM messages WHERE chat_id=? AND role='assistant'",
+        job.chat_id,
+      )?.content.trim(),
+      'The workshop starts on Monday.',
+    );
+  }
 });

@@ -1,3 +1,4 @@
+import { policy, credential, fail as reject } from './policy.js';
 import OpenAI, { toFile } from 'openai';
 import RunwayML from '@runwayml/sdk';
 import { mkdir, writeFile, readFile } from 'node:fs/promises';
@@ -7,10 +8,11 @@ import { selectModel, operationCredits } from './registry.js';
 import { runAgent } from './agent.js';
 import { providerError } from './providers.js';
 import type { User } from '../shared/types.js';
-import { observe } from './telemetry.js';
+import { observe, track } from './telemetry.js';
 import { access } from './auth.js';
 export const mediaPath = resolve(process.env.MEDIA_PATH || './data/media');
 export type JobConfig = {
+  scopedFiles?: boolean;
   model?: string;
   chatId?: string;
   requestId?: string;
@@ -27,7 +29,31 @@ export function enqueue(
   prompt: string,
   config: JobConfig,
 ) {
-  if (kind === 'image' && !process.env.OPENAI_API_KEY)
+  try {
+    return enqueueRun(user, projectId, kind, prompt, config);
+  } catch (error) {
+    track('run_submission_blocked', user.id, {
+      projectId,
+      chatId: config.chatId,
+      requestId: config.requestId,
+      kind,
+      status: (error as { status?: number }).status || 500,
+    });
+    throw error;
+  }
+}
+function enqueueRun(
+  user: User,
+  projectId: string,
+  kind: keyof typeof operationCredits,
+  prompt: string,
+  config: JobConfig,
+) {
+  const rules = policy();
+  if (rules.maintenance && user.role !== 'admin') reject('Maintenance in progress', 503);
+  if (kind === 'agent' && !rules.builds) reject('Builds are paused', 403);
+  if (['image', 'video'].includes(kind) && !rules.media) reject('Media generation is paused', 403);
+  if (kind === 'image' && !credential('OPENAI_API_KEY'))
     throw Object.assign(
       new Error('Image generation is temporarily unavailable. Your work is saved'),
       {
@@ -59,13 +85,17 @@ export function enqueue(
       'image',
       'completed',
     );
-    if (!ref)
+    if (!ref || (config.chatId && ref.chat_id !== config.chatId))
       throw Object.assign(new Error('Choose a completed image from this project'), { status: 400 });
   }
-  access(projectId, user.id, true);
+  const project = access(projectId, user.id, true);
+  if (project.archived)
+    throw Object.assign(new Error('Restore this project before starting a run'), { status: 409 });
   let chatId = config.chatId;
   if (chatId && !one('SELECT id FROM chats WHERE id=? AND project_id=?', chatId, projectId))
     throw Object.assign(new Error('Conversation not found'), { status: 404 });
+  if (chatId && one('SELECT archived FROM chats WHERE id=?', chatId)?.archived)
+    reject('Restore this conversation first', 409);
   if (!chatId) {
     chatId = one(
       'SELECT id FROM chats WHERE project_id=? ORDER BY created_at LIMIT 1',
@@ -85,24 +115,49 @@ export function enqueue(
       );
     }
   }
-  config = { ...config, chatId };
-  return transaction(() => {
+  config = { ...config, scopedFiles: !!config.chatId, chatId };
+  const job = transaction(() => {
     const dayStart = Date.now() - 86400000;
     const daily = one(
       'SELECT COALESCE(SUM(reserved),0) total FROM jobs WHERE created_at>?',
       dayStart,
     )!;
-    if (daily.total + operationCredits[kind] > Number(process.env.DAILY_CREDIT_LIMIT || 10000))
+    const account = one('SELECT suspended,daily_limit FROM users WHERE id=?', user.id)!;
+    if (account.suspended) reject('Account suspended', 403);
+    if (
+      account.daily_limit !== null &&
+      one(
+        'SELECT COALESCE(SUM(reserved),0) n FROM jobs WHERE user_id=? AND created_at>?',
+        user.id,
+        dayStart,
+      )!.n +
+        operationCredits[kind] >
+        account.daily_limit
+    )
+      reject('Your rolling 24-hour credit limit has been reached', 429);
+    if (daily.total + operationCredits[kind] > rules.dailyLimit)
       throw Object.assign(new Error('The workspace daily generation limit has been reached'), {
         status: 429,
       });
     if (
       one(
-        "SELECT id FROM jobs WHERE project_id=? AND status IN ('queued','running','waiting')",
+        "SELECT id FROM jobs WHERE chat_id=? AND status IN ('queued','running','waiting')",
+        chatId,
+      )
+    )
+      throw Object.assign(new Error('This conversation already has an active run'), {
+        status: 409,
+      });
+    if (
+      kind !== 'chat' &&
+      one(
+        "SELECT id FROM jobs WHERE project_id=? AND kind<>'chat' AND status IN ('queued','running','waiting')",
         projectId,
       )
     )
-      throw Object.assign(new Error('This project already has an active run'), { status: 409 });
+      throw Object.assign(new Error('Finish the active build or media run in this project first'), {
+        status: 409,
+      });
     if (
       one(
         "SELECT COUNT(*) n FROM jobs WHERE user_id=? AND status IN ('queued','running','waiting')",
@@ -169,6 +224,14 @@ export function enqueue(
     event(jobId, 'status', { status: 'queued' });
     return one('SELECT * FROM jobs WHERE id=?', jobId);
   });
+  track('run_submitted', user.id, {
+    projectId,
+    chatId: job.chat_id,
+    jobId: job.id,
+    requestId: job.request_id,
+    kind,
+  });
+  return job;
 }
 const controllers = new Map<string, AbortController>();
 export function cancelJob(job: any) {
@@ -210,7 +273,11 @@ async function saveMedia(jobId: string, data: Buffer, ext: string) {
 }
 async function imageJob(job: any, signal: AbortSignal) {
   const config = JSON.parse(job.config);
-  const client = new OpenAI({ apiKey: process.env.OPENAI_API_KEY, maxRetries: 0, timeout: 180000 });
+  const client = new OpenAI({
+    apiKey: credential('OPENAI_API_KEY'),
+    maxRetries: 0,
+    timeout: 180000,
+  });
   const size =
     config.ratio === 'portrait'
       ? '1024x1536'
@@ -327,6 +394,15 @@ function complete(job: any, result: unknown) {
   });
   run('UPDATE jobs SET finished_at=? WHERE id=?', Date.now(), job.id);
   event(job.id, 'status', { status: 'completed' });
+  if (job.kind === 'chat' || job.kind === 'agent') {
+    track('activated', job.user_id, {
+      projectId: job.project_id,
+      chatId: job.chat_id,
+      jobId: job.id,
+      requestId: job.request_id,
+      kind: job.kind,
+    });
+  }
 }
 async function pollVideo(job: any) {
   if (Date.now() - job.created_at > 86400000) {
@@ -388,6 +464,13 @@ function fail(job: any, error: string, refundable = false) {
   });
   run('UPDATE jobs SET finished_at=? WHERE id=?', Date.now(), job.id);
   event(job.id, 'status', { status: 'failed', error });
+  track('run_failed', job.user_id, {
+    projectId: job.project_id,
+    chatId: job.chat_id,
+    jobId: job.id,
+    requestId: job.request_id,
+    kind: job.kind,
+  });
 }
 export async function processNext() {
   const job = transaction(() => {
@@ -408,6 +491,8 @@ export async function processNext() {
   controllers.set(job.id, controller);
   event(job.id, 'status', { status: 'running' });
   try {
+    if (one('SELECT suspended FROM users WHERE id=?', job.user_id)?.suspended)
+      reject('Account suspended', 403);
     access(job.project_id, job.user_id, true);
     await observe(job, async () => {
       if (job.kind === 'video') await submitVideo(job);

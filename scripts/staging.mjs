@@ -148,7 +148,7 @@ async function runAgent(origin, headers, projectId, chatId, kind, prompt) {
     )
       throw new Error('Agent stream did not confirm an index.html file write.');
     const preview = expect(
-      await call(origin, `/api/projects/${projectId}/preview`, { headers }),
+      await call(origin, `/api/chats/${chatId}/preview`, { headers }),
       200,
       'Generated preview',
     );
@@ -475,7 +475,13 @@ async function check(name, task) {
   }
 }
 
-if (!verifyConfig()) {
+if (process.argv.includes('--sentry-only')) {
+  const absent = missing(sentry);
+  if (absent.length) {
+    console.error('Sentry staging probe requires ' + absent.join(', ') + '.');
+    process.exitCode = 1;
+  } else await check('Sentry', verifySentry);
+} else if (!verifyConfig()) {
   process.exitCode = 1;
 } else if (!process.argv.includes('--preflight')) {
   if (

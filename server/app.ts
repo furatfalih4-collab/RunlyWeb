@@ -1,3 +1,6 @@
+import { policy, fail } from './policy.js';
+import { management } from './management.js';
+import { filesFor } from './files.js';
 import express, { type Request, type Response, type NextFunction } from 'express';
 import helmet from 'helmet';
 import cookieParser from 'cookie-parser';
@@ -16,16 +19,17 @@ import {
   checkPassword,
   setSession,
   logout,
+  openLocal,
   access,
   grantCredits,
   sessionUser,
 } from './auth.js';
-import { providerStatuses, models, plans, operationCredits } from './registry.js';
+import { providerStatuses, availableModels, plans, operationCredits } from './registry.js';
 import { enqueue, cancelJob, mediaPath } from './jobs.js';
 import { templates } from './templates.js';
 import { approvedSkills, toolRegistry } from './agent.js';
 import { webhook, stripeClient } from './billing.js';
-import { chatRouter, defaultChat } from './chats.js';
+import { chatAccess, chatRouter, defaultChat } from './chats.js';
 import { pluginRouter } from './plugins.js';
 import { connectionRouter } from './connections.js';
 import {
@@ -35,6 +39,10 @@ import {
   verifySupabaseSession,
 } from './supabase.js';
 import { track, operations, captureError } from './telemetry.js';
+import { welcomeEnabled } from './welcome.js';
+import { feedbackRouter } from './feedback.js';
+import { projectKnowledgeRouter } from './project-knowledge.js';
+import { projectIcons } from '../shared/types.js';
 const telemetryOrigins = () =>
   [process.env.POSTHOG_HOST || 'https://us.i.posthog.com', process.env.SENTRY_PUBLIC_DSN]
     .filter(Boolean)
@@ -75,7 +83,13 @@ app.use(express.json({ limit: '3mb' }));
 app.use(cookieParser());
 app.use(
   '/api',
-  rateLimit({ windowMs: 60000, limit: 240, standardHeaders: 'draft-8', legacyHeaders: false }),
+  rateLimit({
+    windowMs: 60000,
+    limit: 240,
+    standardHeaders: 'draft-8',
+    legacyHeaders: false,
+    message: { error: 'Too many requests. Wait a minute and try again.' },
+  }),
 );
 app.use('/api', (req, res, next) => {
   if (localMode && !['127.0.0.1', 'localhost', '[::1]'].includes(req.hostname)) {
@@ -93,7 +107,9 @@ app.use('/api', (req, res, next) => {
     res.status(403).json({ error: 'This request came from an untrusted origin' });
     return;
   }
-  if (!['GET', 'HEAD', 'OPTIONS'].includes(req.method) && !req.is('application/json')) {
+  const jsonBody = req.is('application/json');
+  const bodylessDelete = req.method === 'DELETE' && jsonBody === null;
+  if (!['GET', 'HEAD', 'OPTIONS'].includes(req.method) && !jsonBody && !bodylessDelete) {
     res.status(415).json({ error: 'Use application/json' });
     return;
   }
@@ -111,25 +127,41 @@ const authLimit = rateLimit({
   limit: 20,
   standardHeaders: 'draft-8',
   legacyHeaders: false,
+  message: { error: 'Too many sign-in attempts. Try again in 15 minutes.' },
 });
 const email = z
   .email()
   .max(254)
   .transform((v) => v.toLowerCase().trim());
 app.post('/api/auth/register', authLimit, async (req, res) => {
+  if (!policy().registration || policy().maintenance) fail('Registration is paused', 403);
   const body = z
     .object({
       name: z.string().trim().min(1).max(80),
       email,
       password: z.string().min(12).max(128),
+      welcomeOptIn: z.boolean().optional(),
     })
     .parse(req.body);
+  const attemptId = 'signup:' + String(res.getHeader('X-Request-ID'));
+  const authBackend = supabaseEnabled() ? 'supabase' : 'local';
+  track('signup_submitted', attemptId, { authBackend });
   if (supabaseEnabled()) {
-    res.status(201).json(await supabaseSignup(res, body));
+    try {
+      const result = await supabaseSignup(res, body);
+      if ('verificationRequired' in result)
+        track('signup_verification_required', attemptId, { authBackend });
+      res.status(201).json(result);
+    } catch (error) {
+      track('signup_rejected', attemptId, { authBackend });
+      throw error;
+    }
     return;
   }
-  if (one('SELECT id FROM users WHERE email=?', body.email))
+  if (one('SELECT id FROM users WHERE email=?', body.email)) {
+    track('signup_rejected', attemptId, { authBackend });
     throw Object.assign(new Error('An account with this email already exists'), { status: 409 });
+  }
   const userId = id();
   const password = await hashPassword(body.password);
   run(
@@ -143,6 +175,7 @@ app.post('/api/auth/register', authLimit, async (req, res) => {
     Date.now(),
   );
   setSession(res, userId);
+  track('signup_completed', userId, { verified: false, authBackend });
   res.status(201).json(publicUser(one('SELECT * FROM users WHERE id=?', userId)));
 });
 app.post('/api/auth/login', authLimit, async (req, res) => {
@@ -161,6 +194,7 @@ app.post('/api/auth/login', authLimit, async (req, res) => {
   setSession(res, user.id);
   res.json(publicUser(user));
 });
+app.post('/api/auth/local', authLimit, openLocal);
 app.post('/api/auth/logout', logout);
 app.get('/api/session', async (req, res) => {
   if (supabaseEnabled() && !(await verifySupabaseSession(req))) {
@@ -168,9 +202,17 @@ app.get('/api/session', async (req, res) => {
     return;
   }
   res.set('Cache-Control', 'no-store');
-  res.json({ user: sessionUser(req), localMode });
+  const user = sessionUser(req);
+  res.json({ user, localMode: localMode && (!user || user.id === 'local') });
 });
 app.get('/api/public/config', (_req, res) => res.json({ operationCredits }));
+app.get('/api/public/launch-config', (_req, res) =>
+  res.set('Cache-Control', 'no-store').json({
+    sentry: process.env.SENTRY_PUBLIC_DSN || null,
+    sentryEnvironment: process.env.SENTRY_ENVIRONMENT || process.env.NODE_ENV || 'development',
+    welcomeAvailable: welcomeEnabled(),
+  }),
+);
 app.get('/api/public/demo/download', (req, res) => {
   const { title, edition } = z
     .object({
@@ -186,6 +228,17 @@ app.get('/api/public/demo/download', (req, res) => {
 });
 app.use('/api', auth);
 app.use('/api', (req, res, next) => {
+  if (
+    req.user.role !== 'admin' &&
+    policy().maintenance &&
+    !['/config', '/me', '/me/telemetry'].includes(req.path)
+  ) {
+    res.status(503).json({ error: 'Runly is undergoing maintenance' });
+    return;
+  }
+  next();
+});
+app.use('/api', (req, res, next) => {
   if (req.method !== 'GET')
     track('workspace_action', req.user.id, {
       route: req.route?.path || req.path.replace(/[0-9a-f-]{36}/g, ':id'),
@@ -193,7 +246,7 @@ app.use('/api', (req, res, next) => {
     });
   next();
 });
-app.use('/api', chatRouter, pluginRouter, connectionRouter);
+app.use('/api', chatRouter, pluginRouter, connectionRouter, feedbackRouter, projectKnowledgeRouter);
 app.get('/api/admin/operations', (req, res) => {
   if (req.user.role !== 'admin') {
     res.status(403).json({ error: 'Administrator access required' });
@@ -206,7 +259,17 @@ app.post('/api/admin/alerts/:id/acknowledge', (req, res) => {
     res.status(403).json({ error: 'Administrator access required' });
     return;
   }
-  run('UPDATE alerts SET acknowledged_at=? WHERE id=?', Date.now(), String(req.params.id));
+  transaction(() => {
+    if (
+      !run(
+        'UPDATE alerts SET acknowledged_at=? WHERE id=? AND acknowledged_at IS NULL',
+        Date.now(),
+        String(req.params.id),
+      ).changes
+    )
+      fail('Alert is no longer open', 409);
+    audit(req.user.id, 'admin.alert.acknowledge', String(req.params.id));
+  });
   res.json({ ok: true });
 });
 app.get('/api/admin/jobs/:id/activity', (req, res) => {
@@ -254,12 +317,17 @@ app.post('/api/me/password', async (req, res) => {
   setSession(res, req.user.id);
   res.json({ ok: true });
 });
-app.get('/api/config', (req, res) =>
+app.get('/api/config', (req, res) => {
+  if (!localMode) track('workspace_ready', req.user.id);
   res.json({
-    models: models.map((m) => ({
-      id: m.id,
-      tier: m.tier,
-    })),
+    announcement: policy().announcement,
+    maintenance: policy().maintenance,
+    models: availableModels()
+      .filter((m) => m.tier !== 'premium' || plans[req.user.plan as keyof typeof plans]?.premium)
+      .map((m) => ({
+        id: m.id,
+        tier: m.tier,
+      })),
     managedAuth: supabaseEnabled(),
     executionAvailable: !!process.env.E2B_API_KEY,
     plans,
@@ -268,14 +336,20 @@ app.get('/api/config', (req, res) =>
     tools: toolRegistry.map((t) => ({ name: t.name, description: t.description })),
     billing: providerStatuses().find((p) => p.id === 'stripe')!.configured,
     plan: plans[req.user.plan as keyof typeof plans],
-  }),
-);
+  });
+});
 app.get('/api/templates', (_req, res) => res.json(templates.map(({ files: _files, ...t }) => t)));
 app.get('/api/projects', (req, res) => {
   const archived = req.query.archived === 'true' ? 1 : 0;
   res.json(
     all(
-      'SELECT DISTINCT p.* FROM projects p LEFT JOIN members m ON m.project_id=p.id WHERE (p.owner_id=? OR m.user_id=?) AND p.archived=? AND p.is_workspace=0 ORDER BY p.updated_at DESC LIMIT 200',
+      `SELECT p.*,CASE WHEN p.owner_id=? THEN 'owner' ELSE (SELECT role FROM members WHERE project_id=p.id AND user_id=?) END role,
+       (SELECT COUNT(*) FROM chats c WHERE c.project_id=p.id AND c.archived=0) chat_count,
+       MAX(p.updated_at,COALESCE((SELECT MAX(c.updated_at) FROM chats c WHERE c.project_id=p.id AND c.archived=0),0)) activity_at
+       FROM projects p WHERE (p.owner_id=? OR EXISTS(SELECT 1 FROM members m WHERE m.project_id=p.id AND m.user_id=?))
+       AND p.archived=? AND p.is_workspace=0 ORDER BY activity_at DESC,p.id LIMIT 200`,
+      req.user.id,
+      req.user.id,
       req.user.id,
       req.user.id,
       archived,
@@ -286,6 +360,8 @@ const projectSchema = z.object({
   name: z.string().trim().min(1).max(100),
   kind: z.enum(['app', 'image', 'video', 'document', 'automation']),
   description: z.string().max(4000).default(''),
+  icon: z.enum(projectIcons).default('folder'),
+  instructions: z.string().max(8000).default(''),
   templateId: z.string().optional(),
 });
 app.post('/api/projects', (req, res) => {
@@ -298,10 +374,11 @@ app.post('/api/projects', (req, res) => {
   if (b.templateId && !template)
     throw Object.assign(new Error('Template not found'), { status: 404 });
   const projectId = id();
+  let chatId: string | undefined;
   transaction(() => {
     const now = Date.now();
     run(
-      'INSERT INTO projects(id,owner_id,name,kind,description,created_at,updated_at) VALUES(?,?,?,?,?,?,?)',
+      'INSERT INTO projects(id,owner_id,name,kind,description,created_at,updated_at,icon,instructions) VALUES(?,?,?,?,?,?,?,?,?)',
       projectId,
       req.user.id,
       b.name,
@@ -309,13 +386,24 @@ app.post('/api/projects', (req, res) => {
       b.description,
       now,
       now,
+      b.icon,
+      b.instructions,
     );
     if (template)
       for (const [path, content] of Object.entries(template.files))
         run('INSERT INTO files VALUES(?,?,?,?)', projectId, path, content, now);
+    if (template) {
+      chatId = defaultChat(projectId, req.user.id).id;
+      run(
+        'INSERT INTO chat_files SELECT ?,path,content,updated_at FROM files WHERE project_id=?',
+        chatId!,
+        projectId,
+      );
+    }
   });
   audit(req.user.id, 'project.create', projectId);
-  res.status(201).json(access(projectId, req.user.id));
+  track('project_created', req.user.id, { projectId, kind: template?.kind || b.kind });
+  res.status(201).json({ ...access(projectId, req.user.id), chatId });
 });
 // A stable client intent survives authentication and network retries without duplicating projects or paid runs.
 app.post('/api/projects/start', (req, res) => {
@@ -332,15 +420,19 @@ app.post('/api/projects/start', (req, res) => {
     body.requestId,
   );
   if (previous) {
-    const project = access(previous.project_id, req.user.id);
-    const chat = defaultChat(project.id, req.user.id);
-    if (project.description !== body.prompt || project.kind !== body.kind)
+    const original = access(previous.project_id, req.user.id);
+    if (original.description !== body.prompt || original.kind !== body.kind)
       throw Object.assign(
         new Error(
           'This request has already started a different brief. Start a new request for your changes',
         ),
         { status: 409 },
       );
+    const chatId =
+      previous.chat_id ||
+      (previous.job_id && one('SELECT chat_id FROM jobs WHERE id=?', previous.job_id)?.chat_id);
+    const chat = chatId ? chatAccess(chatId, req.user.id) : defaultChat(original.id, req.user.id);
+    const project = access(chat.project_id, req.user.id);
     res.json({
       project,
       chat,
@@ -374,30 +466,33 @@ app.post('/api/projects/start', (req, res) => {
     );
     audit(req.user.id, 'project.start', projectId);
   });
+  track('project_created', req.user.id, { projectId, kind: body.kind, source: 'landing' });
+  const chat = defaultChat(projectId, req.user.id);
   let jobId: string | null = null,
     runError: string | null = null;
   try {
     jobId = enqueue(req.user, projectId, 'agent', body.prompt, {
       model: 'auto',
+      chatId: chat.id,
       requestId: String(res.getHeader('X-Request-ID')),
     }).id;
   } catch (error) {
     // Keep the original brief even when credits or provider configuration prevent a run.
     runError =
       error instanceof Error ? error.message : 'The run could not start. Your brief is saved';
-    const chat = defaultChat(projectId, req.user.id);
     run('UPDATE chats SET draft=? WHERE id=?', body.prompt, chat.id);
   }
   run(
-    'UPDATE project_intents SET job_id=?,run_error=? WHERE user_id=? AND request_id=?',
+    'UPDATE project_intents SET job_id=?,run_error=?,chat_id=? WHERE user_id=? AND request_id=?',
     jobId,
     runError,
+    chat.id,
     req.user.id,
     body.requestId,
   );
   res.status(201).json({
     project: access(projectId, req.user.id),
-    chat: defaultChat(projectId, req.user.id),
+    chat,
     jobId,
     runError,
   });
@@ -410,13 +505,17 @@ app.patch('/api/projects/:id', (req, res) => {
       name: z.string().trim().min(1).max(100).optional(),
       archived: z.boolean().optional(),
       description: z.string().max(16000).optional(),
+      icon: z.enum(projectIcons).optional(),
+      instructions: z.string().max(8000).optional(),
     })
     .parse(req.body);
   run(
-    'UPDATE projects SET name=?,archived=?,updated_at=? WHERE id=?',
+    'UPDATE projects SET name=?,archived=?,updated_at=?,icon=?,instructions=? WHERE id=?',
     b.name || p.name,
     b.archived === undefined ? p.archived : Number(b.archived),
     Date.now(),
+    b.icon ?? p.icon,
+    b.instructions ?? p.instructions,
     p.id,
   );
   if (b.description !== undefined)
@@ -446,14 +545,23 @@ app.get('/api/projects/:id/files', (req, res) => {
     ),
   );
 });
-app.get('/api/projects/:id/preview', (req, res) => {
-  const project = access(String(req.params.id), req.user.id);
-  const file =
-    one('SELECT content FROM files WHERE project_id=? AND path=?', project.id, 'index.html') ||
-    one(
-      "SELECT content FROM files WHERE project_id=? AND path LIKE '%.html' ORDER BY path LIMIT 1",
-      project.id,
-    );
+app.get('/api/chats/:id/files', (req, res) => {
+  const chat = chatAccess(String(req.params.id), req.user.id);
+  res.json(filesFor(chat.project_id, chat.id).list());
+});
+app.put('/api/chats/:id/files', (req, res) => {
+  const chat = chatAccess(String(req.params.id), req.user.id, true);
+  const b = z.object({ path: z.string(), content: z.string().max(200000) }).parse(req.body);
+  filesFor(chat.project_id, chat.id).save(b.path, b.content);
+  run('UPDATE chats SET updated_at=? WHERE id=?', Date.now(), chat.id);
+  res.json({ ok: true });
+});
+app.get('/api/chats/:id/preview', (req, res) => {
+  const chat = chatAccess(String(req.params.id), req.user.id);
+  const file = one(
+    "SELECT content FROM chat_files WHERE chat_id=? AND path LIKE '%.html' ORDER BY path='index.html' DESC,path LIMIT 1",
+    chat.id,
+  );
   if (!file) throw Object.assign(new Error('No HTML preview is available'), { status: 404 });
   res.set({
     'Content-Security-Policy':
@@ -509,8 +617,14 @@ app.get('/api/projects/:id/jobs', (req, res) => {
 app.post('/api/projects/:id/reference', async (req, res) => {
   const p = access(String(req.params.id), req.user.id, true);
   const body = z
-    .object({ name: z.string().min(1).max(200), base64: z.string().max(2800000) })
+    .object({
+      chatId: z.string().uuid().optional(),
+      name: z.string().min(1).max(200),
+      base64: z.string().max(2800000),
+    })
     .parse(req.body);
+  if (body.chatId && chatAccess(body.chatId, req.user.id, true).project_id !== p.id)
+    fail('Invalid conversation', 404);
   const bytes = Buffer.from(body.base64, 'base64');
   if (
     bytes.length > 2_000_000 ||
@@ -542,6 +656,7 @@ app.post('/api/projects/:id/reference', async (req, res) => {
     Date.now(),
     Date.now(),
   );
+  if (body.chatId) run('UPDATE jobs SET chat_id=? WHERE id=?', body.chatId, jobId);
   res.status(201).json({ id: jobId });
 });
 app.post('/api/projects/:id/jobs', (req, res) => {
@@ -562,6 +677,7 @@ app.post('/api/projects/:id/jobs', (req, res) => {
         .default({}),
     })
     .parse(req.body);
+  if (!b.config.chatId && b.kind !== 'chat') fail('Start this run from a conversation', 409);
   res.status(202).json(
     enqueue(req.user, p.id, b.kind, b.prompt, {
       ...b.config,
@@ -583,6 +699,7 @@ app.get('/api/jobs/:id/events', (req, res) => {
   res.flushHeaders();
   const send = () => {
     try {
+      if (sessionUser(req)?.id !== req.user.id) throw Error('Session expired');
       access(job.project_id, req.user.id);
     } catch {
       res.end();
@@ -606,7 +723,7 @@ app.get('/api/jobs/:id/events', (req, res) => {
       res.end();
     } else res.write(': keepalive\n\n');
   };
-  const interval = setInterval(send, 1000);
+  const interval = setInterval(send, 150);
   res.on('close', () => clearInterval(interval));
   send();
 });
@@ -724,6 +841,7 @@ app.use('/api/admin', (req, res, next) => {
   }
   next();
 });
+app.use('/api/admin', management);
 app.get('/api/admin', (_req, res) =>
   res.json({
     users: all(
@@ -760,18 +878,19 @@ if (existsSync(clientPath)) {
   app.use(express.static(clientPath, { index: false }));
   app.get('/{*path}', (_req, res) => res.sendFile(join(clientPath, 'index.html')));
 }
-app.use((error: any, _req: Request, res: Response, _next: NextFunction) => {
-  if ((error.status || 500) >= 500)
+app.use((error: any, req: Request, res: Response, _next: NextFunction) => {
+  const status = error instanceof ZodError ? 400 : error.status || 500;
+  if (status >= 500)
     captureError(error, {
-      userId: _req.user?.id,
+      userId: req.user?.id,
       requestId: String(res.getHeader('X-Request-ID')),
+      method: req.method,
     });
   if (res.headersSent) return;
   if (error instanceof ZodError) {
     res.status(400).json({ error: error.issues.map((i) => i.message).join('; ') });
     return;
   }
-  const status = error.status || 500;
   if (status === 500) console.error(JSON.stringify({ level: 'error', message: error.message }));
   res.status(status).json({
     error: status === 500 ? 'Something went wrong. Your saved work is safe' : error.message,

@@ -1,3 +1,4 @@
+import { credential, setting } from './policy.js';
 export type ModelSpec = {
   id: string;
   provider: string;
@@ -78,16 +79,20 @@ export const plans = {
   local: { name: 'Local workspace', monthlyCredits: 0, premium: true },
 };
 export const operationCredits = { chat: 10, agent: 120, image: 30, video: 180 };
+export function availableModels() {
+  const disabled = setting<string[]>('disabled', []);
+  return models.filter((m) => !disabled.includes(m.id) && m.model && credential(m.key));
+}
 export function selectModel(selection = 'auto', kind = 'chat', plan = 'free') {
+  const enabled = availableModels();
+  const preferred = setting<string>('preferred.' + kind, '');
   const candidates =
     selection === 'auto'
       ? kind === 'agent'
-        ? ['thoughtful', 'balanced', 'versatile']
-        : ['quick', 'balanced', 'thoughtful', 'versatile']
+        ? [preferred, 'thoughtful', 'balanced', 'versatile']
+        : [preferred, 'quick', 'balanced', 'thoughtful', 'versatile']
       : [selection];
-  const model = candidates
-    .map((id) => models.find((m) => m.id === id))
-    .find((m) => m && process.env[m.key] && m.model);
+  const model = candidates.map((id) => enabled.find((m) => m.id === id)).find(Boolean);
   if (!model)
     throw Object.assign(
       new Error('Runly’s AI service is temporarily unavailable. Your conversation is saved'),
@@ -104,31 +109,31 @@ export function providerStatuses() {
     {
       id: 'openai',
       name: 'OpenAI',
-      configured: !!process.env.OPENAI_API_KEY,
+      configured: !!credential('OPENAI_API_KEY'),
       capabilities: ['Text', 'Code', 'Images'],
     },
     {
       id: 'anthropic',
       name: 'Anthropic',
-      configured: !!process.env.ANTHROPIC_API_KEY,
+      configured: !!credential('ANTHROPIC_API_KEY'),
       capabilities: ['Text', 'Code'],
     },
     {
       id: 'google',
       name: 'Google',
-      configured: !!process.env.GEMINI_API_KEY,
+      configured: !!credential('GEMINI_API_KEY'),
       capabilities: ['Text', 'Code'],
     },
     {
       id: 'xai',
       name: 'xAI',
-      configured: !!process.env.XAI_API_KEY && !!process.env.XAI_MODEL,
+      configured: !!credential('XAI_API_KEY') && !!process.env.XAI_MODEL,
       capabilities: ['Text', 'Code'],
     },
     {
       id: 'moonshot',
       name: 'Moonshot',
-      configured: !!process.env.MOONSHOT_API_KEY && !!process.env.MOONSHOT_MODEL,
+      configured: !!credential('MOONSHOT_API_KEY') && !!process.env.MOONSHOT_MODEL,
       capabilities: ['Text', 'Code'],
     },
     {

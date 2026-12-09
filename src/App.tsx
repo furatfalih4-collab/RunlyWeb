@@ -22,6 +22,7 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   MessageSquare,
+  MessagesSquare,
   FolderOpen,
   Puzzle,
   Link2,
@@ -39,11 +40,22 @@ import { api, post } from './api';
 import { readIntent, saveIntent, clearIntent } from './intake';
 import type { User } from '../shared/types';
 import { Mark, Loading, ErrorNotice } from './components';
-import { initializeTelemetry, recordPage } from './telemetry';
+import {
+  clearTelemetryIdentity,
+  getLaunchConfig,
+  identifyCrashReports,
+  initializeTelemetry,
+  recordPage,
+} from './telemetry';
 import './workspace-shell.css';
+import './pages/projects.css';
+import './design/interaction.css';
+import { ProjectIcon } from './pages/ProjectIcon';
 const Landing = lazy(() => import('./pages/Landing').then((m) => ({ default: m.Landing })));
 const Workspace = lazy(() => import('./pages/Workspace').then((m) => ({ default: m.Workspace })));
 const Hub = lazy(() => import('./pages/Hub'));
+const Projects = lazy(() => import('./pages/Projects'));
+const Feedback = lazy(() => import('./pages/Feedback'));
 const Settings = lazy(() => import('./pages/Account').then((m) => ({ default: m.Settings })));
 const Usage = lazy(() => import('./pages/Account').then((m) => ({ default: m.Usage })));
 const Admin = lazy(() => import('./pages/Operations'));
@@ -59,21 +71,46 @@ type Context = {
 };
 const AppContext = createContext<Context>(null!);
 export const useApp = () => useContext(AppContext);
+const publicTitles: Record<string, string> = {
+  '/': 'Runly — Build from a conversation',
+  '/product': 'Runly — Product',
+  '/resources': 'Runly — Resources',
+  '/pricing': 'Runly — Pricing',
+};
+function workspaceReturn(state: unknown) {
+  const from = (state as { from?: unknown } | null)?.from;
+  return typeof from === 'string' &&
+    from.startsWith('/') &&
+    !from.startsWith('//') &&
+    !from.includes('\\')
+    ? from
+    : '/workspace';
+}
 export function App() {
+  const [localLogin, setLocalLogin] = useState(false);
+  const [startedChat, setStartedChat] = useState<{
+    entryKey: string;
+    id: string;
+    runError?: string;
+  } | null>(null);
   const [session, setSession] = useState<{ user: User; localMode: boolean } | null>(null),
     [config, setConfig] = useState<any>(null),
     [loading, setLoading] = useState(true),
     [error, setError] = useState(''),
     [toast, setToast] = useState(''),
     [busy, setBusy] = useState(false),
+    [entering, setEntering] = useState(false),
     [revision, setRevision] = useState(0);
   useLayoutEffect(() => {
     document.documentElement.dataset.theme = localStorage.getItem('runly-theme') || 'dark';
   }, []);
   const navigate = useNavigate(),
     location = useLocation();
+  const authRoute = ['/login', '/signup'].includes(location.pathname);
+  const publicRoute = Object.hasOwn(publicTitles, location.pathname);
   const refresh = useCallback(async () => {
     const s = await api('/session');
+    setLocalLogin(s.localMode);
     setSession(s.user ? s : null);
     if (s.user) setConfig(await api('/config'));
     setRevision((v) => v + 1);
@@ -86,16 +123,22 @@ export function App() {
     });
   }, [refresh]);
   useEffect(() => {
-    if (session?.user) void initializeTelemetry(session.user.id).catch(() => {});
+    void identifyCrashReports(session?.user.id);
   }, [session?.user.id]);
   useEffect(() => {
-    if (session?.user) recordPage(location.pathname);
+    if (!session?.user) return;
+    let current = true;
+    void initializeTelemetry(session.user.id)
+      .then(() => {
+        if (current) recordPage(location.pathname);
+      })
+      .catch(() => {});
+    return () => {
+      current = false;
+    };
   }, [location.pathname, session?.user.id]);
   useEffect(() => {
-    document.title =
-      location.pathname === '/'
-        ? 'Runly — Room to think. Tools to build.'
-        : 'Runly — Your workspace';
+    document.title = publicTitles[location.pathname] ?? 'Runly — Your workspace';
   }, [location.pathname]);
   useEffect(() => {
     if (toast) {
@@ -104,16 +147,25 @@ export function App() {
     }
   }, [toast]);
   async function enter() {
-    await refresh();
-    const intent = readIntent(sessionStorage);
-    if (intent) {
-      const result = await post('/projects/start', intent);
-      clearIntent(sessionStorage);
-      navigate('/chat/' + result.chat.id, {
-        replace: true,
-        state: { startError: result.runError, startMode: 'agent' },
-      });
-    } else navigate('/workspace', { replace: true });
+    setEntering(true);
+    try {
+      await refresh();
+      const intent = readIntent(sessionStorage);
+      if (!intent) return;
+      try {
+        const result = await post('/projects/start', intent);
+        setStartedChat({
+          entryKey: location.key,
+          id: result.chat.id,
+          runError: result.runError,
+        });
+        clearIntent(sessionStorage);
+      } catch (error) {
+        setToast((error as Error).message);
+      }
+    } finally {
+      setEntering(false);
+    }
   }
   async function start(prompt = '', kind: 'app' | 'automation' = 'app') {
     setBusy(true);
@@ -129,19 +181,30 @@ export function App() {
       setBusy(false);
     }
   }
-  if (loading) return <Loading />;
-  const authRoute = ['/login', '/signup'].includes(location.pathname);
+  useEffect(() => {
+    if (!session) return;
+    const out = () => window.location.replace('/login');
+    const sync = (e: StorageEvent) => {
+      if (e.key === 'runly-logout') out();
+    };
+    const restore = (e: PageTransitionEvent) => {
+      if (e.persisted) window.location.reload();
+    };
+    window.addEventListener('storage', sync);
+    window.addEventListener('pageshow', restore);
+    window.addEventListener('runly:expired', out);
+    return () => {
+      window.removeEventListener('storage', sync);
+      window.removeEventListener('pageshow', restore);
+      window.removeEventListener('runly:expired', out);
+    };
+  }, [session]);
+  if (loading || (entering && session)) return <Loading />;
   if (!session) {
-    if (location.pathname === '/')
+    if (publicRoute)
       return (
         <Suspense fallback={<Loading />}>
-          <Landing
-            signedIn={false}
-            busy={busy}
-            error={error}
-            onStart={start}
-            onLogin={() => navigate('/login')}
-          />
+          <Landing busy={busy} error={error} onStart={start} onLogin={() => navigate('/login')} />
         </Suspense>
       );
     if (!authRoute) return <Navigate to="/login" replace state={{ from: location.pathname }} />;
@@ -149,12 +212,32 @@ export function App() {
       <Auth
         key={location.pathname}
         register={location.pathname === '/signup'}
+        localLogin={localLogin}
         authenticated={enter}
       />
     );
   }
-  if (location.pathname === '/' || authRoute) return <Navigate to="/workspace" replace />;
-  if (!config) return <Loading />;
+  if (publicRoute || authRoute) {
+    const chat = startedChat?.entryKey === location.key ? startedChat : null;
+    return (
+      <Navigate
+        to={chat ? '/chat/' + chat.id : workspaceReturn(location.state)}
+        state={chat && { startError: chat.runError, startMode: 'agent' }}
+        replace
+      />
+    );
+  }
+  if (!config)
+    return error ? (
+      <div className="page">
+        <ErrorNotice message={error} />
+        <button className="button" onClick={() => window.location.reload()}>
+          Retry
+        </button>
+      </div>
+    ) : (
+      <Loading />
+    );
   return (
     <AppContext.Provider value={{ ...session, config, refresh, notify: setToast, revision }}>
       <Shell>
@@ -162,11 +245,12 @@ export function App() {
           <Routes>
             <Route path="/workspace" element={<Hub section="new" />} />
             <Route path="/chats" element={<Hub section="chats" />} />
-            <Route path="/projects" element={<Hub section="projects" />} />
-            <Route path="/project/:id" element={<Hub section="project" />} />
+            <Route path="/projects" element={<Projects />} />
+            <Route path="/project/:id" element={<Projects />} />
             <Route path="/chat/:chatId" element={<Workspace />} />
             <Route path="/plugins" element={<Hub section="plugins" />} />
             <Route path="/connect" element={<Hub section="connect" />} />
+            <Route path="/feedback" element={<Feedback />} />
             <Route path="/studio" element={<Studio />} />
             <Route path="/templates" element={<Templates />} />
             <Route path="/settings" element={<Settings />} />
@@ -200,9 +284,11 @@ export function App() {
   );
 }
 function Shell({ children }: { children: ReactNode }) {
-  const { user, revision } = useApp(),
+  const { user, revision, config, notify } = useApp(),
     location = useLocation(),
     navigate = useNavigate();
+  const profileName =
+    user.id === 'local' && user.name === 'Personal workspace' ? 'Account' : user.name;
   const [collapsed, setCollapsed] = useState(
       () => localStorage.getItem('runly-sidebar') === 'collapsed',
     ),
@@ -211,6 +297,7 @@ function Shell({ children }: { children: ReactNode }) {
     [projects, setProjects] = useState<any[]>([]),
     [theme, setTheme] = useState(() => localStorage.getItem('runly-theme') || 'dark');
   const isChat = location.pathname.startsWith('/chat/');
+  const isProject = location.pathname === '/projects' || location.pathname.startsWith('/project/');
   const [narrow, setNarrow] = useState(() => matchMedia('(max-width:760px)').matches);
   useEffect(() => {
     const media = matchMedia('(max-width:760px)'),
@@ -227,6 +314,29 @@ function Shell({ children }: { children: ReactNode }) {
       .catch(() => {});
   }, [revision, location.pathname]);
   useEffect(() => {
+    function dismiss(event: Event) {
+      document
+        .querySelectorAll<HTMLDetailsElement>(
+          '.profile-menu[open],.workspace-menu[open],.project-menu[open]',
+        )
+        .forEach((menu) => {
+          if (
+            event instanceof KeyboardEvent
+              ? event.key === 'Escape'
+              : !menu.contains(event.target as Node) ||
+                (event.target as Element).closest('a,button')
+          )
+            menu.open = false;
+        });
+    }
+    document.addEventListener('click', dismiss);
+    document.addEventListener('keydown', dismiss);
+    return () => {
+      document.removeEventListener('click', dismiss);
+      document.removeEventListener('keydown', dismiss);
+    };
+  }, []);
+  useLayoutEffect(() => {
     document.documentElement.dataset.theme = theme;
     localStorage.setItem('runly-theme', theme);
   }, [theme]);
@@ -235,21 +345,6 @@ function Shell({ children }: { children: ReactNode }) {
     document
       .querySelectorAll<HTMLDetailsElement>('.profile-menu[open]')
       .forEach((d) => (d.open = false));
-    if (matchMedia('(prefers-reduced-motion:reduce)').matches) return;
-    const c = gsap.context(() => {
-      const t = gsap.timeline();
-      t.fromTo(
-        '.app-content > :first-child',
-        { opacity: 0, y: 10 },
-        { opacity: 1, y: 0, duration: 0.36, ease: 'power2.out', clearProps: 'all' },
-      ).fromTo(
-        '.hub-item,.plugin-card,.connection-card',
-        { opacity: 0, y: 8 },
-        { opacity: 1, y: 0, duration: 0.3, stagger: 0.04, clearProps: 'all' },
-        '-.2',
-      );
-    });
-    return () => c.revert();
   }, [location.pathname]);
   useEffect(() => {
     const nav = () => setMobile(true),
@@ -273,29 +368,14 @@ function Shell({ children }: { children: ReactNode }) {
       return !v;
     });
   }
-  useLayoutEffect(() => {
-    if (matchMedia('(max-width:760px),(prefers-reduced-motion:reduce)').matches) return;
-    const c = gsap.context(() =>
-      gsap.fromTo(
-        '.runly-app',
-        { gridTemplateColumns: collapsed ? '252px minmax(0,1fr)' : '64px minmax(0,1fr)' },
-        {
-          gridTemplateColumns: (collapsed ? '64px' : '252px') + ' minmax(0,1fr)',
-          duration: 0.3,
-          ease: 'power3.inOut',
-          clearProps: 'gridTemplateColumns',
-        },
-      ),
-    );
-    return () => c.revert();
-  }, [collapsed]);
   return (
     <div
       className={
         'runly-app' +
         (collapsed ? ' compact' : '') +
         (mobile ? ' nav-open' : '') +
-        (isChat ? ' conversation-route' : '')
+        (isChat ? ' conversation-route' : '') +
+        (isProject ? ' project-route' : '')
       }
     >
       {mobile && (
@@ -340,6 +420,7 @@ function Shell({ children }: { children: ReactNode }) {
             [FolderOpen, 'Projects', '/projects'],
             [Puzzle, 'Plugins', '/plugins'],
             [Link2, 'Connect', '/connect'],
+            [MessagesSquare, 'Feedback', '/feedback'],
           ].map(([Icon, label, path]: any) => (
             <NavLink key={path} to={path} title={label}>
               <Icon />
@@ -359,13 +440,19 @@ function Shell({ children }: { children: ReactNode }) {
               className="history-project"
               key={p.id}
               open={
+                location.pathname === '/project/' + p.id ||
                 chats.some((c) => c.project_id === p.id && location.pathname === '/chat/' + c.id) ||
                 undefined
               }
             >
               <summary>
-                <FolderOpen />
-                <Link to={'/project/' + p.id}>{p.name}</Link>
+                <ProjectIcon name={p.icon} />
+                <Link
+                  to={'/project/' + p.id}
+                  aria-current={location.pathname === '/project/' + p.id ? 'page' : undefined}
+                >
+                  {p.name}
+                </Link>
                 <ChevronDown />
               </summary>
               <div>
@@ -382,20 +469,22 @@ function Shell({ children }: { children: ReactNode }) {
                       {c.name}
                     </NavLink>
                   ))}
-                <button
-                  className="project-new-chat"
-                  onClick={async () => {
-                    try {
-                      const c = await post('/chats', { projectId: p.id });
-                      navigate('/chat/' + c.id);
-                    } catch (e) {
-                      alert((e as Error).message);
-                    }
-                  }}
-                >
-                  <Plus />
-                  New chat
-                </button>
+                {p.role !== 'viewer' && (
+                  <button
+                    className="project-new-chat"
+                    onClick={async () => {
+                      try {
+                        const c = await post('/chats', { projectId: p.id });
+                        navigate('/chat/' + c.id);
+                      } catch (e) {
+                        notify((e as Error).message);
+                      }
+                    }}
+                  >
+                    <Plus />
+                    New chat
+                  </button>
+                )}
               </div>
             </details>
           ))}
@@ -421,18 +510,12 @@ function Shell({ children }: { children: ReactNode }) {
             </NavLink>
           )}
           <details className="profile-menu">
-            <summary>
-              <div className="avatar">{user.name.charAt(0).toUpperCase()}</div>
+            <summary aria-label={`Account menu for ${profileName}`}>
+              <div className="avatar" aria-hidden="true">
+                {profileName.charAt(0).toUpperCase()}
+              </div>
               <div>
-                <strong>{user.name}</strong>
-                <small>
-                  {user.plan === 'studio'
-                    ? 'Studio'
-                    : user.plan === 'local'
-                      ? 'Development'
-                      : 'Personal'}{' '}
-                  · {user.credits.toLocaleString()} credits
-                </small>
+                <strong>{profileName}</strong>
               </div>
               <MoreHorizontal />
             </summary>
@@ -482,6 +565,7 @@ function Shell({ children }: { children: ReactNode }) {
                     '/projects': 'Projects',
                     '/plugins': 'Plugins',
                     '/connect': 'Connect',
+                    '/feedback': 'Feedback',
                     '/settings': 'Settings',
                     '/usage': 'Usage & billing',
                     '/admin': 'Operations',
@@ -500,36 +584,71 @@ function Shell({ children }: { children: ReactNode }) {
             </button>
           </header>
         )}
-        <main className="app-content">{children}</main>
+        {config.announcement && (
+          <div role="status" className="announcement">
+            {config.announcement}
+          </div>
+        )}
+        <main key={location.pathname} className="app-content">
+          {config.maintenance && user.role !== 'admin' ? (
+            <div className="hub-page">
+              <h1>Maintenance in progress</h1>
+              <p>Your work is saved. Refresh to check availability.</p>
+              <SignOut />
+            </div>
+          ) : (
+            children
+          )}
+        </main>
       </div>
     </div>
   );
 }
 function Auth({
   register,
+  localLogin,
   authenticated,
 }: {
   register: boolean;
+  localLogin: boolean;
   authenticated: () => Promise<void>;
 }) {
   const authRoot = useRef<HTMLDivElement>(null);
+  const { state } = useLocation();
   useLayoutEffect(() => {
-    if (matchMedia('(prefers-reduced-motion:reduce)').matches) return;
-    const c = gsap.context(() => {
-      gsap
-        .timeline()
-        .from('.auth-world-copy h2', { y: 24, opacity: 0, duration: 0.7 })
-        .from(
-          '.auth-form-side form>*',
-          { y: 12, opacity: 0, duration: 0.45, stagger: 0.05 },
-          '-.5',
-        );
-    }, authRoot);
+    const c = gsap.matchMedia();
+    c.add(
+      '(prefers-reduced-motion:no-preference)',
+      () => {
+        gsap
+          .timeline()
+          .from('.auth-world-copy h2', { y: 8, opacity: 0.3, duration: 0.32, ease: 'power3.out' })
+          .from(
+            '.auth-form-side form>*',
+            { y: 5, opacity: 0.3, duration: 0.23, stagger: 0.018, ease: 'power3.out' },
+            0.04,
+          );
+      },
+      authRoot,
+    );
     return () => c.revert();
   }, []);
   const [error, setError] = useState(''),
     [busy, setBusy] = useState(false),
-    [verification, setVerification] = useState(false);
+    [verification, setVerification] = useState(false),
+    [welcomeAvailable, setWelcomeAvailable] = useState(false);
+  useEffect(() => {
+    if (!register) return;
+    let current = true;
+    void getLaunchConfig()
+      .then((config) => {
+        if (current) setWelcomeAvailable(config.welcomeAvailable);
+      })
+      .catch(() => {});
+    return () => {
+      current = false;
+    };
+  }, [register]);
   return (
     <div className="full-auth" ref={authRoot}>
       <aside className="auth-world">
@@ -565,10 +684,13 @@ function Auth({
             setBusy(true);
             setError('');
             try {
-              const result = await post(
-                register ? '/auth/register' : '/auth/login',
-                Object.fromEntries(new FormData(e.currentTarget)),
-              );
+              const data = new FormData(e.currentTarget);
+              const { email, password, name } = Object.fromEntries(data);
+              const result = await post(register ? '/auth/register' : '/auth/login', {
+                email,
+                password,
+                ...(register ? { name, welcomeOptIn: data.has('welcome') } : {}),
+              });
               if (result.verificationRequired) setVerification(true);
               else await authenticated();
             } catch (e) {
@@ -597,6 +719,26 @@ function Auth({
           </p>
           {!verification && (
             <>
+              {localLogin && !register && (
+                <button
+                  type="button"
+                  className="button primary"
+                  disabled={busy}
+                  onClick={async () => {
+                    setBusy(true);
+                    try {
+                      await post('/auth/local');
+                      await authenticated();
+                    } catch (e) {
+                      setError((e as Error).message);
+                    } finally {
+                      setBusy(false);
+                    }
+                  }}
+                >
+                  Open local workspace
+                </button>
+              )}
               {register && (
                 <label>
                   Your name
@@ -633,6 +775,12 @@ function Auth({
                 />
                 {register && <small>Use at least 12 characters.</small>}
               </label>
+              {register && welcomeAvailable && (
+                <label className="auth-email-choice">
+                  <input type="checkbox" name="welcome" />
+                  Send me two emails to help me get started with Runly.
+                </label>
+              )}
               {error && <ErrorNotice message={error} />}
               <button className="daisy-btn auth-submit" disabled={busy}>
                 {busy ? 'Opening your workspace…' : register ? 'Create account' : 'Sign in'}
@@ -641,7 +789,7 @@ function Auth({
           )}
           <p className="auth-switch">
             {register ? 'Already have an account?' : 'New to Runly?'}{' '}
-            <Link to={register ? '/login' : '/signup'}>
+            <Link to={register ? '/login' : '/signup'} state={state}>
               {register ? 'Sign in' : 'Create an account'}
             </Link>
           </p>
@@ -656,6 +804,7 @@ function Auth({
   );
 }
 export function SignOut({ compact = false }: { compact?: boolean }) {
+  const { notify } = useApp();
   const [busy, setBusy] = useState(false);
   return (
     <button
@@ -667,8 +816,15 @@ export function SignOut({ compact = false }: { compact?: boolean }) {
         setBusy(true);
         try {
           await post('/auth/logout');
-          window.location.assign('/login');
-        } catch {
+          try {
+            clearIntent(sessionStorage);
+            localStorage.setItem('runly-logout', String(Date.now()));
+            clearTelemetryIdentity();
+          } finally {
+            window.location.replace('/login');
+          }
+        } catch (e) {
+          notify((e as Error).message);
           setBusy(false);
         }
       }}

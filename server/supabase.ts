@@ -1,8 +1,10 @@
 import { createClient, type Session } from '@supabase/supabase-js';
 import type { Request, Response } from 'express';
-import { one, run, id } from './db.js';
+import { one, run, id, transaction } from './db.js';
 import { publicUser, setSession, sessionDigest } from './auth.js';
 import { encrypt, decrypt } from './vault.js';
+import { track } from './telemetry.js';
+import { queueWelcome } from './welcome.js';
 export const supabaseEnabled = () => process.env.AUTH_BACKEND === 'supabase';
 const client = () => {
   if (!process.env.SUPABASE_URL || !process.env.SUPABASE_ANON_KEY)
@@ -18,6 +20,7 @@ async function save(res: Response, session: Session) {
     throw Object.assign(new Error('Verify your email before signing in'), { status: 401 });
   // Never trust user-editable metadata for administrator privileges. Existing roles stay intact.
   let user = one('SELECT * FROM users WHERE auth_subject=?', remote.id);
+  let signup = false;
   if (!user) {
     user = one('SELECT * FROM users WHERE email=?', remote.email.toLowerCase());
     if (user?.auth_subject && user.auth_subject !== remote.id)
@@ -25,16 +28,25 @@ async function save(res: Response, session: Session) {
     if (user) run('UPDATE users SET auth_subject=? WHERE id=?', remote.id, user.id);
     else {
       const userId = id();
-      run(
-        'INSERT INTO users(id,email,name,role,credits,auth_subject,created_at) VALUES(?,?,?,?,?,?,?)',
-        userId,
-        remote.email.toLowerCase(),
-        String(remote.user_metadata.name || remote.email.split('@')[0]).slice(0, 80),
-        'member',
-        Number(process.env.INITIAL_CREDITS || 0),
+      const pending = one(
+        'SELECT welcome_opt_in FROM signup_intents WHERE auth_subject=?',
         remote.id,
-        Date.now(),
       );
+      signup = !!pending;
+      const email = remote.email;
+      transaction(() => {
+        run(
+          'INSERT INTO users(id,email,name,role,credits,auth_subject,created_at) VALUES(?,?,?,?,?,?,?)',
+          userId,
+          email.toLowerCase(),
+          String(remote.user_metadata.name || email.split('@')[0]).slice(0, 80),
+          'member',
+          Number(process.env.INITIAL_CREDITS || 0),
+          remote.id,
+          Date.now(),
+        );
+        if (pending?.welcome_opt_in) queueWelcome(userId);
+      });
       user = one('SELECT * FROM users WHERE id=?', userId);
     }
   }
@@ -48,6 +60,8 @@ async function save(res: Response, session: Session) {
       expires_at: session.expires_at,
     }),
   );
+  run('DELETE FROM signup_intents WHERE auth_subject=?', remote.id);
+  if (signup) track('signup_completed', user.id, { verified: true, authBackend: 'supabase' });
   return publicUser(user);
 }
 export async function supabaseLogin(res: Response, email: string, password: string) {
@@ -61,10 +75,11 @@ export async function supabaseLogin(res: Response, email: string, password: stri
 }
 export async function supabaseSignup(
   res: Response,
-  body: { name: string; email: string; password: string },
+  body: { name: string; email: string; password: string; welcomeOptIn?: boolean },
 ) {
   const r = await client().auth.signUp({
-    ...body,
+    email: body.email,
+    password: body.password,
     options: { data: { name: body.name }, emailRedirectTo: process.env.APP_ORIGIN + '/login' },
   });
   if (r.error)
@@ -72,8 +87,28 @@ export async function supabaseSignup(
       new Error('Account creation could not be completed. Try signing in or contact support'),
       { status: 400 },
     );
+  if (r.data.user && (r.data.session || r.data.user.identities?.length)) {
+    run(
+      'INSERT OR IGNORE INTO signup_intents(auth_subject,welcome_opt_in,created_at) VALUES(?,?,?)',
+      r.data.user.id,
+      Number(!!body.welcomeOptIn),
+      Date.now(),
+    );
+  }
   if (!r.data.session) return { verificationRequired: true };
   return save(res, r.data.session);
+}
+export async function revokeSupabaseSession(encrypted: string) {
+  const { access_token } = decrypt<{ access_token: string }>(encrypted);
+  const response = await fetch(
+    process.env.SUPABASE_URL!.replace(/\/$/, '') + '/auth/v1/logout?scope=local',
+    {
+      method: 'POST',
+      signal: AbortSignal.timeout(3000),
+      headers: { apikey: process.env.SUPABASE_ANON_KEY!, Authorization: 'Bearer ' + access_token },
+    },
+  );
+  if (!response.ok) throw Error('Remote logout failed');
 }
 export async function verifySupabaseSession(req: Request) {
   const token = req.cookies.runly_session;

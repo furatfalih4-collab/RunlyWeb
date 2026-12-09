@@ -1,4 +1,6 @@
 export type ProjectKind = 'app' | 'image' | 'video' | 'document' | 'automation';
+export const projectIcons = ['folder', 'book', 'briefcase', 'code', 'compass', 'layers'] as const;
+export type ProjectIconName = (typeof projectIcons)[number];
 export type User = {
   id: string;
   name: string;
@@ -16,7 +18,37 @@ export type Project = {
   created_at: number;
   archived: number;
   role?: string;
+  icon?: ProjectIconName;
+  instructions?: string;
+  chat_count?: number;
+  activity_at?: number;
 };
+export type ProjectChat = {
+  id: string;
+  project_id: string;
+  owner_id: string;
+  name: string;
+  pinned: number;
+  archived: number;
+  updated_at: number;
+};
+export type ProjectKnowledge = { name: string; bytes: number; updated_at: number };
+export const knowledgeExtensions = [
+  'txt',
+  'md',
+  'csv',
+  'tsv',
+  'json',
+  'yaml',
+  'yml',
+  'log',
+  'xml',
+  'html',
+  'css',
+  'js',
+  'ts',
+] as const;
+export const knowledgeFileLimit = 200_000;
 export type ProjectFile = { path: string; content: string; updated_at: number };
 export type Message = {
   id: string;

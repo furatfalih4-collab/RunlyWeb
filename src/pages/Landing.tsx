@@ -1,155 +1,120 @@
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, NavLink, useLocation } from 'react-router-dom';
 import { gsap } from 'gsap';
-import { ScrollTrigger } from 'gsap/ScrollTrigger';
-import { Menu, X, Plus, Send, Code2, FileText, Workflow, Globe2, Sun, Moon } from 'lucide-react';
-import { ProductDemo } from './ProductDemo';
+import { ArrowUp, Globe2, LayoutTemplate, Moon, Sun, Workflow } from 'lucide-react';
+import { Prompt } from '../Composer';
 import { Mark, ErrorNotice } from '../components';
 import { api } from '../api';
 import './landing.css';
-gsap.registerPlugin(ScrollTrigger);
+
 type Props = {
-  signedIn: boolean;
   busy: boolean;
   error: string;
   onStart: (prompt?: string, kind?: 'app' | 'automation') => Promise<void>;
   onLogin: () => void;
 };
+const pages = [
+  ['Product', '/product'],
+  ['Resources', '/resources'],
+  ['Pricing', '/pricing'],
+] as const;
 const examples = [
   {
-    label: 'A website',
-    prompt:
-      'Build a website for my architecture studio. Include our work, a short introduction, and a project inquiry form.',
-    detail: 'A place for your work, with source files you can edit and export.',
+    label: 'Build a website',
+    placeholder: 'Build a website for my studio…',
+    icon: Globe2,
+    prompt: 'Build a website for my architecture studio with a portfolio and an inquiry form.',
     kind: 'app',
   },
   {
-    label: 'An application',
+    label: 'Make an app',
+    placeholder: 'Make a client portal for my projects…',
+    icon: LayoutTemplate,
     prompt:
-      'Build a client portal for my design studio. Clients need to review project milestones, leave feedback, and find shared files.',
-    detail: 'Start with one useful workflow. Refine the details in the same conversation.',
+      'Build a client portal for my design studio so clients can review milestones, leave feedback, and find shared files.',
     kind: 'app',
   },
   {
-    label: 'An API',
+    label: 'Automate a task',
+    placeholder: 'Turn a weekly CSV into a sales report…',
+    icon: Workflow,
     prompt:
-      'Build a REST API for a small online store. Include product inventory, validated orders, and tests for the main routes.',
-    detail: 'Keep the implementation, documentation, and tests together.',
-    kind: 'app',
-  },
-  {
-    label: 'An automation',
-    prompt:
-      'Write a script that reads a weekly sales CSV, checks missing values, and exports revenue by product with a readable summary.',
-    detail: 'Turn a recurring task into a script you can inspect and run.',
+      'Write a script that validates my weekly sales CSV and exports a summary of revenue by product.',
     kind: 'automation',
   },
 ] as const;
+const questions = [
+  [
+    'What happens when I send a prompt?',
+    'Runly keeps your prompt while you sign in or create an account. Your prompt opens in a conversation, and the build starts if generation is available and your account has enough credits.',
+  ],
+  [
+    'Can I edit my generated files?',
+    'Yes. Open Files in the conversation to edit the source. You can preview HTML and Markdown or export the files as a ZIP.',
+  ],
+  [
+    'Where do build commands run?',
+    'When you enable command execution for a build, commands run in an isolated sandbox. You can see their results in the activity timeline.',
+  ],
+  [
+    'Can Runly publish to my social accounts?',
+    'Connect shows which accounts are supported. You can prepare drafts, then publish or schedule supported posts with the permissions you grant.',
+  ],
+];
+
+function PublicLinks({ label, className }: { label: string; className: string }) {
+  return (
+    <nav aria-label={label} className={className}>
+      {pages.map(([name, path]) => (
+        <NavLink key={path} to={path}>
+          {name}
+        </NavLink>
+      ))}
+    </nav>
+  );
+}
+
 export function Landing({ busy, error, onStart, onLogin }: Props) {
-  const root = useRef<HTMLDivElement>(null),
-    input = useRef<HTMLTextAreaElement>(null);
-  const [prompt, setPrompt] = useState(''),
-    [menu, setMenu] = useState(false),
-    [selected, setSelected] = useState(0),
-    [costs, setCosts] = useState<Record<string, number> | null>(null),
-    [theme, setTheme] = useState(() => localStorage.getItem('runly-theme') || 'dark'),
-    [placeholder, setPlaceholder] = useState(0);
-  useEffect(() => {
-    api('/public/config')
-      .then((c) => setCosts(c.operationCredits))
-      .catch(() => {});
-  }, []);
+  const { pathname } = useLocation();
+  const root = useRef<HTMLDivElement>(null);
+  const [theme, setTheme] = useState(() => localStorage.getItem('runly-theme') || 'dark');
+
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
     localStorage.setItem('runly-theme', theme);
   }, [theme]);
-  useEffect(() => {
-    if (prompt || matchMedia('(prefers-reduced-motion:reduce)').matches) return;
-    const timer = setInterval(() => setPlaceholder((v) => (v + 1) % examples.length), 5000);
-    return () => clearInterval(timer);
-  }, [prompt]);
   useLayoutEffect(() => {
-    const mm = gsap.matchMedia();
-    mm.add(
+    window.scrollTo(0, 0);
+    const motion = gsap.matchMedia();
+    motion.add(
       '(prefers-reduced-motion:no-preference)',
       () => {
-        const t = gsap.timeline({ defaults: { ease: 'power3.out' } });
-        t.from('.marketing-nav', { y: -8, opacity: 0, duration: 0.5 })
-          .from('.hero-line span', { yPercent: 105, duration: 0.85, stagger: 0.1 }, '-.2')
-          .from(
-            '.marketing-hero-description,.marketing-builder',
-            { y: 16, opacity: 0, duration: 0.65, stagger: 0.1 },
-            '-.5',
-          );
-        gsap.fromTo(
-          '.demo-stage',
-          { scale: 0.94, y: 28 },
-          {
-            scale: 1,
-            y: 0,
-            ease: 'none',
-            scrollTrigger: {
-              trigger: '.demo-intro',
-              start: 'top 90%',
-              end: 'bottom 32%',
-              scrub: 0.35,
-            },
-          },
-        );
-        gsap.utils.toArray<HTMLElement>('[data-section]').forEach((section) => {
-          gsap.from(section.querySelectorAll('[data-reveal]'), {
-            y: 24,
-            opacity: 0,
-            duration: 0.65,
-            stagger: 0.08,
-            ease: 'power2.out',
-            scrollTrigger: { trigger: section, start: 'top 86%', once: true },
-          });
+        gsap.from('[data-landing-enter]', {
+          y: 8,
+          opacity: 0,
+          duration: 0.38,
+          stagger: 0.06,
+          ease: 'power2.out',
+          clearProps: 'opacity,transform',
         });
       },
       root,
     );
-    return () => mm.revert();
-  }, []);
-  function submit(e: FormEvent) {
-    e.preventDefault();
-    if (prompt.trim()) void onStart(prompt);
-  }
+    return () => motion.revert();
+  }, [pathname]);
+
   return (
     <div className="marketing" ref={root}>
-      <a className="skip-link" href="#start">
-        Skip to the prompt
+      <a className="skip-link" href={pathname === '/' ? '#start' : '#public-content'}>
+        {pathname === '/' ? 'Skip to the prompt' : 'Skip to content'}
       </a>
       <header className="marketing-nav marketing-container">
         <Link className="brand" to="/" aria-label="Runly home">
           <Mark />
           <span>Runly</span>
         </Link>
-        <nav
-          className={menu ? 'marketing-links open' : 'marketing-links'}
-          aria-label="Main navigation"
-        >
-          {[
-            ['Product', 'product'],
-            ['Solutions', 'solutions'],
-            ['Resources', 'resources'],
-            ['Pricing', 'pricing'],
-          ].map(([label, id]) => (
-            <a href={'#' + id} key={id} onClick={() => setMenu(false)}>
-              {label}
-            </a>
-          ))}
-          <button
-            className="marketing-mobile-login"
-            onClick={() => {
-              setMenu(false);
-              onLogin();
-            }}
-          >
-            Log in
-          </button>
-        </nav>
-        <div>
+        <PublicLinks label="Main navigation" className="marketing-links" />
+        <div className="marketing-actions">
           <button
             className="icon-button marketing-theme"
             aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
@@ -163,289 +128,189 @@ export function Landing({ busy, error, onStart, onLogin }: Props) {
           <button className="button primary" disabled={busy} onClick={() => void onStart()}>
             Get started
           </button>
-          <button
-            className="icon-button marketing-menu"
-            aria-label={menu ? 'Close navigation' : 'Open navigation'}
-            aria-expanded={menu}
-            onClick={() => setMenu(!menu)}
-          >
-            {menu ? <X /> : <Menu />}
-          </button>
         </div>
       </header>
-      <main>
-        <section className="marketing-hero marketing-container">
-          <div className="marketing-hero-copy">
-            <p className="marketing-caption">The AI workspace for making things.</p>
-            <h1>
-              <span className="hero-line">
-                <span>Room to think.</span>
+
+      {pathname === '/' ? (
+        <LandingHero busy={busy} error={error} onStart={onStart} />
+      ) : (
+        <InfoPage key={pathname} pathname={pathname} />
+      )}
+
+      <footer className="marketing-footer marketing-container">
+        <small>© {new Date().getFullYear()} Runly</small>
+        <PublicLinks label="Site information" className="marketing-footer-links" />
+      </footer>
+    </div>
+  );
+}
+
+function LandingHero({ busy, error, onStart }: Pick<Props, 'busy' | 'error' | 'onStart'>) {
+  const [prompt, setPrompt] = useState('');
+  const [focused, setFocused] = useState(false);
+  const [placeholder, setPlaceholder] = useState(0);
+  useEffect(() => {
+    if (prompt || focused || matchMedia('(prefers-reduced-motion:reduce)').matches) return;
+    const timer = window.setInterval(() => setPlaceholder((v) => (v + 1) % examples.length), 5000);
+    return () => window.clearInterval(timer);
+  }, [prompt, focused]);
+  function submit(e: FormEvent) {
+    e.preventDefault();
+    if (prompt.trim() && !busy) void onStart(prompt);
+  }
+  return (
+    <main className="marketing-hero">
+      <div className="marketing-hero-content">
+        <div className="marketing-hero-copy" data-landing-enter>
+          <h1>Build from a conversation</h1>
+          <p>Describe a website, app, API, or workflow. Runly helps you build the first version.</p>
+        </div>
+        <div className="marketing-builder" data-landing-enter>
+          <form className="marketing-composer" onSubmit={submit}>
+            <Prompt
+              id="start"
+              aria-label="Describe your idea"
+              aria-describedby="start-note"
+              placeholder={
+                focused ? 'Describe what you want to build…' : examples[placeholder].placeholder
+              }
+              value={prompt}
+              maxLength={4000}
+              onFocus={() => setFocused(true)}
+              onBlur={() => setFocused(false)}
+              onChange={(e) => setPrompt(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+                  e.preventDefault();
+                  e.currentTarget.form?.requestSubmit();
+                }
+              }}
+            />
+            <div className="marketing-composer-tools">
+              <span>
+                <Mark /> Build
               </span>
-              <span className="hero-line">
-                <span>Tools to build.</span>
-              </span>
-            </h1>
-            <p className="marketing-hero-description">
-              Turn a conversation into a website, application, or a better way to work. Keep the
-              ideas, files, and decisions in one place.
-            </p>
-            <a className="marketing-quiet-link" href="#product">
-              Explore the workspace
-            </a>
-          </div>
-          <div className="marketing-builder" id="start">
-            <div className="builder-introduction">
-              <Mark />
-              <span>Start with what’s on your mind.</span>
+              <button
+                className="composer-send"
+                type="submit"
+                aria-label="Send your idea"
+                disabled={!prompt.trim() || busy}
+              >
+                {busy ? <span className="loading-stroke" /> : <ArrowUp />}
+              </button>
             </div>
-            <form className="marketing-composer" onSubmit={submit}>
-              <textarea
-                ref={input}
-                aria-label="Describe your idea"
-                placeholder={examples[placeholder].prompt}
-                value={prompt}
-                maxLength={4000}
-                onChange={(e) => setPrompt(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
-                    e.preventDefault();
-                    if (prompt.trim()) void onStart(prompt);
-                  }
-                }}
-              />
-              <div>
-                <span>Build with Runly</span>
-                <button
-                  className="composer-send"
-                  aria-label="Send your idea"
-                  disabled={!prompt.trim() || busy}
-                >
-                  {busy ? <span className="loading-stroke" /> : <Send />}
-                </button>
-              </div>
-            </form>
-            {error && <ErrorNotice message={error} />}
-            <div className="marketing-suggestions">
-              {['I have an idea', 'Build a website', 'Surprise me'].map((label, i) => (
-                <button
-                  key={label}
-                  disabled={busy}
-                  onClick={() =>
-                    void onStart(
-                      i === 0
-                        ? 'Help me turn my idea into a clear product brief. Ask me one focused question at a time.'
-                        : examples[i === 1 ? 0 : Math.floor(Math.random() * examples.length)]
-                            .prompt,
-                    )
-                  }
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-            <p className="marketing-builder-note">
-              Sign in to start. Your original idea comes with you.
-            </p>
-          </div>
-        </section>
-        <ProductDemo busy={busy} onStart={onStart} />
-        <section id="solutions" className="marketing-briefs marketing-container" data-section>
-          <header data-reveal>
-            <div>
-              <p className="marketing-caption">Start somewhere specific.</p>
-              <h2>
-                A few words can be
-                <br />a useful beginning.
-              </h2>
-            </div>
-            <p>Bring your own idea, or use one of these briefs to begin a real project.</p>
-          </header>
-          <div className="brief-workspace" data-reveal>
-            <div className="brief-tabs" role="tablist" aria-label="Project briefs">
-              {examples.map((item, i) => (
-                <button
-                  key={item.label}
-                  id={'brief-tab-' + i}
-                  role="tab"
-                  aria-selected={i === selected}
-                  aria-controls="selected-brief"
-                  tabIndex={i === selected ? 0 : -1}
-                  onClick={() => setSelected(i)}
-                  onKeyDown={(e) => {
-                    if (['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) {
-                      e.preventDefault();
-                      const next =
-                        e.key === 'Home'
-                          ? 0
-                          : e.key === 'End'
-                            ? examples.length - 1
-                            : (selected + (e.key === 'ArrowRight' ? 1 : -1) + examples.length) %
-                              examples.length;
-                      setSelected(next);
-                      document.getElementById('brief-tab-' + next)?.focus();
-                    }
-                  }}
-                >
-                  {item.label}
-                </button>
-              ))}
-            </div>
-            <div
-              className="selected-brief"
-              id="selected-brief"
-              role="tabpanel"
-              aria-labelledby={'brief-tab-' + selected}
-            >
-              <p>{examples[selected].prompt}</p>
-              <div>
-                <span>{examples[selected].detail}</span>
-                <button
-                  className="button primary"
-                  disabled={busy}
-                  onClick={() => void onStart(examples[selected].prompt, examples[selected].kind)}
-                >
-                  Use this brief
-                </button>
-              </div>
-            </div>
-          </div>
-        </section>
-        <section className="marketing-capabilities marketing-container" data-section>
-          <div data-reveal>
-            <h2>
-              Less switching.
-              <br />
-              More making.
-            </h2>
-            <p>Discuss the idea, build the first version, and prepare what comes next.</p>
-          </div>
-          <ul data-reveal>
-            {[
-              [Code2, 'Software and source', 'Websites, applications, APIs, and editable code.'],
-              [FileText, 'Writing and analysis', 'Project briefs, documents, and CSV summaries.'],
-              [
-                Workflow,
-                'Tools and workflows',
-                'Project search, content drafts, and supported account connections.',
-              ],
-              [Globe2, 'Creative work', 'Images and short videos, saved with their prompts.'],
-            ].map(([Icon, title, body]: any) => (
-              <li key={title}>
-                <Icon />
-                <div>
-                  <h3>{title}</h3>
-                  <p>{body}</p>
-                </div>
-              </li>
+          </form>
+          {error && <ErrorNotice message={error} />}
+          <div className="marketing-suggestions" aria-label="Starter prompts" role="group">
+            {examples.map(({ label, prompt, icon: Icon, kind }) => (
+              <button key={label} disabled={busy} onClick={() => void onStart(prompt, kind)}>
+                <Icon aria-hidden="true" />
+                {label}
+              </button>
             ))}
-          </ul>
-        </section>
-        <section id="resources" className="marketing-resources marketing-container" data-section>
-          <div data-reveal>
-            <p className="marketing-caption">Before you begin.</p>
-            <h2>Good questions.</h2>
           </div>
-          <div className="marketing-faq" data-reveal>
-            {[
-              {
-                q: 'What happens when I send an idea?',
-                a: 'Sign in or create an account. Your brief becomes a project, and Runly starts the agent when generation is available and your account has enough credits. Your brief stays saved if the run cannot begin.',
-              },
-              {
-                q: 'Can I work on the files myself?',
-                a: 'Yes. You can edit project source files, preview self-contained HTML and Markdown, and export a ZIP of the project. Your conversations and saved files remain available when credits run out.',
-              },
-              {
-                q: 'How does command execution work?',
-                a: 'You explicitly allow commands for a build run. They execute in an isolated sandbox, with the actual results shown in the activity timeline. Runly does not run commands on your computer.',
-              },
-              {
-                q: 'Can Runly publish to my social accounts?',
-                a: 'Supported account connections use official authorization. You can prepare drafts and explicitly publish or schedule supported posts when the account and permissions allow it. Account availability is shown in Connect.',
-              },
-            ].map((item) => (
-              <details key={item.q}>
-                <summary>
-                  {item.q}
-                  <Plus />
-                </summary>
-                <p>{item.a}</p>
+          <p id="start-note">Your prompt comes with you when you sign in.</p>
+        </div>
+      </div>
+    </main>
+  );
+}
+
+function InfoPage({ pathname }: { pathname: string }) {
+  const title = pages.find(([, path]) => path === pathname)?.[0];
+  return (
+    <main className="marketing-info" id="public-content">
+      <header data-landing-enter>
+        <h1>{title}</h1>
+        <p>
+          {pathname === '/product'
+            ? 'Start with a brief and keep the conversation, source files, and subsequent revisions together.'
+            : pathname === '/pricing'
+              ? 'Runly shows the credit cost before you start a run.'
+              : 'What to expect when you start building with Runly.'}
+        </p>
+      </header>
+      <div className="marketing-info-body" data-landing-enter>
+        {pathname === '/product' && (
+          <ul className="marketing-feature-list">
+            <li>
+              <strong>Build software</strong>
+              <p>Create websites, applications, and APIs with editable source files.</p>
+            </li>
+            <li>
+              <strong>Work through an idea</strong>
+              <p>Draft briefs, review documents, and turn spreadsheets into readable summaries.</p>
+            </li>
+            <li>
+              <strong>Organize the work</strong>
+              <p>Keep related chats, instructions, and reference files together in a project.</p>
+            </li>
+            <li>
+              <strong>Prepare content</strong>
+              <p>
+                Generate and save images and short videos where available, or prepare drafts for
+                connected accounts.
+              </p>
+            </li>
+          </ul>
+        )}
+        {pathname === '/resources' && (
+          <div className="marketing-faq">
+            {questions.map(([question, answer]) => (
+              <details key={question}>
+                <summary>{question}</summary>
+                <p>{answer}</p>
               </details>
             ))}
           </div>
-        </section>
-        <section id="pricing" className="marketing-pricing marketing-container" data-section>
-          <div data-reveal>
-            <p className="marketing-caption">Know what a run uses.</p>
-            <h2>
-              Your workspace.
-              <br />A clear cost for each run.
-            </h2>
-            <p>
-              Create projects, keep conversations, and work with your files. Generation uses
-              credits, with the cost shown before you send.
-            </p>
-            <button className="button primary" disabled={busy} onClick={() => void onStart()}>
-              Create your workspace
-            </button>
-          </div>
-          <div className="marketing-credit-list" data-reveal>
-            {[
-              ['chat', 'Conversation', 'One model response'],
-              ['agent', 'Build', 'Up to 12 agent steps'],
-              ['image', 'Image', 'One generated or edited image'],
-              ['video', 'Video', 'One short video'],
-            ].map(([id, label, detail]) => (
-              <div key={id}>
-                <span>
-                  {label}
-                  <small>{detail}</small>
-                </span>
-                <strong>
-                  {costs ? costs[id] : '—'}
-                  <small>credits</small>
-                </strong>
-              </div>
-            ))}
-            <p>Subscription options and your credit history are available in the workspace.</p>
-          </div>
-        </section>
-        <section className="marketing-closing marketing-container" data-section>
-          <p data-reveal>
-            There’s something
-            <br />
-            you’ve been meaning to make.
-          </p>
-          <button
-            className="button primary"
-            data-reveal
-            disabled={busy}
-            onClick={() => {
-              input.current?.focus();
-              input.current?.scrollIntoView({
-                behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth',
-                block: 'center',
-              });
-            }}
-          >
-            Start with a conversation
-          </button>
-        </section>
-      </main>
-      <footer className="marketing-footer marketing-container">
-        <Link className="brand" to="/" aria-label="Runly home">
-          <Mark />
-          <span>Runly</span>
+        )}
+        {pathname === '/pricing' && <CreditRates />}
+        <Link className="button primary" to="/">
+          Try Runly
         </Link>
-        <p>A place to think. A way to build.</p>
-        <nav aria-label="Footer navigation">
-          <a href="#product">Product</a>
-          <a href="#resources">Resources</a>
-          <a href="#pricing">Pricing</a>
-          <button onClick={onLogin}>Log in</button>
-        </nav>
-        <small>© {new Date().getFullYear()} Runly</small>
-      </footer>
-    </div>
+      </div>
+    </main>
+  );
+}
+
+function CreditRates() {
+  const [costs, setCosts] = useState<Record<string, number> | null>(null);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    let current = true;
+    api('/public/config')
+      .then((c) => {
+        if (current) setCosts(c.operationCredits);
+      })
+      .catch(() => {
+        if (current) setFailed(true);
+      });
+    return () => {
+      current = false;
+    };
+  }, []);
+  return (
+    <>
+      {failed ? (
+        <ErrorNotice message="Credit rates are unavailable. You can check the cost before sending a prompt in the workspace." />
+      ) : costs ? (
+        <dl className="marketing-credit-list">
+          {[
+            ['chat', 'Conversation'],
+            ['agent', 'Build'],
+            ['image', 'Image'],
+            ['video', 'Video'],
+          ].map(([id, label]) => (
+            <div key={id}>
+              <dt>{label}</dt>
+              <dd>{costs[id]} credits</dd>
+            </div>
+          ))}
+        </dl>
+      ) : (
+        <p role="status">Loading credit rates…</p>
+      )}
+      <p>See subscriptions and credit history in Usage &amp; billing after you sign in.</p>
+    </>
   );
 }

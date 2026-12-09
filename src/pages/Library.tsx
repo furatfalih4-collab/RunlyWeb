@@ -272,12 +272,12 @@ export function TemplateGallery({ compact = false }: { compact?: boolean }) {
             onClick={async () => {
               setBusy(t.id);
               try {
-                const p = await post<Project>('/projects', {
+                const p = await post<Project & { chatId: string }>('/projects', {
                   name: t.name,
                   kind: t.kind,
                   templateId: t.id,
                 });
-                navigate('/project/' + p.id);
+                navigate('/chat/' + p.chatId);
               } catch (e) {
                 setError((e as Error).message);
               } finally {
@@ -608,7 +608,8 @@ export function Studio() {
                   kind: type,
                   description: prompt,
                 });
-                navigate('/project/' + p.id);
+                const c = await post('/chats', { projectId: p.id, kind: type, name: p.name });
+                navigate('/chat/' + c.id, { state: { draft: prompt } });
               } catch (e) {
                 setError((e as Error).message);
               } finally {

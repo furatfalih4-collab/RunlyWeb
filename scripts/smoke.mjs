@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process';
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { createServer } from 'node:net';
@@ -19,6 +19,7 @@ const child = spawn(process.execPath, ['dist/server/index.js'], {
     NODE_ENV: 'test',
     LOCAL_MODE: 'false',
     AUTH_BACKEND: 'local',
+    APP_ORIGIN: 'http://127.0.0.1:' + port,
     PORT: String(port),
     DATABASE_PATH: join(folder, 'runly.db'),
     MEDIA_PATH: join(folder, 'media'),
@@ -71,7 +72,7 @@ try {
     await fetch(origin + '/api/projects/' + project.id + '/files', { headers: { cookie } })
   ).json();
   assert.equal(files[0].path, 'index.html');
-  const preview = await fetch(origin + '/api/projects/' + project.id + '/preview', {
+  const preview = await fetch(origin + '/api/chats/' + project.chatId + '/preview', {
     headers: { cookie },
   });
   assert.equal(preview.status, 200);
@@ -102,29 +103,187 @@ try {
     const { chromium } = await import('playwright');
     const browser = await chromium.launch({ channel: process.env.PLAYWRIGHT_CHANNEL });
     try {
-      const context = await browser.newContext({ acceptDownloads: true, reducedMotion: 'reduce' });
+      const context = await browser.newContext({ reducedMotion: 'reduce' });
       const page = await context.newPage();
+      const signInRequests = [];
+      page.on('response', (response) => {
+        if (
+          /^\/api\/(auth\/login|session|config|projects\/start)$/.test(
+            new URL(response.url()).pathname,
+          )
+        ) {
+          signInRequests.push([
+            response.request().method(),
+            new URL(response.url()).pathname,
+            response.status(),
+          ]);
+        }
+      });
       await page.goto(origin);
-      const demo = page.locator('#product');
-      const title = 'Piñon & <Ash> "Studio"';
-      await demo.getByLabel('Page headline').fill(title);
-      await demo.getByRole('button', { name: 'Apply headline' }).click();
-      await demo.getByRole('button', { name: 'Ink' }).click();
-      const preview = demo.frameLocator('iframe').getByRole('heading', { name: title });
-      assert.equal(await preview.textContent(), title);
-      await demo.getByRole('button', { name: 'Source' }).click();
-      const source = await demo.locator('pre code').textContent();
-      const [download] = await Promise.all([
-        page.waitForEvent('download', { timeout: 10000 }),
-        demo.getByRole('link', { name: 'Download index.html' }).click(),
-      ]);
-      assert.equal(download.suggestedFilename(), 'index.html');
-      assert.equal(await download.failure(), null);
-      const path = join(folder, 'index.html');
-      await download.saveAs(path);
-      assert.equal(await readFile(path, 'utf8'), source);
-      assert.match(source, /background: #1e1e1c/);
-      console.log('Chromium downloaded index.html and its bytes match the edited demo source.');
+      const prompt = page.getByLabel('Describe your idea');
+      await prompt.waitFor();
+      assert.equal(await page.locator('iframe').count(), 0);
+      for (const [width, height] of [
+        [1366, 768],
+        [390, 844],
+        [320, 568],
+      ]) {
+        await page.setViewportSize({ width, height });
+        assert.ok(
+          await page
+            .locator('html')
+            .evaluate(
+              (el) =>
+                el.scrollWidth <= el.clientWidth + 1 && el.scrollHeight <= el.clientHeight + 1,
+            ),
+          'Landing page overflow at ' + width + ' × ' + height,
+        );
+      }
+      await page
+        .getByRole('link', { name: 'Pricing', exact: true })
+        .filter({ visible: true })
+        .click();
+      await page.getByRole('heading', { name: 'Pricing', exact: true }).waitFor();
+      await page
+        .getByText(publicConfig.operationCredits.agent + ' credits', { exact: true })
+        .first()
+        .waitFor();
+      await page.getByRole('link', { name: 'Runly home', exact: true }).click();
+      const brief = 'Build a page for a bookshop';
+      await prompt.fill(brief);
+      await prompt.press('Shift+Enter');
+      await prompt.pressSequentially('Show opening hours.');
+      await prompt.press('Enter');
+      await page.waitForURL(origin + '/signup');
+      assert.equal(
+        await page.evaluate(() => JSON.parse(sessionStorage.getItem('runly.pending-build')).prompt),
+        brief + '\nShow opening hours.',
+      );
+      await page.getByRole('link', { name: 'Sign in', exact: true }).click();
+      await page.waitForURL(origin + '/login');
+      await page.getByRole('heading', { name: 'Welcome back.', exact: true }).waitFor();
+      await page.getByLabel('Email address').fill('smoke@example.test');
+      await page.getByLabel('Password').fill('Runly smoke test password');
+      await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+      try {
+        await page.waitForURL('**/chat/*', { timeout: 10000 });
+        await page.getByRole('heading', { name: brief, exact: true }).waitFor({ timeout: 6000 });
+      } catch (error) {
+        const notice = await page.locator('.error-notice,.toast').allTextContents();
+        const headings = await page.getByRole('heading').allTextContents();
+        throw new Error(
+          'Prompt handoff stopped at ' +
+            new URL(page.url()).pathname +
+            ': ' +
+            JSON.stringify({ requests: signInRequests, notice, headings }),
+          { cause: error },
+        );
+      }
+      console.log(
+        'Chromium verified the compact landing page, live pricing, and prompt handoff through sign-in.',
+      );
+      await page.setViewportSize({ width: 1366, height: 900 });
+      await page.getByRole('link', { name: 'Feedback', exact: true }).click();
+      await page.getByLabel('Title', { exact: true }).fill('Export selected files');
+      await page
+        .getByLabel('Details', { exact: true })
+        .fill('Allow selecting files before exporting a project.');
+      await page.getByRole('button', { name: 'Post feedback' }).click();
+      await page.getByRole('heading', { name: 'Export selected files' }).waitFor();
+      await page.getByRole('button', { name: 'Vote for Export selected files, 0 votes' }).click();
+      await page
+        .getByRole('button', { name: 'Vote for Export selected files, 1 vote', pressed: true })
+        .waitFor();
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.getByRole('button', { name: 'Search', exact: true }).waitFor();
+      assert.ok(
+        await page.locator('html').evaluate((node) => node.scrollWidth <= node.clientWidth),
+      );
+      console.log('Chromium verified signed-in feedback posting, voting, and mobile width.');
+      await page.setViewportSize({ width: 1366, height: 900 });
+      await page.getByRole('link', { name: 'Projects', exact: true }).click();
+      const createProject = async (name) => {
+        await page.getByRole('button', { name: 'New project', exact: true }).click();
+        await page.getByLabel('Project name', { exact: true }).fill(name);
+        await page.getByRole('radio', { name: 'book' }).check();
+        await page.getByLabel(/Project instructions/).fill('Answer in short paragraphs.');
+        await page.getByRole('button', { name: 'Create project', exact: true }).click();
+        await page.getByRole('heading', { name, exact: true }).waitFor();
+        await page.getByRole('heading', { name: 'No conversations yet' }).waitFor();
+        return page.url();
+      };
+      const sourceProject = await createProject('Studio notes');
+      await page.getByLabel('Project options', { exact: true }).click();
+      await page.getByRole('button', { name: 'Project settings', exact: true }).click();
+      await page.getByLabel(/Project instructions/).fill('Answer with one concrete example.');
+      await page.getByRole('button', { name: 'Save changes' }).click();
+      await page.getByRole('status').filter({ hasText: 'Project settings saved' }).waitFor();
+      await page.getByRole('button', { name: 'Knowledge 0' }).click();
+      await page.getByLabel('Choose a knowledge file').setInputFiles({
+        name: 'brief.md',
+        mimeType: 'text/markdown',
+        buffer: Buffer.from('Launch on Monday.'),
+      });
+      await page.getByRole('button', { name: 'Upload file' }).click();
+      await page.getByRole('link', { name: /^brief\.md/ }).waitFor();
+      await page.getByRole('button', { name: 'Conversations', exact: true }).click();
+      const openNewChat = () =>
+        page.locator('.projects-heading').getByRole('button', { name: 'New chat' }).click();
+      await openNewChat();
+      await page.waitForURL('**/chat/*');
+      await page.getByRole('heading', { name: 'New conversation', exact: true }).waitFor();
+      assert.equal(await page.locator('.preview-toolbar').count(), 0);
+      const firstChat = page.url();
+      await page.getByLabel('Conversation options', { exact: true }).click();
+      await page.getByRole('link', { name: 'Project knowledge', exact: true }).click();
+      await page.getByRole('link', { name: /^brief\.md/ }).waitFor();
+      await page.getByRole('button', { name: 'Conversations', exact: true }).click();
+      await page.getByLabel('Options for New conversation').click();
+      await page.getByRole('button', { name: 'Rename chat', exact: true }).click();
+      await page.getByLabel('Chat name').fill('Launch research');
+      await page.getByRole('button', { name: 'Save name' }).click();
+      await page.getByLabel('Options for Launch research').click();
+      await page.getByRole('button', { name: 'Pin chat', exact: true }).click();
+      await openNewChat();
+      await page.waitForURL((url) => url.pathname.startsWith('/chat/') && url.href !== firstChat);
+      await page.locator('.project-chat-parent').click();
+      await page.getByLabel('Search conversations in this project').fill('Launch research');
+      await page
+        .locator('.project-rows')
+        .getByRole('link', { name: /Launch research/ })
+        .waitFor();
+      assert.equal(await page.locator('.project-rows li').count(), 1);
+      await page
+        .locator('.project-rows')
+        .getByRole('link', { name: /Launch research/ })
+        .click();
+      await page.waitForURL(firstChat);
+      await page.locator('.project-chat-parent').click();
+      if (process.env.PROJECTS_SMOKE_SCREENSHOT) {
+        const toast = page.getByRole('button', { name: 'Dismiss notification' });
+        if (await toast.isVisible()) await toast.click();
+        await page.screenshot({ path: process.env.PROJECTS_SMOKE_SCREENSHOT });
+      }
+      await page.getByRole('link', { name: 'All projects' }).click();
+      const targetProject = await createProject('Launch archive');
+      await page.goto(sourceProject);
+      await page.getByLabel('Options for Launch research').click();
+      await page.getByRole('button', { name: 'Move to project', exact: true }).click();
+      await page.getByLabel('Destination project').selectOption({ label: 'Launch archive' });
+      await page.getByRole('button', { name: 'Move chat', exact: true }).click();
+      await page.getByRole('status').filter({ hasText: 'Conversation moved' }).waitFor();
+      await page.goto(targetProject);
+      await page.getByLabel('Options for Launch research').click();
+      await page.getByRole('button', { name: 'Delete chat', exact: true }).click();
+      await page.getByRole('button', { name: 'Delete chat', exact: true }).click();
+      await page.getByRole('heading', { name: 'No conversations yet' }).waitFor();
+      await page.setViewportSize({ width: 390, height: 844 });
+      assert.ok(
+        await page.locator('html').evaluate((node) => node.scrollWidth <= node.clientWidth),
+      );
+      console.log(
+        'Chromium verified project creation, shared upload, independent chat routes, search, pin, move, and deletion.',
+      );
     } finally {
       await browser.close();
     }

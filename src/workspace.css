@@ -66,7 +66,7 @@
   z-index: 25;
   animation: menu-entrance var(--motion-normal) var(--ease);
 }
-.workspace-menu > div > button {
+.workspace-menu > div > :is(button, a) {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -77,7 +77,7 @@
   border-radius: 5px;
   color: var(--secondary);
 }
-.workspace-menu > div > button:hover {
+.workspace-menu > div > :is(button, a):hover {
   background: var(--raised);
   color: var(--text);
 }
@@ -86,6 +86,7 @@
   height: 15px;
 }
 .preview-toolbar {
+  container-type: inline-size;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -151,8 +152,8 @@
   background: transparent;
   border: 0;
   border-radius: 6px;
-  padding: 8px 4px 8px 26px;
-  width: 92px;
+  padding: 8px 0 8px 25px;
+  width: 94px;
   color: var(--secondary);
 }
 .workbench {
@@ -268,7 +269,7 @@
   position: relative;
   cursor: pointer;
   color: var(--muted);
-  margin-bottom: 12px;
+  margin: 0;
 }
 .text-attachment input {
   position: absolute;
@@ -281,8 +282,8 @@
 .run-composer > textarea {
   display: block;
   width: 100%;
-  min-height: 72px;
-  max-height: 200px;
+  min-height: 24px;
+  max-height: 180px;
   resize: none;
   border: 0;
   outline: none !important;
@@ -314,24 +315,6 @@
 }
 .run-controls .select-wrap > svg {
   right: 4px;
-}
-.run-controls > .button.primary {
-  width: 32px;
-  height: 32px;
-  min-height: 32px;
-  padding: 0;
-  border-radius: 50%;
-  background: var(--button);
-  color: var(--button-text);
-}
-.run-controls > .button svg {
-  width: 14px;
-  height: 14px;
-}
-.run-controls > .button:not(.primary) {
-  font-size: 11px;
-  padding: 6px 10px;
-  min-height: 32px;
 }
 .execution-permission {
   display: flex;
@@ -600,9 +583,6 @@
   .preview-tools {
     gap: 0;
   }
-  .device-control select {
-    width: 70px;
-  }
   .run-composer {
     margin: 12px 16px 16px;
   }
@@ -742,5 +722,42 @@
   }
   .workspace-menu > div {
     min-width: 180px;
+  }
+}
+
+@container (max-width: 350px) {
+  .preview-modes > button svg {
+    flex: none;
+  }
+  .preview-modes > button {
+    padding-inline: 6px;
+    gap: 4px;
+  }
+  .device-control {
+    width: 32px;
+    height: 32px;
+    border-radius: 6px;
+  }
+  .device-control > svg {
+    left: 9px;
+  }
+  .device-control:focus-within {
+    outline: 2px solid var(--text);
+    outline-offset: -2px;
+  }
+  .device-control select {
+    opacity: 0;
+    width: 100%;
+    height: 100%;
+    cursor: pointer;
+  }
+}
+@container (max-width: 275px) {
+  .preview-modes > button {
+    justify-content: center;
+    min-width: 30px;
+  }
+  .preview-modes > button span {
+    display: none;
   }
 }

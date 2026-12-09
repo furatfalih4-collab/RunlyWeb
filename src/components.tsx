@@ -1,6 +1,6 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import { X, Check, ChevronDown, Clock, CircleAlert } from 'lucide-react';
-import { gsap } from 'gsap';
+
 export function Mark({ large = false }: { large?: boolean }) {
   return <img className={'mark' + (large ? ' large' : '')} src="/brand/mark.png" alt="" />;
 }
@@ -51,16 +51,7 @@ export function Modal({
   useEffect(() => {
     const dialog = ref.current;
     dialog?.showModal();
-    const tween =
-      dialog && !matchMedia('(prefers-reduced-motion:reduce)').matches
-        ? gsap.fromTo(
-            dialog,
-            { opacity: 0, y: 12, scale: 0.99 },
-            { opacity: 1, y: 0, scale: 1, duration: 0.25, ease: 'power2.out', clearProps: 'all' },
-          )
-        : null;
     return () => {
-      tween?.kill();
       dialog?.close();
     };
   }, []);

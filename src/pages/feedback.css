@@ -1,0 +1,76 @@
+.feedback-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.7fr) minmax(15rem, 1fr);
+  gap: clamp(24px, 5vw, 68px);
+  align-items: start;
+}
+.feedback-layout h2 {
+  font-size: 19px;
+  margin: 0 0 18px;
+}
+.feedback-search {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: end;
+}
+.feedback-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 14px 0 22px;
+}
+.feedback-items {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 16px;
+}
+.feedback-items li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 12px;
+  padding: 18px 0;
+  border-top: 1px solid var(--line);
+}
+.feedback-items h3 {
+  margin: 4px 0 8px;
+  font-size: 16px;
+  overflow-wrap: anywhere;
+}
+.feedback-category,
+.feedback-description,
+.feedback-submit p,
+.feedback-message {
+  color: var(--secondary);
+  font-size: 13px;
+}
+.feedback-description {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.6;
+}
+.feedback-submit form {
+  display: grid;
+  gap: 16px;
+  margin: 22px 0 14px;
+}
+.feedback-submit :is(input, textarea, select),
+.feedback-search input {
+  width: 100%;
+}
+.feedback-submit button {
+  justify-self: start;
+}
+.feedback-status:empty {
+  margin: 0;
+}
+@media (max-width: 840px) {
+  .feedback-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .feedback-submit {
+    border-top: 1px solid var(--line);
+    padding-top: 22px;
+  }
+}

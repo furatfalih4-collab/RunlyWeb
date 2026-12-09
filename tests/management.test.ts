@@ -1,0 +1,176 @@
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import request from 'supertest';
+import { randomBytes } from 'node:crypto';
+Object.assign(process.env, {
+  DATABASE_PATH: ':memory:',
+  AUTH_BACKEND: 'local',
+  LOCAL_MODE: 'false',
+  TOKEN_ENCRYPTION_KEY: randomBytes(32).toString('base64'),
+  INITIAL_CREDITS: '250',
+});
+delete process.env.OPENAI_API_KEY;
+const { app } = await import('../server/app.js');
+const { run, db, one } = await import('../server/db.js');
+const { credential, policy } = await import('../server/policy.js');
+const admin = request.agent(app),
+  member = request.agent(app),
+  route = '/api/admin/management';
+const identity = {
+  name: 'Reader',
+  email: 'reader@example.test',
+  password: 'long-enough-test-password',
+};
+let uid: string, projectId: string, chatId: string;
+const change = (body: object) => admin.post(route).send(body);
+before(async () => {
+  const a = (
+    await admin
+      .post('/api/auth/register')
+      .send({ ...identity, email: 'owner@example.test' })
+      .expect(201)
+  ).body;
+  run("UPDATE users SET role='admin' WHERE id=?", a.id);
+  uid = (await member.post('/api/auth/register').send(identity).expect(201)).body.id;
+  projectId = (await member.post('/api/projects').send({ name: 'Design', kind: 'app' })).body.id;
+  chatId = (await member.post('/api/chats').send({ projectId })).body.id;
+});
+after(() => db.close());
+test('administration is server restricted and cannot mint local sessions outside local mode', async () => {
+  await member.get(route).expect(403);
+  await member.post(route).send({ action: 'revoke', id: uid }).expect(403);
+  await member.post('/api/auth/local').send({}).expect(404);
+  await member.get('/api/admin/subscription/' + uid).expect(403);
+  await admin.get('/api/admin/subscription/' + uid).expect(409);
+  await change({ action: 'account', id: uid, role: 'admin', suspended: false, limit: 0 }).expect(
+    400,
+  );
+});
+test('preview and source stay bound to their chat, including after moving it', async () => {
+  const c = '/api/chats/' + chatId,
+    other = (await member.post('/api/chats').send({ projectId })).body.id;
+  await member
+    .put(c + '/files')
+    .send({ path: 'index.html', content: '<h1>Chat only</h1>' })
+    .expect(200);
+  await member.get('/api/projects/' + projectId + '/preview').expect(404);
+  await member
+    .post('/api/projects/' + projectId + '/jobs')
+    .send({ kind: 'agent', prompt: 'build' })
+    .expect(409);
+  await member.get('/api/chats/' + other + '/preview').expect(404);
+  assert.deepEqual((await member.get('/api/chats/' + other + '/files')).body, []);
+  await admin.get(c + '/files').expect(404);
+  const destination = (await member.post('/api/projects').send({ kind: 'app', name: 'Moved' })).body
+    .id;
+  await member
+    .post(c + '/move')
+    .send({ projectId: destination })
+    .expect(200);
+  await member.get(c + '/preview').expect(200, /<h1>Chat only/);
+  for (const archived of [true, false]) {
+    await change({ action: 'archive', kind: 'chat', id: chatId, archived }).expect(200);
+    assert.equal((await member.get(c)).body.archived, Number(archived));
+  }
+});
+test('model access, encrypted key rotation and credit caps are enforced without exposing credentials', async () => {
+  const secret = randomBytes(20).toString('hex');
+  const key = { action: 'credential', provider: 'openai' };
+  await change({ ...key, secret }).expect(200);
+  assert.equal(credential('OPENAI_API_KEY'), secret);
+  const { selectModel } = await import('../server/registry.js');
+  await change({ action: 'route', kind: 'chat', id: 'deep' }).expect(400);
+  await change({ action: 'route', kind: 'chat', id: 'balanced' }).expect(200);
+  assert.equal(selectModel().id, 'balanced');
+  for (const response of [
+    await admin.get(route),
+    await member.get('/api/config'),
+    await admin.get('/api/admin'),
+  ])
+    assert.ok(!response.text.includes(secret));
+  assert.ok(!one('SELECT ciphertext FROM provider_secrets')!.ciphertext.includes(secret));
+  const job = () =>
+    member
+      .post('/api/chats/' + chatId + '/jobs')
+      .send({ kind: 'chat', prompt: 'test', config: { model: 'quick' } });
+  await change({ action: 'model', id: 'quick', enabled: false }).expect(200);
+  await job().expect(503);
+  await change({ action: 'model', id: 'quick', enabled: true }).expect(200);
+  await change({ action: 'account', id: uid, suspended: false, limit: 0 }).expect(200);
+  await job().expect(429);
+  assert.equal(one('SELECT credits FROM users WHERE id=?', uid)!.credits, 250);
+  await change({ ...key, secret: null }).expect(200);
+  assert.equal(credential('OPENAI_API_KEY'), undefined);
+  assert.ok(one("SELECT * FROM audit WHERE action='admin.credential.remove'"));
+});
+test('flags, registration and maintenance gate member actions while retaining admin recovery', async () => {
+  const saved = policy();
+  await change({
+    action: 'system',
+    policy: {
+      ...saved,
+      builds: false,
+      media: false,
+      registration: false,
+      announcement: 'Maintenance soon',
+    },
+  }).expect(200);
+  await member.post('/api/auth/register').send(identity).expect(403);
+  for (const kind of ['agent', 'image'])
+    await member
+      .post('/api/chats/' + chatId + '/jobs')
+      .send({ kind, prompt: 'test' })
+      .expect(403);
+  assert.equal((await member.get('/api/config')).body.announcement, 'Maintenance soon');
+  await change({ action: 'system', policy: { ...saved, maintenance: true } }).expect(200);
+  await member.get('/api/chats').expect(503);
+  await admin.get(route).expect(200);
+  await change({ action: 'system', policy: saved }).expect(200);
+  await member.get('/api/chats').expect(200);
+});
+test('suspension and revocation void old sessions, restoration requires a fresh login', async () => {
+  const login = () => member.post('/api/auth/login').send(identity);
+  for (const suspended of [true, false]) {
+    await change({ action: 'account', id: uid, suspended, limit: null }).expect(200);
+    await member.get('/api/projects').expect(401);
+    await login().expect(suspended ? 403 : 200);
+  }
+  await change({ action: 'revoke', id: uid }).expect(200);
+  await member.get('/api/projects').expect(401);
+  await login().expect(200);
+  await member.post('/api/auth/logout').send({}).expect(200);
+  assert.equal((await member.get('/api/session')).body.user, null);
+});
+
+test('Stripe renewal controls scope changes to the linked Studio subscription and record confirmations', async (t) => {
+  const { stripeClient } = await import('../server/billing.js');
+  process.env.STRIPE_SECRET_KEY = 'sk_test_placeholder';
+  process.env.STRIPE_STUDIO_PRICE_ID = 'price_test';
+  run("UPDATE users SET stripe_customer='cus_test' WHERE id=?", uid);
+  const prototype = Object.getPrototypeOf(stripeClient().subscriptions);
+  let cancelled = false;
+  t.mock.method(
+    prototype,
+    'list',
+    async ({ customer, price }: { customer: string; price: string }) => {
+      assert.equal(customer, 'cus_test');
+      assert.equal(price, 'price_test');
+      return { data: [{ id: 'sub_test', cancel_at_period_end: cancelled, status: 'active' }] };
+    },
+  );
+  t.mock.method(prototype, 'update', async (id: string, b: { cancel_at_period_end: boolean }) => {
+    assert.equal(id, 'sub_test');
+    cancelled = b.cancel_at_period_end;
+    return { cancel_at_period_end: cancelled };
+  });
+  const path = '/api/admin/subscription/' + uid;
+  for (const cancel of [true, false]) {
+    await admin.post(path).send({ cancel }).expect(200);
+    assert.equal((await admin.get(path)).body.cancelling, cancel);
+    await admin.post(path).send({ cancel }).expect(409);
+  }
+  assert.equal(
+    one("SELECT count(*) n FROM audit WHERE action LIKE 'admin.billing.%.confirmed'")!.n,
+    2,
+  );
+});
