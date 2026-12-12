@@ -33,24 +33,12 @@ function Signature({ paused }: { paused: boolean }) {
     </span>
   );
 }
-export function Invitation({
-  plain,
-  day,
-  paused,
-  still,
-  tour,
-}: {
-  plain: boolean;
-  day: boolean;
-  paused: boolean;
-  still: boolean;
-  tour: () => void;
-}) {
+export function Invitation({ paused, tour }: { paused: boolean; tour: () => void }) {
   const navigate = useNavigate();
   return (
     <div className="invitation">
       <div className="invite-copy">
-        <SkyMark plain={plain} still={still} day={day} />
+        <SkyMark />
         <h1 aria-label="What will you build with Runly?">
           What will you build{' '}
           <span className="with-name">

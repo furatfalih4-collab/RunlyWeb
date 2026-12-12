@@ -258,11 +258,13 @@ async function runWorkspace() {
         'Supabase registration',
       );
       assert.equal((await pending.json()).verificationRequired, true);
-      expect(
+      const unconfirmed = expect(
         await call(origin, '/api/auth/login', { method: 'POST', body: { email, password } }),
-        401,
+        202,
         'Unconfirmed sign-in',
       );
+      assert.equal((await unconfirmed.json()).verificationRequired, true);
+      assert.equal(unconfirmed.headers.get('set-cookie'), null);
       await confirmLocalSignup(email);
     }
     const { user, headers } = await login(origin, email, password);

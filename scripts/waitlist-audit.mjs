@@ -133,8 +133,29 @@ try {
     );
   }
   assert.equal(await button('Focus timer').count(), 0);
-  await button('Blow the clouds').click();
-  await page.locator('.cloud-sign canvas.gust').waitFor();
+  const clouds = page.locator('.cloud-layer');
+  const drift = () =>
+    clouds.evaluateAll((nodes) => nodes.map((el) => getComputedStyle(el).transform));
+  const early = await drift();
+  await page.waitForTimeout(650);
+  const later = await drift();
+  assert.equal(later.length, 4);
+  assert.ok(early.every((value, i) => value !== later[i]));
+  await page.mouse.move(80, 610);
+  await page.waitForTimeout(90);
+  assert.ok(
+    await clouds.evaluateAll((nodes) =>
+      nodes.every((el) => getComputedStyle(el).translate === 'none'),
+    ),
+  );
+  const mark = page.locator('.sky-signature');
+  const markBox = await mark.boundingBox();
+  await page.mouse.move(markBox.x + 16, markBox.y + 16);
+  await page.mouse.down();
+  await page.mouse.up();
+  await page.waitForTimeout(350);
+  assert.deepEqual(await mark.boundingBox(), markBox);
+  assert.equal(await page.locator('.invitation canvas').count(), 0);
   if (await page.locator('.holiday-bar').count()) {
     await page.locator('.holiday-bar').click();
     await page.locator('dialog [data-avatar=evergreen]').waitFor();
@@ -192,8 +213,8 @@ try {
   const before = await starPosition();
   await page.waitForTimeout(450);
   await shot('night');
-  await button('Scatter the stars').click();
-  await page.locator('.cloud-sign canvas.gust').waitFor();
+  await mark.waitFor();
+  assert.equal(await mark.evaluate((el) => getComputedStyle(el).transform), 'none');
   await checkButton(page.locator('.night-primary'));
   await checkButton(page.locator('.night-pill'));
   assert.notEqual(await starPosition(), before);
@@ -455,6 +476,34 @@ try {
   await page.locator('dialog .consent-line').waitFor();
   await page.keyboard.press('Escape');
   await page.locator('dialog').waitFor({ state: 'detached' });
+  // Exercise the unconfirmed state without contacting a mail provider.
+  const pending = (route) =>
+    route.fulfill({
+      status: 202,
+      json: { verificationRequired: true, resendToken: 'pending-signup' },
+    });
+  await page.route('**/api/auth/login', pending);
+  await page.route('**/api/auth/register', pending);
+  await page.route('**/api/auth/resend', (route) => {
+    assert.deepEqual(route.request().postDataJSON(), { token: 'pending-signup' });
+    return route.fulfill({ json: { ok: true } });
+  });
+  await page.locator('input[type=email]').fill('unconfirmed@example.test');
+  await page.locator('input[type=password]').fill(password);
+  await page.locator('.auth-submit').click();
+  await button('Resend confirmation email').click();
+  await page.getByText(/Another confirmation email was requested/).waitFor();
+  await button('Back to sign in').click();
+  assert.equal(await page.locator('input[type=email]').inputValue(), 'unconfirmed@example.test');
+  assert.equal(await page.locator('input[type=password]').inputValue(), '');
+  await page.locator('.auth-switch a').click();
+  await page.locator('input[name=name]').fill('Alex');
+  await page.locator('input[type=password]').fill(password);
+  await page.locator('.consent-line input').check();
+  await page.locator('.auth-submit').click();
+  await page.getByText('Continue to sign in').click();
+  await page.waitForURL('/login');
+  assert.equal(await page.locator('input[type=email]').inputValue(), 'unconfirmed@example.test');
   const cdp = await page.context().newCDPSession(page);
   for (const zoom of [0.8, 1.25, 2, 4]) {
     const width = Math.floor(1280 / zoom),

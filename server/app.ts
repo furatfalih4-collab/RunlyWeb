@@ -48,6 +48,7 @@ import { connectionRouter } from './connections.js';
 import {
   supabaseEnabled,
   supabaseLogin,
+  resendConfirmation,
   supabaseSignup,
   verifySupabaseSession,
 } from './supabase.js';
@@ -146,8 +147,10 @@ const authLimit = rateLimit({
   message: { error: 'Too many sign-in attempts. Try again in 15 minutes.' },
 });
 const email = z
-  .email()
+  .string()
+  .trim()
   .max(254)
+  .pipe(z.email())
   .transform((v) => v.toLowerCase().trim());
 app.post('/api/auth/social', authLimit);
 app.get('/api/auth/social/callback', authLimit);
@@ -175,7 +178,7 @@ app.post('/api/auth/register', authLimit, async (req, res) => {
       const result = await supabaseSignup(res, body);
       if ('verificationRequired' in result)
         track('signup_verification_required', attemptId, { authBackend });
-      res.status(201).json(result);
+      res.status(201).set('Cache-Control', 'no-store').json(result);
     } catch (error) {
       track('signup_rejected', attemptId, { authBackend });
       throw error;
@@ -203,12 +206,33 @@ app.post('/api/auth/register', authLimit, async (req, res) => {
   track('signup_completed', userId, { verified: false, authBackend });
   res.status(201).json(publicUser(one('SELECT * FROM users WHERE id=?', userId)));
 });
+app.post(
+  '/api/auth/resend',
+  rateLimit({
+    windowMs: 15 * 60000,
+    limit: 5,
+    standardHeaders: 'draft-8',
+    legacyHeaders: false,
+    message: { error: 'Please wait before requesting another email.' },
+  }),
+  async (req, res) => {
+    if (!supabaseEnabled() || !policy().registration || policy().maintenance)
+      fail('Verification is unavailable.', 503);
+    const { token } = z.strictObject({ token: z.string().min(1).max(1500) }).parse(req.body);
+    await resendConfirmation(token);
+    res.set('Cache-Control', 'no-store').json({ ok: true });
+  },
+);
 app.post('/api/auth/login', authLimit, async (req, res) => {
   if (waitingRoom() && process.env.NODE_ENV === 'production' && !supabaseEnabled())
     fail('Sign-in requires Supabase authentication.', 503);
   const body = z.object({ email, password: z.string().max(128) }).parse(req.body);
   if (supabaseEnabled()) {
-    res.json(await supabaseLogin(res, body.email, body.password));
+    const result = await supabaseLogin(res, body.email, body.password);
+    res
+      .status('verificationRequired' in result ? 202 : 200)
+      .set('Cache-Control', 'no-store')
+      .json(result);
     return;
   }
   const user = one('SELECT * FROM users WHERE email=?', body.email);

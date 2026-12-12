@@ -708,7 +708,9 @@ function Auth({
   }, [waitlist]);
   const [error, setError] = useState(''),
     [busy, setBusy] = useState(false),
-    [verification, setVerification] = useState(false),
+    [verification, setVerification] = useState<string>(),
+    [address, setAddress] = useState(initialEmail),
+    [resent, setResent] = useState(false),
     [welcomeAvailable, setWelcomeAvailable] = useState(false);
   useEffect(() => {
     if (!register || waitlist) return;
@@ -729,6 +731,11 @@ function Auth({
         setBusy(true);
         setError('');
         try {
+          if (verification) {
+            await post('/auth/resend', { token: verification });
+            setResent(true);
+            return;
+          }
           const data = new FormData(e.currentTarget);
           const { email, password, name } = Object.fromEntries(data);
           const result = await post(register ? '/auth/register' : '/auth/login', {
@@ -737,8 +744,11 @@ function Auth({
             ...(data.has('agreement') ? { acceptedPolicies: policyVersion } : {}),
             ...(register ? { name, welcomeOptIn: data.has('welcome') } : {}),
           });
-          if (result.verificationRequired) setVerification(true);
-          else await authenticated();
+          if (result.verificationRequired) {
+            setAddress(String(email).trim());
+            setVerification(result.resendToken);
+            setResent(false);
+          } else await authenticated();
         } catch (e) {
           setError((e as Error).message);
         } finally {
@@ -763,16 +773,58 @@ function Auth({
               : 'Welcome back.'}
       </h1>
       <p>
-        {verification
-          ? 'Open the verification link, then return here to sign in.'
-          : waitlist
-            ? register
-              ? 'Create your account to reserve a spot.'
-              : 'Check your place in line.'
-            : register
-              ? 'Create your Runly account and start a conversation.'
-              : 'Sign in to your Runly workspace.'}
+        {verification ? (
+          <>
+            Open the confirmation link sent to <strong>{address}</strong>, then return here to sign
+            in.
+          </>
+        ) : waitlist ? (
+          register ? (
+            'Create your account to reserve a spot.'
+          ) : (
+            'Sign in with the account you used to join the waitlist.'
+          )
+        ) : register ? (
+          'Create your Runly account and start a conversation.'
+        ) : (
+          'Sign in to your Runly workspace.'
+        )}
       </p>
+      {verification && (
+        <>
+          {resent && (
+            <p role="status">
+              Another confirmation email was requested. Check your inbox and spam folder.
+            </p>
+          )}
+          {error && <ErrorNotice message={error} />}
+          {register ? (
+            <Link
+              className="auth-submit daisy-btn"
+              to="/login"
+              state={{ ...state, email: address }}
+            >
+              Continue to sign in
+            </Link>
+          ) : (
+            <button
+              type="button"
+              className="auth-submit daisy-btn"
+              onClick={() => {
+                setVerification(undefined);
+                setError('');
+              }}
+            >
+              Back to sign in
+            </button>
+          )}
+          {!resent && (
+            <button type="submit" disabled={busy} className="resend-confirmation">
+              {busy ? 'Requesting email…' : 'Resend confirmation email'}
+            </button>
+          )}
+        </>
+      )}
       {!verification && (
         <>
           {waitlist && <SocialSignIn register={register} />}
@@ -813,7 +865,8 @@ function Auth({
             <input
               className="daisy-input"
               name="email"
-              defaultValue={initialEmail}
+              value={address}
+              onChange={(e) => setAddress(e.target.value)}
               type="email"
               autoComplete="email"
               required
@@ -850,12 +903,14 @@ function Auth({
           </button>
         </>
       )}
-      <p className="auth-switch">
-        {register ? 'Already have an account?' : 'New to Runly?'}{' '}
-        <Link to={register ? '/login' : '/signup'} state={state}>
-          {register ? 'Sign in' : 'Create an account'}
-        </Link>
-      </p>
+      {!verification && (
+        <p className="auth-switch">
+          {register ? 'Already have an account?' : 'New to Runly?'}{' '}
+          <Link to={register ? '/login' : '/signup'} state={{ ...state, email: address }}>
+            {register ? 'Sign in' : 'Create an account'}
+          </Link>
+        </p>
+      )}
       {!waitlist && (
         <div className="auth-trust">
           Your work stays in your account.

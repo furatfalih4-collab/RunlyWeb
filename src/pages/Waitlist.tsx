@@ -93,7 +93,7 @@ export default function Waitlist({
     const mm = gsap.matchMedia();
     mm.add('(prefers-reduced-motion:no-preference)', () => {
       const elements = frame.current?.querySelectorAll(
-        '.invite-copy>*,.night-auth>form,.member-card>*',
+        '.invite-copy>*:not(.sky-signature),.night-auth>form,.member-card>*',
       );
       if (elements?.length)
         gsap.from(elements, {
@@ -120,7 +120,7 @@ export default function Waitlist({
       {plain[0] ? (
         <div className="sky" aria-hidden />
       ) : (
-        <Sky day={day} paused={!motion[0] || limitMotion || !!panel} />
+        <Sky day={day} paused={!motion[0] || limitMotion} />
       )}
       {scene !== 'auth' && <HolidayBar open={() => setPanel('A holiday avatar for your spot')} />}
       <header className="night-bar">
@@ -213,13 +213,7 @@ export default function Waitlist({
                   )}
                 </>
               ) : (
-                <Invitation
-                  plain={plain[0]}
-                  day={day}
-                  still={!motion[0] || limitMotion}
-                  paused={limitMotion || !!panel}
-                  tour={() => setPanel('How it works')}
-                />
+                <Invitation paused={limitMotion || !!panel} tour={() => setPanel('How it works')} />
               )}
             </>
           )}

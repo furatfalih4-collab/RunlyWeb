@@ -84,7 +84,6 @@
   opacity: 0;
 }
 .cloud-layer {
-  transition: translate 0.56s var(--ease);
   position: absolute;
   height: auto;
   max-width: none;
@@ -485,6 +484,18 @@
   min-height: 52px;
   font-size: 16px;
   letter-spacing: normal;
+}
+.night .night-auth a.auth-submit {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+.night .night-auth .resend-confirmation {
+  font-size: 14px;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  padding: 10px;
+  justify-self: center;
 }
 .night .auth-switch {
   text-align: center;

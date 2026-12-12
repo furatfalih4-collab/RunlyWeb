@@ -58,7 +58,7 @@ export function Sky({ day, paused }: { day: boolean; paused: boolean }) {
             {
               xPercent: [10, -12, 27, -16][i],
               yPercent: i % 2 ? 3 : -4,
-              duration: [39, 49, 58, 67][i],
+              duration: [18, 23, 22, 17][i],
               repeat: -1,
               yoyo: true,
               ease: 'sine.inOut',
@@ -66,6 +66,8 @@ export function Sky({ day, paused }: { day: boolean; paused: boolean }) {
             0,
           );
         });
+      // Start partway through each glide, away from the stationary turnarounds.
+      if (day) tl.time(6);
       const sync = () => {
         tl.paused(document.hidden || stopped.current);
       };
@@ -77,47 +79,6 @@ export function Sky({ day, paused }: { day: boolean; paused: boolean }) {
     });
     return () => mm.revert();
   }, [day]);
-  useEffect(() => {
-    if (!day || paused) return;
-    const layers = Array.from(ref.current!.querySelectorAll<HTMLElement>('.cloud-layer'));
-    const motion = matchMedia('(prefers-reduced-motion: reduce)');
-    let frame = 0;
-    const restore = () => {
-      cancelAnimationFrame(frame);
-      frame = 0;
-      layers.forEach((layer) => layer.style.removeProperty('translate'));
-    };
-    const move = (e: PointerEvent) => {
-      if (frame || e.pointerType !== 'mouse' || motion.matches) return;
-      frame = requestAnimationFrame(() => {
-        frame = 0;
-        const shifts = layers.map((layer) => {
-          const rect = layer.getBoundingClientRect();
-          const dx = rect.left + rect.width * 0.5 - e.clientX,
-            dy = rect.top + rect.height * 0.58 - e.clientY;
-          const radius = rect.width * 0.63;
-          const d = Math.hypot(dx, dy * 1.55);
-          const force = 32 * Math.max(0, 1 - d / radius);
-          return force < 1
-            ? 'none'
-            : Math.round((force * dx) / (d + 20)) +
-                'px ' +
-                Math.round((force * dy) / (d + 20)) +
-                'px';
-        });
-        layers.forEach((layer, i) => {
-          if (layer.style.translate !== shifts[i]) layer.style.translate = shifts[i];
-        });
-      });
-    };
-    window.addEventListener('pointermove', move, { passive: true });
-    document.addEventListener('pointerleave', restore);
-    return () => {
-      restore();
-      window.removeEventListener('pointermove', move);
-      document.removeEventListener('pointerleave', restore);
-    };
-  }, [day, paused]);
   return (
     <div className="sky" aria-hidden="true" ref={ref}>
       {!day && <div className="stars" />}

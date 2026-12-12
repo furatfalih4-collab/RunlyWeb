@@ -6,6 +6,7 @@ process.env.WAITLIST_ENABLED = 'false';
 process.env.DATABASE_PATH = ':memory:';
 process.env.LOCAL_MODE = 'false';
 process.env.AUTH_BACKEND = 'supabase';
+process.env.APP_ORIGIN = 'http://127.0.0.1:4182';
 process.env.SUPABASE_URL = 'https://identity.example.test';
 process.env.SUPABASE_ANON_KEY = 'test-public-key';
 process.env.TOKEN_ENCRYPTION_KEY = randomBytes(32).toString('base64');
@@ -20,6 +21,8 @@ const remote = {
   app_metadata: {},
   user_metadata: { name: 'Verified member', role: 'admin' },
 };
+let failure: string | undefined;
+let resendRequests = 0;
 let autoConfirm = false;
 let revoked = false;
 let verified = true,
@@ -44,6 +47,19 @@ globalThis.fetch = (async (input: any) => {
   }
   if (url.includes('/signup'))
     return Response.json({ ...remote, identities: [{ provider: 'email' }] });
+  if (url.includes('/resend')) {
+    resendRequests++;
+    return Response.json({});
+  }
+  if (url.includes('/token') && failure) {
+    return Response.json(
+      { error_code: failure, msg: 'provider detail' },
+      {
+        status: failure === 'over_request_rate_limit' ? 429 : 400,
+        headers: { 'X-Supabase-Api-Version': '2024-01-01' },
+      },
+    );
+  }
   if (url.includes('/token'))
     return Response.json({
       access_token: token,
@@ -227,4 +243,26 @@ test('an already verified Supabase owner can sign in directly while the queue is
   remote.email = 'changed@example.test';
   await owner.get('/api/admin/waitlist/requests').expect(401);
   delete process.env.RUNLY_ADMIN_EMAILS;
+});
+test('credentials, unverified email and throttling produce distinct responses without starting a session', async () => {
+  const agent = request.agent(app);
+  const login = () =>
+    agent.post('/api/auth/login').send({ email: ' test@example.test ', password: 'test password' });
+  try {
+    failure = 'invalid_credentials';
+    const bad = await login().expect(401);
+    assert.match(bad.body.error, /don’t match/);
+    failure = 'email_not_confirmed';
+    const pending = await login().expect(202);
+    assert.equal(pending.body.verificationRequired, true);
+    assert.equal((await agent.get('/api/session')).body.user, null);
+    assert.equal(resendRequests, 0);
+    await agent.post('/api/auth/resend').send({ token: 'bad' }).expect(400);
+    await agent.post('/api/auth/resend').send({ token: pending.body.resendToken }).expect(200);
+    assert.equal(resendRequests, 1);
+    failure = 'over_request_rate_limit';
+    await login().expect(429);
+  } finally {
+    failure = undefined;
+  }
 });

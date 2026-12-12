@@ -1,6 +1,11 @@
 name: Staging verification
 
 on:
+  pull_request:
+    paths:
+      - 'server/supabase.ts'
+      - 'scripts/staging.mjs'
+      - '.github/workflows/staging.yml'
   push:
     branches: [main]
   workflow_dispatch:
