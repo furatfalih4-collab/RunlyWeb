@@ -1,10 +1,14 @@
 import { spawn } from 'node:child_process';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { createServer } from 'node:net';
 import assert from 'node:assert/strict';
 const folder = await mkdtemp(join(tmpdir(), 'runly-smoke-'));
+const envFile = join(folder, '.env');
+await writeFile(envFile, `DATABASE_URL=${process.env.RUNLY_SMOKE_DATABASE_URL || ''}\n`, {
+  mode: 0o600,
+});
 const port = await new Promise((resolvePort, reject) => {
   const probe = createServer();
   probe.on('error', reject);
@@ -13,9 +17,11 @@ const port = await new Promise((resolvePort, reject) => {
     probe.close(() => resolvePort(port));
   });
 });
+const childEnv = { ...process.env };
+delete childEnv.DATABASE_URL;
 const child = spawn(process.execPath, ['dist/server/index.js'], {
   env: {
-    ...process.env,
+    ...childEnv,
     NODE_ENV: 'test',
     HOST: '127.0.0.1',
     WAITLIST_ENABLED: 'false',
@@ -23,7 +29,7 @@ const child = spawn(process.execPath, ['dist/server/index.js'], {
     AUTH_BACKEND: 'local',
     APP_ORIGIN: 'http://127.0.0.1:' + port,
     PORT: String(port),
-    DATABASE_URL: process.env.RUNLY_SMOKE_DATABASE_URL || '',
+    DOTENV_CONFIG_PATH: envFile,
     DATABASE_PATH: join(folder, 'runly.db'),
     MEDIA_PATH: join(folder, 'media'),
   },
