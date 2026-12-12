@@ -1,6 +1,7 @@
 import 'dotenv/config';
 import { app } from './app.js';
 import { localMode } from './auth.js';
+import { db } from './db.js';
 import { startWorker } from './jobs.js';
 const port = Number(process.env.PORT || 3001);
 if (process.env.NODE_ENV === 'production' && !process.env.APP_ORIGIN?.startsWith('https://'))
@@ -21,8 +22,9 @@ for (const signal of ['SIGINT', 'SIGTERM'])
     stopWorker();
     stopContent();
     const closed = new Promise<void>((resolve) => server.close(() => resolve()));
-    void Promise.all([closed, Promise.resolve(stopWelcome()).then(shutdownTelemetry)]).then(() =>
-      process.exit(0),
-    );
+    void Promise.all([closed, Promise.resolve(stopWelcome()).then(shutdownTelemetry)]).then(() => {
+      db.close();
+      process.exit(0);
+    });
     setTimeout(() => process.exit(1), 15000).unref();
   });
