@@ -2,7 +2,7 @@ import { enroll, waitingRoom } from './waitlist.js';
 import { randomBytes, scrypt as scryptCallback, timingSafeEqual, createHash } from 'node:crypto';
 import { promisify } from 'node:util';
 import type { Request, Response, NextFunction } from 'express';
-import { db, one, run, id, transaction, audit } from './db.js';
+import { one, run, id, transaction, audit } from './db.js';
 import type { User } from '../shared/types.js';
 const scrypt = promisify(scryptCallback);
 export const localMode =
@@ -157,7 +157,7 @@ export function access(projectId: string, userId: string, write = false) {
 }
 export function grantCredits(userId: string, amount: number, reason: string, reference: string) {
   if (!Number.isSafeInteger(amount) || amount <= 0) throw new Error('Invalid credit amount');
-  db.prepare('UPDATE users SET credits=credits+? WHERE id=?').run(amount, userId);
+  run('UPDATE users SET credits=credits+? WHERE id=?', amount, userId);
   run(
     'INSERT INTO ledger VALUES(?,?,?,?,?,?)',
     id(),

@@ -5,7 +5,7 @@ import { BasicTracerProvider } from '@opentelemetry/sdk-trace-base';
 import { trace } from '@opentelemetry/api';
 import { LangfuseSpanProcessor } from '@langfuse/otel';
 import { startObservation, type LangfuseAgent } from '@langfuse/tracing';
-import { all, one, run, id } from './db.js';
+import { all, one, run, id, databaseSql } from './db.js';
 import { errorDataCollection } from '../shared/error-reporting.js';
 export const analyticsContext = new AsyncLocalStorage<boolean>();
 const posthog = process.env.POSTHOG_PROJECT_TOKEN
@@ -152,7 +152,7 @@ export function refreshAlerts() {
   const since = Date.now() - 86400000;
   const add = (kind: string, resource: string, message: string, severity = 'warning') =>
     run(
-      'INSERT OR IGNORE INTO alerts VALUES(?,?,?,?,?,?,?)',
+      'INSERT INTO alerts VALUES(?,?,?,?,?,?,?) ON CONFLICT DO NOTHING',
       id(),
       kind,
       resource,
@@ -162,7 +162,7 @@ export function refreshAlerts() {
       Date.now(),
     );
   for (const row of all(
-    'SELECT user_id,SUM(-amount) consumed FROM ledger WHERE amount<0 AND created_at>? GROUP BY user_id HAVING consumed>?',
+    'SELECT user_id,SUM(-amount) consumed FROM ledger WHERE amount<0 AND created_at>? GROUP BY user_id HAVING SUM(-amount)>?',
     since,
     Number(process.env.ALERT_USER_DAILY_CREDITS || 2000),
   ))
@@ -176,7 +176,7 @@ export function refreshAlerts() {
       'critical',
     );
   for (const row of all(
-    "SELECT provider_id,COUNT(*) n FROM jobs WHERE status='failed' AND created_at>? GROUP BY provider_id HAVING n>=?",
+    "SELECT provider_id,COUNT(*) n FROM jobs WHERE status='failed' AND created_at>? GROUP BY provider_id HAVING COUNT(*)>=?",
     since,
     Number(process.env.ALERT_FAILURE_COUNT || 3),
   ))
@@ -196,11 +196,15 @@ export function operations() {
   refreshAlerts();
   return {
     totals: one(
-      `SELECT (SELECT COUNT(*) FROM users) users,(SELECT COUNT(DISTINCT e.user_id) FROM product_events e JOIN users u ON u.id=e.user_id WHERE e.created_at>?) activeUsers,(SELECT COUNT(*) FROM jobs) requests,(SELECT COALESCE(SUM(input_tokens+output_tokens),0) FROM usage) tokens,(SELECT COALESCE(SUM(cost_usd),0) FROM usage WHERE cost_basis<>'credits') recordedCost,(SELECT COALESCE(SUM(-amount),0) FROM ledger WHERE amount<0) reservedCredits,(SELECT AVG(finished_at-started_at) FROM jobs WHERE finished_at IS NOT NULL AND started_at IS NOT NULL) responseMs`,
+      `SELECT (SELECT COUNT(*) FROM users) users,(SELECT COUNT(DISTINCT e.user_id) FROM product_events e JOIN users u ON u.id=e.user_id WHERE e.created_at>?) "activeUsers",
+         (SELECT COUNT(*) FROM jobs) requests,(SELECT COALESCE(SUM(input_tokens+output_tokens),0) FROM usage) tokens,
+         (SELECT COALESCE(SUM(cost_usd),0) FROM usage WHERE cost_basis<>'credits') "recordedCost",
+         (SELECT COALESCE(SUM(-amount),0) FROM ledger WHERE amount<0) "reservedCredits",
+         (SELECT AVG(finished_at-started_at) FROM jobs WHERE finished_at IS NOT NULL AND started_at IS NOT NULL) "responseMs"`,
       Date.now() - 30 * 86400000,
     ),
     daily: all(
-      "SELECT strftime('%Y-%m-%d',created_at/1000,'unixepoch') day,COUNT(*) requests,SUM(CASE WHEN status='failed' THEN 1 ELSE 0 END) failures FROM jobs WHERE created_at>? GROUP BY day ORDER BY day",
+      `SELECT ${databaseSql.utcDay} AS "day",COUNT(*) requests,SUM(CASE WHEN status='failed' THEN 1 ELSE 0 END) failures FROM jobs WHERE created_at>? GROUP BY "day" ORDER BY "day"`,
       Date.now() - 30 * 86400000,
     ),
     byUser: all(

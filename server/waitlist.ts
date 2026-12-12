@@ -2,13 +2,13 @@ import { avatars } from '../shared/avatars.js';
 import { Router } from 'express';
 import { z } from 'zod';
 import type { User } from '../shared/types.js';
-import { one, run, all, transaction, audit } from './db.js';
+import { one, run, all, transaction, audit, databaseSql } from './db.js';
 import { setting, put, fail } from './policy.js';
 
 import { policyVersion } from '../shared/access.js';
 export function recordAcceptance(id: string, method: string, acceptedAt = Date.now()) {
   run(
-    'INSERT OR IGNORE INTO policy_acceptances VALUES(?,?,?,?)',
+    'INSERT INTO policy_acceptances VALUES(?,?,?,?) ON CONFLICT DO NOTHING',
     id,
     policyVersion,
     acceptedAt,
@@ -50,7 +50,9 @@ export function enroll(userId: string) {
 const paging = z.object({ offset: z.coerce.number().int().min(0).max(10000000).default(0) });
 function roster(offset: number, admin: boolean) {
   const members = all(
-    `SELECT w.position,w.joined_at,CASE WHEN (w.visible=1 AND instr(u.name,'@')=0) OR ?=1 THEN u.name ELSE NULL END AS name, CASE WHEN (w.visible=1 AND instr(u.name,'@')=0) OR ?=1 THEN w.avatar ELSE NULL END AS avatar
+    `SELECT w.position,w.joined_at,
+       CASE WHEN (w.visible=1 AND ${databaseSql.substringPosition}(u.name,'@')=0) OR ?=1 THEN u.name ELSE NULL END AS name,
+       CASE WHEN (w.visible=1 AND ${databaseSql.substringPosition}(u.name,'@')=0) OR ?=1 THEN w.avatar ELSE NULL END AS avatar
      FROM waitlist w JOIN users u ON u.id=w.user_id ORDER BY w.position LIMIT 20 OFFSET ?`,
     Number(admin),
     Number(admin),

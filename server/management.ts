@@ -157,7 +157,7 @@ management.post('/management', (req, res) => {
         else {
           if (!vaultReady()) fail('Credential vault is locked', 409);
           run(
-            'INSERT OR REPLACE INTO provider_secrets VALUES(?,?)',
+            'INSERT INTO provider_secrets VALUES(?,?) ON CONFLICT(provider) DO UPDATE SET ciphertext=excluded.ciphertext',
             key,
             encrypt({ key, value: b.secret }),
           );

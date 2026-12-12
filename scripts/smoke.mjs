@@ -23,6 +23,7 @@ const child = spawn(process.execPath, ['dist/server/index.js'], {
     AUTH_BACKEND: 'local',
     APP_ORIGIN: 'http://127.0.0.1:' + port,
     PORT: String(port),
+    DATABASE_URL: process.env.RUNLY_SMOKE_DATABASE_URL || '',
     DATABASE_PATH: join(folder, 'runly.db'),
     MEDIA_PATH: join(folder, 'media'),
   },
@@ -288,7 +289,7 @@ try {
     }
   }
   console.log(
-    'Production artifact smoke check passed: startup, static assets, API, SQLite persistence, template source, sandboxed preview, chat persistence, and server-only configuration.',
+    `Production artifact smoke check passed: startup, static assets, API, ${process.env.RUNLY_SMOKE_DATABASE_URL ? 'Postgres' : 'SQLite'} persistence, template source, sandboxed preview, chat persistence, and server-only configuration.`,
   );
 } finally {
   child.kill();

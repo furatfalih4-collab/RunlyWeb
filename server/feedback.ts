@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { all, id, one, run } from './db.js';
+import { all, id, one, run, databaseSql } from './db.js';
 import { track } from './telemetry.js';
 
 export const feedbackRouter = Router();
@@ -12,8 +12,8 @@ const create = z.object({
 });
 const boardItem = `SELECT f.id,f.category,f.title,f.description,f.created_at,
  (SELECT COUNT(*) FROM feedback_votes v WHERE v.feedback_id=f.id) votes,
- EXISTS(SELECT 1 FROM feedback_votes v WHERE v.feedback_id=f.id AND v.user_id=?) voted,
- f.author_id=? own
+ CAST(EXISTS(SELECT 1 FROM feedback_votes v WHERE v.feedback_id=f.id AND v.user_id=?) AS INTEGER) voted,
+ CAST(f.author_id=? AS INTEGER) own
  FROM feedback f WHERE f.hidden=0`;
 
 feedbackRouter.get('/feedback', (req, res) => {
@@ -27,7 +27,7 @@ feedbackRouter.get('/feedback', (req, res) => {
     .parse(req.query);
   const rows = all(
     boardItem +
-      ' AND (? IS NULL OR f.category=?) AND (instr(lower(f.title),lower(?))>0 OR instr(lower(f.description),lower(?))>0)' +
+      ` AND (CAST(? AS TEXT) IS NULL OR f.category=?) AND (${databaseSql.substringPosition}(lower(f.title),lower(?))>0 OR ${databaseSql.substringPosition}(lower(f.description),lower(?))>0)` +
       (query.sort === 'top'
         ? ' ORDER BY votes DESC,f.created_at DESC,f.id'
         : ' ORDER BY f.created_at DESC,f.id') +
@@ -78,7 +78,8 @@ feedbackRouter.put('/feedback/:id/vote', (req, res) => {
     res.status(404).json({ error: 'This post is no longer on the board.' });
     return;
   }
-  if (active) run('INSERT OR IGNORE INTO feedback_votes VALUES(?,?)', feedbackId, req.user.id);
+  if (active)
+    run('INSERT INTO feedback_votes VALUES(?,?) ON CONFLICT DO NOTHING', feedbackId, req.user.id);
   else run('DELETE FROM feedback_votes WHERE feedback_id=? AND user_id=?', feedbackId, req.user.id);
   res.json(one(boardItem + ' AND f.id=?', req.user.id, req.user.id, feedbackId));
 });

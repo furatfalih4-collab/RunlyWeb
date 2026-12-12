@@ -2,13 +2,15 @@
 
 ## Current runtime
 
-One Node 24 process serves the built React client, JSON API, and a bounded background worker. SQLite WAL persists users, sessions, projects, memberships, files, conversations, jobs, events, usage, ledger, and audit records. Generated media is stored in a persistent private directory and streamed only after project authorization.
+One Node 24 process serves the built React client, JSON API, and a bounded background worker. The configured database persists users, sessions, projects, memberships, files, conversations, jobs, events, usage, ledger, and audit records. Generated media is stored in a persistent private directory and streamed only after project authorization.
+
+For a fresh Supabase deployment, set `DATABASE_URL` to the Session pooler URL with `sslmode=verify-full&sslrootcert=supabase/prod-ca-2021.crt` and start Runly from the checkout's root directory. On first startup it initializes the private `runly_app` schema and takes a session-level lock to enforce one runtime per database. Stop the local Runly process before starting the server if they share a database. The separate workspace RLS migration does not provision this runtime schema. Leave `DATABASE_URL` empty to use SQLite for local development. An existing SQLite deployment requires a separate import and backup before cutover.
 
 ## Private beta
 
 The waitlist gate defaults to on. Keep `WAITLIST_ENABLED=true` throughout the beta. Setting it to false restores the original public site and unrestricted member workspace. Closing the beta in the admin dashboard preserves accounts, projects and numbers.
 
-1. Set `NODE_ENV=production`, `LOCAL_MODE=false`, `APP_ORIGIN=https://your-domain`, `AUTH_BACKEND=supabase`, `SUPABASE_URL`, `SUPABASE_ANON_KEY` and a stable, secret `TOKEN_ENCRYPTION_KEY` (32 random bytes in base64). Enable Supabase email confirmations and allow the exact origin plus /login as a redirect. Use one persistent, backed-up SQLite volume at DATABASE_PATH. The queue, roles, request inbox and admission state live there. Supabase verifies identity.
+1. Set `NODE_ENV=production`, `LOCAL_MODE=false`, `APP_ORIGIN=https://your-domain`, `AUTH_BACKEND=supabase`, `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `DATABASE_URL`, and a stable, secret `TOKEN_ENCRYPTION_KEY` (32 random bytes in base64). Enable Supabase email confirmations and allow the exact origin plus `/login` as a redirect.
 2. Set RUNLY_ADMIN_EMAILS on the server to the comma-separated owner addresses. Keep these values out of version control. Each owner signs up and confirms their email before signing in, or uses a verified Google account. Unverified local signups cannot receive this grant. Set RUNLY_ADMIN_KEY_HASH to a server-only verifier in the same scrypt format as hashPassword. Only confirmed allowlisted owners can enter the key under Settings. Unlocking rotates the session and grants access only for that session. Removing an address or rotating the verifier revokes the corresponding access. Separately assigned manual roles stay intact. Positions are assigned on first authenticated enrollment, including existing members returning to the app. Already assigned numbers stay fixed. Names and avatars default to private. Sharing is reversible in Settings. Administrators can see all names.
 3. Review Terms, Privacy and Refund drafts in src/pages/Policies.tsx with the operator's legal and support details before launch. Requests from signed-in users go to Admin dashboard / Waitlist. Marking a request resolved records a review status only. Process any refunds separately in Stripe.
 4. Set up three fixed recurring monthly USD prices in Stripe. Use STRIPE_STARTER_PRICE_ID ($30), STRIPE_STUDIO_PRICE_ID ($60), STRIPE_PRO_PRICE_ID ($100) with the secret and webhook signing keys. Enable the Stripe billing portal for cancellation. Test with test-mode keys first. There is no waitlist charge. Existing internal metering remains for quota enforcement. Review allowances in server/registry.ts and set INITIAL_CREDITS for new accounts before signup if offering free beta usage. Existing accounts need a grant or subscription for metered runs.
@@ -89,9 +91,9 @@ For the inbox check, confirm an opted-out signup receives no workflow event. Use
 2. Verify API account access, generation quality, cancellation behavior, and cost reconciliation with real provider test runs.
 3. Test Stripe webhooks and subscription renewal in test mode, including webhook retries and cancellation. Choose pricing that covers the worst-case model context and tool loop, media, sandbox time, and infrastructure.
 4. Add verified email, password recovery, and a production identity provider if required. There is no outbound email transport in this build.
-5. Exercise backups and restore for both SQLite and media. Do not copy a live WAL database without using the backup API or a consistent snapshot.
+5. Exercise database and media backup and restore. For SQLite development databases, use the backup API or a consistent snapshot.
 6. Set provider account spending limits. Configure the persistent DAILY_CREDIT_LIMIT and add dollar-level invoice reconciliation before sharing operator-funded keys with unrestricted signups.
-7. Move queue leases to a dedicated queue, database to Postgres, media to object storage, and rate limits to shared storage before adding replicas. Current startup recovery assumes one worker owner.
+7. Move queue leases to a dedicated queue, media to object storage, and rate limits to shared storage before adding replicas. Current startup recovery assumes one worker owner.
 8. Run deployment-specific load, penetration, dependency, and accessibility audits. The included checks are meaningful development checks, not an independent production certification.
 
 ## Recovery

@@ -234,7 +234,9 @@ export async function supabaseSignup(
     throw Object.assign(new Error('Email verification is required.'), { status: 403 });
   if (r.data.user && (r.data.session || r.data.user.identities?.length)) {
     run(
-      'INSERT OR REPLACE INTO signup_intents(auth_subject,welcome_opt_in,created_at,policy_version) VALUES(?,?,?,?)',
+      `INSERT INTO signup_intents(auth_subject,welcome_opt_in,created_at,policy_version) VALUES(?,?,?,?)
+       ON CONFLICT(auth_subject) DO UPDATE SET welcome_opt_in=excluded.welcome_opt_in,
+         created_at=excluded.created_at,policy_version=excluded.policy_version`,
       r.data.user.id,
       Number(!!body.welcomeOptIn),
       Date.now(),

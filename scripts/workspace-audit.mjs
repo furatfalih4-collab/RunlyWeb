@@ -20,6 +20,7 @@ const child = spawn(process.execPath, ['dist/server/index.js'], {
     WAITLIST_ENABLED: 'false',
     LOCAL_MODE: 'true',
     AUTH_BACKEND: 'local',
+    DATABASE_URL: '',
     DATABASE_PATH: ':memory:',
     TOKEN_ENCRYPTION_KEY: randomBytes(32).toString('base64'),
     APP_ORIGIN: origin,

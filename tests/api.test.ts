@@ -23,7 +23,7 @@ for (const key of [
 ])
   delete process.env[key];
 const { app } = await import('../server/app.js');
-const { db, one, run, safePath } = await import('../server/db.js');
+const { all, db, one, run, safePath } = await import('../server/db.js');
 const { enqueue, cancelJob } = await import('../server/jobs.js');
 const owner = request.agent(app),
   other = request.agent(app);
@@ -164,9 +164,9 @@ test('signup and workspace funnel events are deduplicated and contain no signup 
   )!;
   assert.equal(signup.n, 1);
   assert.equal(onboarding.n, 1);
-  const telemetry = one(
-    "SELECT group_concat(properties) properties FROM product_events WHERE event LIKE 'signup_%'",
-  )!.properties;
+  const telemetry = all("SELECT properties FROM product_events WHERE event LIKE 'signup_%'")
+    .map(({ properties }) => properties)
+    .join(',');
   assert.doesNotMatch(telemetry, /owner@example\.test|a secure testing password/);
   const launch = await request(app).get('/api/public/launch-config').expect(200);
   assert.equal(launch.body.welcomeAvailable, false);

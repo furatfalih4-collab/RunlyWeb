@@ -22,7 +22,7 @@ import { demoEditions, demoHeadlineLimit, renderDemoPage } from '../shared/field
 import { resolve, join } from 'node:path';
 import { existsSync } from 'node:fs';
 import { readFile, mkdir, writeFile } from 'node:fs/promises';
-import { all, one, run, id, transaction, safePath, audit } from './db.js';
+import { all, one, run, id, transaction, safePath, audit, databaseSql } from './db.js';
 import {
   auth,
   localMode,
@@ -441,7 +441,7 @@ app.get('/api/projects', (req, res) => {
     all(
       `SELECT p.*,CASE WHEN p.owner_id=? THEN 'owner' ELSE (SELECT role FROM members WHERE project_id=p.id AND user_id=?) END role,
        (SELECT COUNT(*) FROM chats c WHERE c.project_id=p.id AND c.archived=0) chat_count,
-       MAX(p.updated_at,COALESCE((SELECT MAX(c.updated_at) FROM chats c WHERE c.project_id=p.id AND c.archived=0),0)) activity_at
+       ${databaseSql.greatest}(p.updated_at,COALESCE((SELECT MAX(c.updated_at) FROM chats c WHERE c.project_id=p.id AND c.archived=0),0)) activity_at
        FROM projects p WHERE (p.owner_id=? OR EXISTS(SELECT 1 FROM members m WHERE m.project_id=p.id AND m.user_id=?))
        AND p.archived=? AND p.is_workspace=0 ORDER BY activity_at DESC,p.id LIMIT 200`,
       req.user.id,

@@ -19,9 +19,7 @@ export function filesFor(projectId: string, chatId?: string) {
       if (usage.n >= 200 || usage.bytes + content.length > 2000000 || content.length > 200000)
         throw Object.assign(new Error('File storage limit reached'), { status: 413 });
       run(
-        'INSERT INTO ' +
-          table +
-          ' VALUES(?,?,?,?) ON CONFLICT DO UPDATE SET content=excluded.content,updated_at=excluded.updated_at',
+        `INSERT INTO ${table} VALUES(?,?,?,?) ON CONFLICT(${column},path) DO UPDATE SET content=excluded.content,updated_at=excluded.updated_at`,
         key,
         path,
         content,

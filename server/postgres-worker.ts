@@ -1,0 +1,75 @@
+import { parentPort, workerData, type MessagePort } from 'node:worker_threads';
+import pg from 'pg';
+import { postgresSchema } from './postgres-schema.js';
+
+const { connectionString, port } = workerData as { connectionString: string; port: MessagePort };
+const client = new pg.Client({
+  connectionString,
+  application_name: 'runly',
+  connectionTimeoutMillis: 8000,
+  statement_timeout: 12000,
+  types: {
+    getTypeParser(oid, format) {
+      if (oid === pg.types.builtins.INT8)
+        return (value: string) => {
+          const number = Number(value);
+          if (!Number.isSafeInteger(number)) throw new Error('Database integer exceeds safe range');
+          return number;
+        };
+      if (oid === pg.types.builtins.NUMERIC) return Number;
+      return pg.types.getTypeParser(oid, format);
+    },
+  },
+});
+client.on('error', () => parentPort?.postMessage('connection-lost'));
+
+async function open() {
+  await client.connect();
+  const lock = await client.query<{ locked: boolean }>(
+    'SELECT pg_try_advisory_lock(486602119, 1) AS locked',
+  );
+  if (!lock.rows[0]?.locked) throw new Error('Another Runly instance owns this database');
+  await client.query('BEGIN');
+  try {
+    const schema = await client.query<{ present: boolean }>(
+      "SELECT to_regnamespace('runly_app') IS NOT NULL AS present",
+    );
+    if (!schema.rows[0]?.present) await client.query(postgresSchema);
+    const versions = await client.query<{ version: number }>(
+      'SELECT version FROM runly_app.schema_version ORDER BY version',
+    );
+    if (versions.rows.length !== 1 || versions.rows[0].version !== 1)
+      throw new Error('Unsupported Runly PostgreSQL schema version');
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => undefined);
+    throw error;
+  }
+  await client.query('SET search_path TO runly_app');
+}
+
+type Request = {
+  action: 'open' | 'query' | 'close';
+  sql?: string;
+  args?: unknown[];
+  ready: Int32Array;
+};
+
+port.on('message', async ({ action, sql, args, ready }: Request) => {
+  try {
+    if (action === 'open') await open();
+    if (action === 'close') await client.end();
+    const queried = action === 'query' ? await client.query(sql!, args) : undefined;
+    const result = Array.isArray(queried) ? queried.at(-1) : queried;
+    const rows = result?.rows ?? [];
+    for (const row of rows) delete row._runly_order;
+    port.postMessage({ result: { rows, changes: result?.rowCount ?? 0 } });
+  } catch (error) {
+    port.postMessage({
+      error: error instanceof Error ? error.message : 'PostgreSQL operation failed',
+    });
+  } finally {
+    Atomics.store(ready, 0, 1);
+    Atomics.notify(ready, 0);
+  }
+});

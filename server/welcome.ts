@@ -14,7 +14,7 @@ export function queueWelcome(userId: string) {
   if (!welcomeEnabled()) return;
   const now = Date.now();
   run(
-    "INSERT OR IGNORE INTO welcome_events(user_id,status,created_at,next_attempt_at,analytics_opt_in) VALUES(?,'pending',?,?,?)",
+    "INSERT INTO welcome_events(user_id,status,created_at,next_attempt_at,analytics_opt_in) VALUES(?,'pending',?,?,?) ON CONFLICT DO NOTHING",
     userId,
     now,
     now,

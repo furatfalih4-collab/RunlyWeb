@@ -14,7 +14,11 @@ export function setting<T>(name: string, fallback: T): T {
   return row ? JSON.parse(row.value) : fallback;
 }
 export function put(name: string, value: unknown) {
-  run('INSERT OR REPLACE INTO platform_settings VALUES(?,?)', name, JSON.stringify(value));
+  run(
+    'INSERT INTO platform_settings VALUES(?,?) ON CONFLICT(name) DO UPDATE SET value=excluded.value',
+    name,
+    JSON.stringify(value),
+  );
 }
 export function policy() {
   return setting('policy', {

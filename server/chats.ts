@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { all, one, run, id, transaction, audit } from './db.js';
+import { all, one, run, id, transaction, audit, databaseSql } from './db.js';
 import { access } from './auth.js';
 import { enqueue } from './jobs.js';
 import { track } from './telemetry.js';
@@ -48,10 +48,10 @@ chatRouter.get('/chats', (req, res) => {
     all(
       `SELECT c.*,p.name project_name,p.is_workspace FROM chats c JOIN projects p ON p.id=c.project_id
        WHERE (p.owner_id=? OR EXISTS(SELECT 1 FROM members m WHERE m.project_id=p.id AND m.user_id=?))
-       AND c.archived=? AND ((? IS NULL AND p.archived=0) OR p.id=?)
-       AND (?='' OR instr(lower(c.name),lower(?))>0 OR EXISTS(
-         SELECT 1 FROM messages msg WHERE msg.chat_id=c.id AND instr(lower(msg.content),lower(?))>0))
-       ORDER BY c.pinned DESC,c.updated_at DESC,c.id LIMIT ?`,
+       AND c.archived=? AND ((CAST(? AS TEXT) IS NULL AND p.archived=0) OR p.id=?)
+       AND (?='' OR ${databaseSql.substringPosition}(lower(c.name),lower(?))>0 OR EXISTS(
+         SELECT 1 FROM messages msg WHERE msg.chat_id=c.id AND ${databaseSql.substringPosition}(lower(msg.content),lower(?))>0))
+       ORDER BY c.pinned DESC,c.updated_at DESC,c.id ${projectId ? '' : 'LIMIT 200'}`,
       req.user.id,
       req.user.id,
       Number(archived === 'true'),
@@ -60,7 +60,6 @@ chatRouter.get('/chats', (req, res) => {
       q,
       q,
       q,
-      projectId ? -1 : 200,
     ),
   );
 });

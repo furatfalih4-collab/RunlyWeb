@@ -21,9 +21,9 @@ Copy `.env.example` to `.env` to configure providers. Restart the API after chan
 - Projects, conversations, source files, archiving, deletion, profile editing, sharing with registered accounts, and viewer/editor/owner authorization.
 - Isolated inline previews for self-contained HTML, Markdown rendering, text-file attachments, and ZIP exports.
 - Text streaming through OpenAI Responses, Anthropic Messages, and compatible Google, xAI, and Moonshot adapters. Server-managed model registry, premium gating, safe fallback before any streamed output, explicit provider errors, token records, and estimated text cost records.
-- A bounded 12-step coding agent with native tool-call transcripts, persistent file tools, a skills registry, and opt-in E2B execution. Commands run outside the API host; project files are checkpointed back into SQLite.
+- A bounded 12-step coding agent with native tool-call transcripts, persistent file tools, a skills registry, and opt-in E2B execution. Commands run outside the API host and project files are checkpointed in the configured database.
 - Real OpenAI image generation/editing, PNG reference uploads, and Runway text-to-video/image-to-video. Video tasks are persisted and polled; completed media is copied into private server storage.
-- Durable SQLite queue, atomic credit reservations, concurrency limits, queued-cancellation refunds, reconnectable event history, and conservative recovery after interrupted requests.
+- Durable database queue, atomic credit reservations, concurrency limits, queued-cancellation refunds, reconnectable event history, and conservative recovery after interrupted requests.
 - Scrypt passwords, hashed session tokens, HttpOnly cookies, origin checks, request validation, rate limits, server-side authorization, and production local-mode lockout.
 - Stripe Checkout, customer portal, signature-verified and deduplicated webhooks, paid-invoice credits, cancellation handling, and operator credit grants.
 - Administration for account balances, recent jobs, audit records, estimated provider costs, and explicitly unpriced records.
@@ -63,6 +63,7 @@ npm run typecheck
 npm run lint
 npm test
 npm run build
+# Set DATABASE_URL for Supabase Postgres before starting the app
 npm audit
 ```
 
@@ -76,7 +77,7 @@ npm run build
 npm start
 ```
 
-Alternatively use `docker compose up --build -d` after configuring `.env`. Terminate HTTPS in a reverse proxy. Persist the `runly-data` volume, back up the database using SQLite's backup API, and back up media alongside it. The application is intentionally **single-instance**: run one API/worker process against its SQLite database. Do not scale replicas against a shared volume.
+Alternatively use `docker compose up --build -d` after configuring `.env`. Terminate HTTPS in a reverse proxy. Configure database backups and persist the `runly-data` volume for generated media. Run one API/worker process per database.
 
 This is a substantial local implementation, not a verified public SaaS launch. See [deployment requirements](docs/deployment.md) and [provider research](docs/providers.md) before exposing it to customers.
 
@@ -85,7 +86,7 @@ This is a substantial local implementation, not a verified public SaaS launch. S
 - Live provider generation, sandbox execution, and payment processing require credentials and have not been verified against paid accounts here.
 - Inline preview supports self-contained HTML and Markdown. Arbitrary framework dev-server previews and public app deployment are not implemented.
 - Terminal commands are agent tools in E2B, not a browser shell on the host. Snapshots persist UTF-8 source files, up to 200 files / 2 MB per project; dependency/build directories and secret files are excluded. ZIP export contains those durable sources.
-- Authentication supports existing email/password sessions and an optional server-side Supabase identity adapter with verified email and refreshed encrypted tokens. Existing data stays in SQLite; the tested Supabase schema/RLS migration is a deployment foundation, not an automatic database cutover.
+- Authentication supports existing email/password sessions and a server-side Supabase identity adapter with verified email and refreshed encrypted tokens. Set `DATABASE_URL` to start a fresh Postgres deployment. Existing SQLite deployments need a separate data migration before changing databases.
 - The creative studio provides prompt-based image edits and image-to-video, not a timeline video editor. Higgsfield was evaluated but is not wired as a provider. Images and video are stored locally; S3/Supabase object storage is not implemented.
 - An ambiguous paid request is marked failed and held for review. It is not automatically charged again. Video task IDs survive restarts and continue polling. Provider polling errors are retained for operator review.
 - Image and some third-party model costs are marked unpriced. Infrastructure costs, automated margin reconciliation, tax, proration, disputes, and enterprise invoicing are not implemented.

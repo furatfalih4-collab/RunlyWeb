@@ -20,7 +20,7 @@ projectKnowledgeRouter.get('/projects/:id/knowledge', (req, res) => {
     .set('Cache-Control', 'private, no-store')
     .json(
       all(
-        'SELECT name,bytes,updated_at FROM project_knowledge WHERE project_id=? ORDER BY name COLLATE NOCASE',
+        'SELECT name,bytes,updated_at FROM project_knowledge WHERE project_id=? ORDER BY lower(name),name',
         project.id,
       ),
     );

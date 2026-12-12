@@ -60,7 +60,7 @@ export async function webhook(req: Request, res: Response) {
           'invoice:' + data.id,
         );
         run(
-          'INSERT OR IGNORE INTO revenue VALUES(?,?,?,?,?,?)',
+          'INSERT INTO revenue VALUES(?,?,?,?,?,?) ON CONFLICT DO NOTHING',
           id(),
           user.id,
           data.id,
