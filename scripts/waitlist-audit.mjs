@@ -456,13 +456,20 @@ try {
   await page.getByRole('button', { name: 'Join waitlist' }).waitFor();
   await button('Open menu').click();
   await page.locator('.phone-bottom').getByText('Log in').click();
+  await page.waitForURL('/login');
+  await page.locator('.phone-menu').waitFor({ state: 'detached' });
   await page.locator('input[type=email]').fill('nora@example.test');
   await page.locator('input[type=password]').fill(password);
   await button('Show password').click();
   assert.equal(await page.locator('input[name=password][type=text]').inputValue(), password);
   await button('Hide password').click();
   assert.equal(await page.locator('input[type=password]').inputValue(), password);
-  await page.locator('.auth-submit').click();
+  const [loginResponse] = await Promise.all([
+    page.waitForResponse((r) => r.url() === origin + '/api/auth/login'),
+    page.locator('.auth-submit').click(),
+  ]);
+  assert.equal(loginResponse.status(), 200, 'Member sign-in after closing beta');
+  await page.waitForURL('/');
   await page.locator('.night-rank').waitFor();
   await button('Sign out').click();
   await button('Join waitlist').waitFor();

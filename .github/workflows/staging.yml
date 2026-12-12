@@ -38,7 +38,9 @@ jobs:
         shell: bash
         run: |
           supabase init
+          supabase config convert --to toml
           sed -i '/^\[auth.email\]$/,/^\[/s/^enable_confirmations = false/enable_confirmations = true/' supabase/config.toml
+          sed -n '/^\[auth.email\]$/,/^\[/p' supabase/config.toml | grep -q '^enable_confirmations = true'
           trap 'supabase stop --no-backup >/dev/null 2>&1' EXIT
           supabase start -x realtime,storage-api,imgproxy,postgrest,postgres-meta,studio,edge-runtime,logflare,vector,supavisor >/dev/null
           status=$(supabase status -o json)
