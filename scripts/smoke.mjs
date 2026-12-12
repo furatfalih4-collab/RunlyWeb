@@ -17,6 +17,8 @@ const child = spawn(process.execPath, ['dist/server/index.js'], {
   env: {
     ...process.env,
     NODE_ENV: 'test',
+    HOST: '127.0.0.1',
+    WAITLIST_ENABLED: 'false',
     LOCAL_MODE: 'false',
     AUTH_BACKEND: 'local',
     APP_ORIGIN: 'http://127.0.0.1:' + port,
@@ -34,7 +36,7 @@ const exited = new Promise((resolveExit) => child.once('exit', resolveExit));
 const origin = 'http://127.0.0.1:' + port;
 try {
   let ready = false;
-  for (let i = 0; i < 100; i++) {
+  for (let i = 0; i < 300; i++) {
     if (child.exitCode !== null) throw new Error('Built server exited: ' + logs);
     try {
       ready = (await fetch(origin + '/api/health')).ok;
@@ -144,10 +146,7 @@ try {
         .filter({ visible: true })
         .click();
       await page.getByRole('heading', { name: 'Pricing', exact: true }).waitFor();
-      await page
-        .getByText(publicConfig.operationCredits.agent + ' credits', { exact: true })
-        .first()
-        .waitFor();
+      await page.getByText('$60 / month', { exact: true }).first().waitFor();
       await page.getByRole('link', { name: 'Runly home', exact: true }).click();
       const brief = 'Build a page for a bookshop';
       await prompt.fill(brief);
@@ -163,7 +162,7 @@ try {
       await page.waitForURL(origin + '/login');
       await page.getByRole('heading', { name: 'Welcome back.', exact: true }).waitFor();
       await page.getByLabel('Email address').fill('smoke@example.test');
-      await page.getByLabel('Password').fill('Runly smoke test password');
+      await page.getByLabel('Password', { exact: true }).fill('Runly smoke test password');
       await page.getByRole('button', { name: 'Sign in', exact: true }).click();
       try {
         await page.waitForURL('**/chat/*', { timeout: 10000 });

@@ -9,6 +9,9 @@ import './design/components.css';
 import { App } from './App';
 import { initializeCrashReporting, reportClientError } from './telemetry';
 
+// Confirmation links can return bearer tokens. Runly only accepts its HTTP-only server session.
+if (location.pathname === '/login' && /(?:^#|&)access_token=/.test(location.hash))
+  history.replaceState(history.state, '', location.pathname + location.search);
 void initializeCrashReporting();
 ReactDOM.createRoot(document.getElementById('root')!, {
   onUncaughtError: reportClientError,

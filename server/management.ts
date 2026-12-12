@@ -4,7 +4,8 @@ import { all, one, run, transaction, audit } from './db.js';
 import { encrypt, vaultReady } from './vault.js';
 import { policy, put, policySchema, setting, credential, fail } from './policy.js';
 import { models } from './registry.js';
-import { stripeClient } from './billing.js';
+import { subscriptions } from '../shared/subscriptions.js';
+import { stripePrice, stripeClient } from './billing.js';
 
 export const management = Router();
 const disabled = () => setting<string[]>('disabled', []);
@@ -169,16 +170,18 @@ management.post('/management', (req, res) => {
   res.json({ ok: true });
 });
 async function subscription(id: string) {
-  const customer = one('SELECT stripe_customer FROM users WHERE id=?', id)?.stripe_customer;
-  if (!customer || !process.env.STRIPE_STUDIO_PRICE_ID) fail('No linked subscription', 409);
+  const user = one('SELECT stripe_customer,plan FROM users WHERE id=?', id);
+  const customer = user?.stripe_customer;
+  const price = stripePrice(subscriptions.find((p) => p.id === user?.plan)?.id ?? 'studio');
+  if (!customer || !price) fail('No linked subscription', 409);
   const active = await stripeClient().subscriptions.list({
     customer,
-    price: process.env.STRIPE_STUDIO_PRICE_ID,
+    price,
     status: 'all',
     limit: 100,
   });
   const matches = active.data.filter((s) => ['active', 'trialing', 'past_due'].includes(s.status));
-  if (matches.length !== 1) fail('A single active Studio subscription is required', 409);
+  if (matches.length !== 1) fail('A single active subscription is required', 409);
   return matches[0];
 }
 management.get('/subscription/:id', async (req, res) => {
@@ -190,8 +193,7 @@ management.post('/subscription/:id', async (req, res) => {
   const { cancel } = z.strictObject({ cancel: z.boolean() }).parse(req.body);
   const sub = await subscription(id);
   if (sub.cancel_at_period_end === cancel) fail('Subscription already updated', 409);
-  if (one('SELECT role FROM users WHERE id=?', req.user.id)?.role !== 'admin')
-    fail('Administrator access required', 403);
+  if (req.user.role !== 'admin') fail('Administrator access required', 403);
   const action = 'admin.billing.' + (cancel ? 'cancelAtRenewal' : 'resume');
   audit(req.user.id, action + '.requested', id);
   try {

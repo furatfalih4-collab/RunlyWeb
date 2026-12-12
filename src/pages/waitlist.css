@@ -1,0 +1,1378 @@
+.night {
+  --text: #f9fafc;
+  --secondary: #e3e5eb;
+  --muted: #d5d9df;
+  --surface: #181b21;
+  --raised: #25282e;
+  --line: #fff3;
+  --hover: #ffffff18;
+  --button: #08080a;
+  --button-hover: #222225;
+  --button-text: #fff;
+  --edge: #fff4;
+  --sheet: #181b21;
+  --field: #0b0e177a;
+  --face: #ffffff12;
+  --focus: #fff;
+  --ease: cubic-bezier(0.2, 0.76, 0.22, 1);
+  --shadow: 0 10px 28px #1018291a, 0 2px 5px #1421350c;
+  color-scheme: dark;
+  color: var(--text);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto 1fr auto;
+  justify-items: center;
+  position: relative;
+  isolation: isolate;
+  min-height: 100vh;
+  min-height: 100dvh;
+  overflow: clip;
+  font-family:
+    -apple-system, BlinkMacSystemFont, 'Segoe UI Variable Text', 'Segoe UI', 'Geist Variable',
+    sans-serif;
+  -webkit-font-smoothing: antialiased;
+  background: #0c0d0f;
+  transition:
+    background-color 0.36s var(--ease),
+    color 0.24s var(--ease);
+  padding: clamp(16px, 3vh, 32px) max(16px, env(safe-area-inset-right))
+    max(12px, env(safe-area-inset-bottom));
+}
+.night[data-theme='light'] {
+  --text: #101d31;
+  --secondary: #243952;
+  --muted: #445970;
+  --surface: #fff;
+  --raised: #f3f6fa;
+  --line: #13284326;
+  --hover: #32537a12;
+  --button: #090909;
+  --button-text: #fff;
+  --edge: #fff9;
+  --sheet: #fff;
+  --field: #ffffffab;
+  --face: #ffffff2b;
+  --focus: #1c4882;
+  --error: #84271b;
+  color-scheme: light;
+  background: #f9fafc;
+}
+.sky,
+.stars,
+.daylight {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.sky {
+  background: linear-gradient(178deg, #020307, #080c15 68%, #101b2c);
+  transition: opacity 0.45s var(--ease);
+  z-index: -1;
+}
+.stars {
+  inset: -7%;
+  background: url('/landing/starlight.svg') repeat;
+  background-size: 740px 566px;
+  opacity: 0.29;
+}
+.daylight {
+  background: linear-gradient(175deg, #5899eb 1%, #84b8f2 48%, #b5daf9 94%);
+  transition: opacity 0.48s var(--ease);
+}
+.night[data-theme='dark'] .daylight {
+  opacity: 0;
+}
+.cloud-layer {
+  transition: translate 0.56s var(--ease);
+  position: absolute;
+  height: auto;
+  max-width: none;
+  pointer-events: none;
+}
+.layer-0 {
+  left: -9%;
+  width: clamp(300px, 42vw, 72vh);
+  bottom: 6%;
+}
+.layer-1 {
+  right: -6%;
+  width: clamp(330px, 43vw, 76vh);
+  bottom: 8%;
+}
+.layer-2 {
+  left: 27%;
+  width: 18vw;
+  bottom: 5%;
+  opacity: 0.7;
+}
+.layer-3 {
+  right: 21%;
+  width: 13vw;
+  bottom: 26%;
+  opacity: 0.8;
+}
+.night .glass {
+  background: linear-gradient(155deg, #ffffff20, transparent 53%, #ffffff12), var(--face);
+  border: 1px solid var(--edge);
+  box-shadow:
+    var(--shadow),
+    inset 0 1px 1px #ffffff6b,
+    inset 0 -1px 1px #fff3;
+  backdrop-filter: blur(22px) saturate(128%);
+  -webkit-backdrop-filter: blur(22px) saturate(128%);
+}
+.night :is(button, a) {
+  font: inherit;
+  text-decoration: none;
+  letter-spacing: normal;
+  transition:
+    color 0.18s,
+    background-color 0.18s,
+    box-shadow 0.2s,
+    transform 0.2s var(--ease),
+    opacity 0.18s;
+}
+.night button {
+  border: 0;
+  background: none;
+  padding: 0;
+}
+.night :is(a, button:enabled):active {
+  transform: scale(0.97);
+}
+.night :is(a, button, input, textarea):focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 3px;
+}
+.night svg {
+  width: 18px;
+  height: 18px;
+  stroke-width: 1.65;
+}
+.night
+  :where(
+    .night-bar,
+    .night-bar nav,
+    .night-logo,
+    .night-pill,
+    .sky-toggle,
+    .settings-trigger,
+    .help-trigger,
+    .night-primary,
+    .sky-entry,
+    .sky-entry label,
+    .sky-links,
+    .cookie-choice,
+    .cookie-choice > div:last-child,
+    .provider,
+    .social-options span
+  ) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+.night .night-bar {
+  position: relative;
+  z-index: 3;
+  width: min(100%, 1440px);
+  justify-content: space-between;
+  align-self: start;
+  padding: 0 clamp(0px, 3vw, 48px);
+  border-radius: 40px;
+  font-size: 14px;
+  font-weight: 500;
+}
+.night .night-logo {
+  font-size: 24px;
+  font-weight: 600;
+  letter-spacing: -0.055em;
+}
+:root .night[data-theme] .mark {
+  width: 24px;
+  height: 24px;
+  object-fit: contain;
+  filter: invert(1);
+  mix-blend-mode: screen;
+}
+:root .night[data-theme='light'] .mark {
+  filter: none;
+  mix-blend-mode: multiply;
+}
+.night-bar nav button:not(.sky-menu button) {
+  min-height: 40px;
+  border-radius: 24px;
+  padding-inline: 12px;
+}
+.night-bar nav button:not(.night-pill, .sky-detail button):hover {
+  background-color: var(--hover);
+}
+.night .night-pill,
+.night .night-primary,
+.night .auth-submit {
+  border: none;
+  min-height: 48px;
+  border-radius: 32px;
+  color: var(--button-text);
+  background: linear-gradient(#ffffff0c, transparent), var(--button);
+  font-size: 16px;
+  font-weight: 550;
+  padding: 0 24px;
+  box-shadow:
+    inset 0 1px 1px #fff4,
+    0 2px 5px #0d1b351f;
+}
+.night .night-pill {
+  min-height: 40px;
+  font-size: 14px;
+  padding-inline: 20px;
+}
+.night :is(.night-pill, .night-primary, .auth-submit):not(:disabled):hover {
+  color: var(--button-text);
+  background-color: var(--button-hover);
+  box-shadow: 0 4px 12px #08182b29;
+}
+.night .night-primary:disabled {
+  background: var(--hover);
+  box-shadow: inset 0 0 0 1px var(--line);
+  opacity: 1;
+  color: var(--secondary);
+}
+
+.sky-toggle[aria-expanded='true'] svg {
+  transform: rotate(180deg);
+}
+.sky-toggle svg {
+  transition: transform 0.24s var(--ease);
+}
+.night .sky-menu,
+.night .modal {
+  background: var(--sheet);
+  box-shadow: var(--shadow);
+  border: 1px solid var(--line);
+  border-radius: 28px;
+  color: var(--text);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.night .sky-menu {
+  background: var(--surface);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+.sky-menu {
+  position: absolute;
+  top: calc(100% + 12px);
+  right: 0;
+  width: min(600px, 100%);
+  max-height: max(96px, calc(100dvh - 112px));
+  transform-origin: 76% 0;
+  transition:
+    opacity 0.18s,
+    transform 0.28s var(--ease),
+    visibility 0.22s;
+}
+.sky-menu[inert] {
+  opacity: 0;
+  transform: translateY(-6px) scale(0.98);
+  visibility: hidden;
+  pointer-events: none;
+}
+.sky-columns {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  padding: 16px;
+}
+.sky-columns h2 {
+  font-size: 13px;
+  margin: 8px 12px;
+  color: var(--muted);
+}
+.night .sky-columns button {
+  display: block;
+  width: 100%;
+  text-align: left;
+  line-height: 1.45;
+  border-radius: 16px;
+  padding: 12px;
+  color: var(--secondary);
+  font-size: 14px;
+  font-weight: 400;
+}
+.sky-columns button[aria-pressed='true'] {
+  background: var(--hover);
+}
+.sky-columns strong {
+  display: block;
+  font-size: 16px;
+  color: var(--text);
+  font-weight: 550;
+}
+.sky-detail {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 16px 24px;
+  background: var(--hover);
+  font-size: 14px;
+}
+.sky-detail p {
+  min-height: 3.1em;
+  flex: 1;
+  line-height: 1.5;
+  font-weight: 400;
+}
+.sky-detail button {
+  border-radius: 12px;
+  font-weight: 550;
+}
+.night main {
+  align-self: center;
+  min-width: 0;
+  width: 100%;
+  padding-block: 40px;
+}
+.night .sky-entry label {
+  flex: 1;
+  min-width: 0;
+  flex-direction: row;
+  gap: 12px;
+  padding-left: 16px;
+  color: var(--secondary);
+}
+.night .sky-entry input {
+  font-size: 16px;
+  color: var(--text);
+  background: none;
+  box-shadow: none;
+  border: 0;
+  outline: 0;
+  padding: 0;
+  margin: 0;
+  width: 100%;
+  min-width: 0;
+  height: 48px;
+}
+.sky-entry:focus-within {
+  outline: 2px solid var(--focus);
+  outline-offset: 3px;
+}
+.night input::placeholder {
+  color: var(--secondary);
+  opacity: 1;
+}
+.night footer {
+  width: min(100%, 960px);
+  align-self: end;
+  display: grid;
+  gap: 12px;
+  justify-items: center;
+}
+.night .sky-links {
+  gap: 4px;
+  flex-wrap: wrap;
+  line-height: 1.3;
+}
+.night .sky-links button {
+  padding: 12px;
+  font-size: 13px;
+  font-weight: 500;
+  -webkit-tap-highlight-color: transparent;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  text-decoration-color: transparent;
+  transition: text-decoration-color 0.18s;
+}
+.night .sky-links button:enabled:is(:hover, :active, :focus-visible) {
+  transform: none;
+  text-decoration-color: color-mix(in srgb, currentColor 52%, transparent);
+}
+.night .cookie-choice {
+  justify-content: space-between;
+  gap: 20px;
+  padding: 12px 16px 12px 24px;
+  border-radius: 32px;
+  font-size: 14px;
+  line-height: 1.5;
+  background-color: var(--sheet);
+  box-shadow: var(--shadow);
+}
+.cookie-choice p button,
+.night .policy-copy a,
+.night .consent-line button {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.cookie-choice > div {
+  flex-shrink: 0;
+}
+.night .cookie-choice > div button {
+  white-space: nowrap;
+  padding: 0 16px;
+  min-height: 40px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  border-radius: 24px;
+  font-weight: 500;
+}
+.night .cookie-choice > div button:hover,
+.night .provider:hover {
+  background: var(--raised);
+}
+.night .night-card {
+  width: min(100%, 452px);
+  padding: 36px;
+  margin: auto;
+  text-align: center;
+  overflow-wrap: anywhere;
+  border-radius: 36px;
+  background-color: color-mix(in srgb, var(--sheet) 65%, transparent);
+}
+.night .night-auth {
+  backdrop-filter: blur(32px);
+  width: min(100%, 504px);
+  text-align: left;
+}
+.night-auth form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+.night-card h1 {
+  font-size: 34px;
+  line-height: 1.12;
+  font-weight: 550;
+  letter-spacing: -0.05em;
+}
+.night-card p {
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--secondary);
+}
+.night-auth h1 + p {
+  margin: -8px 0 4px;
+}
+.night .night-auth label,
+.night .policy-copy label {
+  gap: 8px;
+  font-size: 14px;
+  color: var(--secondary);
+  font-weight: 500;
+}
+.night .night-auth .daisy-input,
+.night .policy-copy textarea {
+  color: var(--text);
+  box-shadow: inset 0 1px 2px #14223c08;
+  background: var(--field);
+  border: 1px solid var(--edge);
+  border-radius: 16px;
+  font-size: 16px;
+  line-height: 1.4;
+  padding: 12px 16px;
+  min-height: 48px;
+  width: 100%;
+  height: auto;
+}
+.night-auth label small {
+  font-size: 13px;
+  font-weight: 400;
+}
+.night .auth-submit,
+.night .provider {
+  border-radius: 16px;
+  min-height: 52px;
+  font-size: 16px;
+  letter-spacing: normal;
+}
+.night .auth-switch {
+  text-align: center;
+  font-size: 14px;
+}
+.night .auth-switch a {
+  font-weight: 550;
+  color: var(--text);
+}
+.night .social-options {
+  display: grid;
+  gap: 10px;
+}
+.night .provider {
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  font-weight: 500;
+  gap: 12px;
+}
+.night .provider:first-child {
+  background: #1c2029;
+  color: white;
+}
+.night .provider:first-child:hover {
+  background: #313641;
+}
+.night .social-options span {
+  gap: 12px;
+  font-size: 14px;
+  color: var(--secondary);
+  margin-top: 8px;
+}
+.social-options span:before,
+.social-options span:after {
+  content: '';
+  height: 1px;
+  flex: 1;
+  background: var(--line);
+}
+.night .consent-line,
+.night .night-share {
+  display: flex;
+  flex-direction: row;
+  align-items: flex-start;
+  gap: 10px;
+  text-align: left;
+  line-height: 1.5;
+}
+.night .consent-line label,
+.night .night-share {
+  display: block;
+  font-weight: 400;
+  font-size: 14px;
+  color: var(--secondary);
+}
+.night .night-share {
+  display: flex;
+}
+.night input[type='checkbox'] {
+  appearance: none;
+  width: 20px;
+  height: 20px;
+  min-height: 20px;
+  flex: 0 0 20px;
+  border-radius: 7px;
+  padding: 0;
+  margin: 1px 0 0;
+  display: grid;
+  place-items: center;
+  background: var(--field);
+  border: 1px solid color-mix(in srgb, var(--text) 40%, transparent);
+  cursor: pointer;
+  transition: background-color 0.18s;
+}
+.night input[type='checkbox']:checked {
+  background: var(--button);
+  color: white;
+  border-color: var(--edge);
+}
+.night input[type='checkbox']:before {
+  content: '';
+  width: 10px;
+  height: 6px;
+  border-left: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: translateY(-1px) rotate(-45deg) scale(0);
+  transition: transform 0.2s var(--ease);
+}
+.night input[type='checkbox']:checked:before {
+  transform: translateY(-1px) rotate(-45deg) scale(1);
+}
+.member-card .night-primary {
+  width: 100%;
+}
+.member-card .night-rank {
+  font-size: 36px;
+  font-variant-numeric: tabular-nums;
+  margin: 4px 0 12px;
+}
+.member-card .night-message {
+  margin-bottom: 24px;
+  text-wrap: balance;
+}
+
+.night .modal {
+  max-height: min(90dvh, calc(100dvh - 24px));
+  padding: 24px;
+  box-shadow: 0 20px 64px #07142626;
+}
+.sky-detail p,
+.night .error-notice,
+.social-options {
+  animation: sky-open 0.28s var(--ease);
+}
+.night .modal::backdrop {
+  background: #050a1659;
+}
+.night .modal .night-primary {
+  margin-top: 20px;
+  width: 100%;
+}
+.night .modal > header {
+  margin-bottom: 16px;
+}
+.night .modal > header h2 {
+  font-size: 24px;
+  letter-spacing: -0.04em;
+}
+.night .modal .icon-button,
+.night .modal .button {
+  border-radius: 20px;
+}
+.night .modal.wide {
+  width: min(820px, 94vw);
+}
+@keyframes sky-open {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (max-aspect-ratio: 5/4) {
+  .layer-0 {
+    left: -18%;
+    width: 70vw;
+    bottom: 11%;
+  }
+  .layer-1 {
+    right: -15%;
+    width: 63vw;
+    bottom: 15%;
+  }
+  .layer-2 {
+    left: 30%;
+    width: 32vw;
+    bottom: 8%;
+  }
+  .layer-3 {
+    right: -7%;
+    width: 32vw;
+    bottom: 65%;
+  }
+}
+@media (max-width: 780px) {
+  .night .cookie-choice {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+    padding: 16px;
+    border-radius: 24px;
+    width: min(100%, 480px);
+  }
+
+  .night .sky-links button {
+    padding: 10px 6px;
+    font-size: 12px;
+  }
+}
+@media (max-width: 600px) {
+  .night {
+    padding: 12px max(12px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom));
+  }
+  .night .night-bar {
+    padding: 0 4px;
+  }
+  .night .night-logo {
+    font-size: 21px;
+    gap: 6px;
+  }
+  .night .night-bar nav {
+    gap: 2px;
+  }
+  .night-bar nav button:not(.sky-menu button) {
+    padding-inline: 10px;
+  }
+  .night .night-pill {
+    padding-inline: 16px;
+  }
+  .sky-columns {
+    grid-template-columns: 1fr;
+    padding: 12px;
+  }
+  .night .sky-columns button {
+    padding: 8px 12px;
+  }
+  .sky-detail {
+    position: sticky;
+    bottom: 0;
+    background: var(--surface);
+    padding: 16px;
+  }
+  .night .night-card {
+    padding: 24px;
+    border-radius: 28px;
+  }
+  .night main {
+    padding-block: 32px;
+  }
+  .night .sky-entry label {
+    padding-left: 12px;
+  }
+  .night .sky-entry svg {
+    display: none;
+  }
+  .sky-entry input {
+    height: 44px;
+  }
+  .night .sky-entry button {
+    padding-inline: 16px;
+    font-size: 14px;
+    min-height: 44px;
+  }
+  .night .sky-links {
+    gap: 0;
+  }
+  .night .cookie-choice {
+    font-size: 13px;
+  }
+  .night .cookie-choice > div button {
+    padding-inline: 12px;
+  }
+  .layer-0 {
+    left: -30%;
+    width: 90vw;
+    bottom: 11%;
+  }
+  .layer-1 {
+    right: -26%;
+    width: 84vw;
+    bottom: 17%;
+  }
+}
+@media (max-width: 380px) {
+  .night .night-bar {
+    padding-left: 10px;
+  }
+  .night .night-logo {
+    font-size: 18px;
+  }
+  .night-bar nav button:not(.sky-menu button) {
+    padding-inline: 6px;
+  }
+  .night .night-pill {
+    font-size: 13px;
+    padding-inline: 10px;
+  }
+  .night .sky-links button {
+    font-size: 12px;
+    padding: 6px;
+  }
+  .night .night-card {
+    padding: 20px 16px;
+  }
+}
+@media (max-width: 315px) {
+  .night .night-bar {
+    flex-wrap: wrap;
+    justify-content: center;
+    padding: 8px;
+    border-radius: 28px;
+  }
+  .night .sky-entry,
+  .cookie-choice > div {
+    flex-direction: column;
+  }
+  .night .sky-entry button {
+    width: 100%;
+  }
+  .night .sky-entry input {
+    width: 100%;
+    max-width: 70vw;
+  }
+  .sky-detail {
+    position: static;
+    flex-wrap: wrap;
+  }
+}
+@media (max-height: 550px) and (min-width: 601px) {
+  .night main {
+    padding-block: 24px;
+  }
+}
+
+.entry-sky {
+  min-height: 100dvh;
+  background: linear-gradient(175deg, #629fec, #dceffc);
+}
+.entry-sky[data-sky='night'] {
+  background: #080e1b;
+}
+
+.starlight {
+  pointer-events: none;
+  position: absolute;
+  inset: -10%;
+  background: url('/landing/starlight.svg') repeat;
+  background-size: 850px 650px;
+}
+
+.night .night-bar .help-trigger svg {
+  display: none;
+}
+.night .night-bar .settings-trigger {
+  width: 40px;
+  padding: 0;
+}
+.night .night-bar nav {
+  gap: 12px;
+}
+.night .night-bar {
+  font-size: 15px;
+}
+.night .night-logo {
+  font-size: 27px;
+}
+.night .sky-menu {
+  right: 0;
+}
+.night .sky-menu .sky-detail {
+  background: var(--raised);
+}
+.night .member-card {
+  width: min(100%, 600px);
+}
+.queue-heading {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  text-align: left;
+  justify-content: space-between;
+}
+.queue-heading h1 {
+  font-size: clamp(24px, 5vw, 32px);
+  margin-bottom: 4px;
+}
+.my-rank {
+  text-align: right;
+  flex-shrink: 0;
+  display: grid;
+  gap: 2px;
+}
+.my-rank span {
+  font-size: 13px;
+  color: var(--secondary);
+}
+.my-rank .night-rank {
+  margin: 0;
+  letter-spacing: -0.04em;
+  line-height: 1;
+  font-weight: 550;
+}
+.night .queue-list ol {
+  margin: 24px 0;
+  max-height: min(40dvh, 360px);
+  overflow: auto;
+  text-align: left;
+  scrollbar-width: thin;
+  overscroll-behavior: contain;
+}
+.night .queue-list li {
+  border: 0;
+  gap: 12px;
+  padding: 16px;
+  border-radius: 16px;
+}
+.night .queue-list li[aria-current='true'] {
+  background: var(--field);
+}
+.night .queue-list li span {
+  font-size: 16px;
+  color: var(--text);
+  font-weight: 550;
+  letter-spacing: -0.02em;
+}
+.night .queue-list li strong {
+  font-size: 16px;
+}
+.night .queue-list li time {
+  color: var(--secondary);
+}
+.night[data-compact='true'] .queue-list li {
+  padding-block: 8px;
+}
+.night .queue-list > div {
+  margin-bottom: 16px;
+}
+.night .queue-list .button,
+.night .modal .button {
+  background: var(--button);
+  color: var(--button-text);
+  padding: 10px 16px;
+  border-radius: 20px;
+}
+.night .queue-list + .night-message {
+  margin: 0 auto 16px;
+}
+.night .sky-settings section + section {
+  margin-top: 20px;
+}
+.night .sky-settings h3 {
+  font-size: 14px;
+  font-weight: 550;
+  color: var(--secondary);
+  margin: 0 0 8px;
+}
+.night .sky-settings .sky-setting,
+.night .sky-settings form,
+.night .theme-picker {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  justify-content: space-between;
+  margin: 0;
+}
+.night .sky-setting {
+  font-size: 15px;
+  color: var(--text);
+  padding-block: 8px;
+  cursor: pointer;
+  min-height: 44px;
+}
+.night .sky-settings p {
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--secondary);
+}
+.night .sky-settings form input {
+  width: 0;
+  min-width: 0;
+  flex: 1;
+  padding: 12px 16px;
+  background: var(--raised);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  color: var(--text);
+  font-size: 16px;
+}
+.night .sky-settings form button {
+  padding: 12px 20px;
+  background: var(--button);
+  color: var(--button-text);
+  border-radius: 20px;
+  font-size: 14px;
+}
+.night .theme-picker {
+  gap: 4px;
+  padding: 4px;
+  border-radius: 20px;
+  background: var(--hover);
+}
+.night .theme-picker button {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 500;
+  font-size: 14px;
+  gap: 8px;
+  padding: 10px;
+  border-radius: 16px;
+}
+.night .theme-picker [aria-pressed='true'] {
+  background: var(--surface);
+  box-shadow: 0 1px 6px #0002;
+}
+.night[data-reduce='true'] * {
+  transition-duration: 0s !important;
+  animation-duration: 0s !important;
+}
+@media (max-width: 640px) {
+  .night .night-bar .help-trigger svg {
+    display: block;
+  }
+  .night .help-trigger span {
+    display: none;
+  }
+  .night .night-logo {
+    font-size: 21px;
+  }
+  .night .night-bar nav {
+    gap: 0;
+  }
+  .night .night-bar .settings-trigger {
+    width: 36px;
+  }
+  .night .night-bar {
+    padding-inline: 0;
+  }
+  .night .sky-menu {
+    right: 0;
+  }
+  .night .queue-list li {
+    padding-inline: 10px;
+    gap: 8px;
+  }
+  .night .night-bar .night-pill {
+    padding-inline: 14px;
+  }
+}
+@media (max-width: 370px) {
+  .night .night-bar .night-pill {
+    padding-inline: 10px;
+  }
+  .night .night-logo {
+    font-size: 18px;
+  }
+  .night .night-bar .settings-trigger {
+    width: 28px;
+  }
+}
+
+/* Keep native scrolling inside the curved frame, including on Windows with persistent scrollbars. */
+body:has(.night dialog[open]) {
+  overflow: hidden;
+}
+.night dialog.modal[open] {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: clamp(16px, 3vw, 26px);
+  animation: sheet-in 0.32s cubic-bezier(0.16, 1, 0.3, 1);
+  transition:
+    background-color 0.28s,
+    color 0.24s,
+    border-color 0.24s;
+}
+.night .modal > header {
+  flex: none;
+  margin: 0 0 12px;
+}
+.night .sheet-scroll {
+  min-height: 0;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  margin: 0 -12px -8px -8px;
+  padding: 8px 12px 8px 8px;
+  overscroll-behavior: contain;
+  scroll-padding-block: 10px;
+}
+.night :is(.sheet-scroll, .queue-list ol, .sky-menu, .phone-scroll) {
+  scrollbar-color: color-mix(in srgb, var(--text) 24%, transparent) transparent;
+  scrollbar-width: thin;
+}
+@supports selector(::-webkit-scrollbar) {
+  .night :is(.sheet-scroll, .queue-list ol, .sky-menu, .phone-scroll) {
+    scrollbar-color: auto;
+    scrollbar-width: auto;
+  }
+  .night :is(.sheet-scroll, .queue-list ol, .sky-menu, .phone-scroll)::-webkit-scrollbar {
+    width: 5px;
+  }
+  .night :is(.sheet-scroll, .queue-list ol, .sky-menu, .phone-scroll)::-webkit-scrollbar-thumb {
+    border-radius: 8px;
+    background: color-mix(in srgb, var(--text) 20%, transparent);
+  }
+  .night :is(.sheet-scroll, .queue-list ol, .sky-menu, .phone-scroll)::-webkit-scrollbar-button {
+    display: none;
+    height: 0;
+    width: 0;
+  }
+}
+
+.night .policy-copy textarea {
+  resize: none;
+  min-height: 110px;
+  max-height: 32dvh;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.night .privacy-link {
+  font-size: 14px;
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  padding: 8px 0;
+}
+.night .cookie-details .policy-copy {
+  min-width: 0;
+}
+.night .cookie-details code {
+  font-size: 0.93em;
+}
+.night .product-number {
+  font-size: 12px;
+  font-weight: 500;
+  margin-right: 10px;
+  letter-spacing: 0.02em;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+.night .sky-columns button {
+  padding-left: 40px;
+  position: relative;
+}
+.night .sky-columns .product-number {
+  position: absolute;
+  left: 12px;
+  top: 15px;
+}
+.night .sky-detail strong,
+.night .phone-sub p strong {
+  display: block;
+  color: var(--text);
+  font-weight: 600;
+  margin-bottom: 4px;
+}
+.night .sky-detail button {
+  flex-shrink: 0;
+}
+.night .sky-detail p {
+  min-height: 4.8em;
+}
+.night .modal .icon-button {
+  background: var(--raised);
+  display: grid;
+  place-items: center;
+  flex: none;
+  min-height: 34px;
+  min-width: 34px;
+  color: var(--text);
+}
+.night .modal .icon-button:hover {
+  background-color: var(--hover);
+}
+.night .modal :is(button.button, button.night-primary),
+.night .queue-list button.button,
+.night .provider,
+.night .provider:first-child,
+.night .sky-settings form button,
+.night .auth-submit {
+  background: var(--button);
+  color: white;
+  box-shadow: inset 0 0 0 1px #ffffff3b;
+}
+.night .modal :is(button.button, button.night-primary):hover:enabled,
+.night .queue-list button.button:hover:enabled,
+.night .provider:hover:enabled,
+.night .sky-settings form button:hover:enabled,
+.night .sky-detail button:hover:enabled,
+.night .auth-submit:hover:enabled {
+  background: var(--button-hover);
+  color: white;
+  opacity: 1;
+}
+
+.night .night-pill,
+.night .night-primary:enabled,
+.night .invite-actions .tour-start,
+.night .sky-detail button,
+.night .blog-topics [aria-pressed='true'] {
+  box-shadow:
+    inset 0 0 0 1px #ffffff38,
+    0 2px 5px #0001;
+}
+.night .sky-settings :is(input, button),
+.night .sky-setting input[type='checkbox']:before,
+.night .night-card,
+.night .theme-picker,
+.night .night-card input,
+.night .sky-entry {
+  transition:
+    color 0.24s,
+    background-color 0.3s,
+    border-color 0.24s,
+    box-shadow 0.23s,
+    transform 0.3s var(--ease);
+}
+.night .sky-setting input[type='checkbox']:disabled {
+  cursor: not-allowed;
+}
+.night .sky-setting:has(:disabled) {
+  color: var(--muted);
+  cursor: not-allowed;
+}
+.night[data-plain='true'] .sky {
+  opacity: 0;
+}
+.entry-sky[data-plain='true'] {
+  background: #f9fafc;
+}
+.entry-sky[data-plain='true'][data-sky='night'] {
+  background: #0c0d0f;
+}
+.night[data-plain='true'] .tour section {
+  background: var(--raised);
+}
+.night[data-plain='true'] .sky-entry {
+  box-shadow:
+    0 1px 2px #0001,
+    0 6px 22px #0001;
+  border: 1px solid var(--line);
+}
+.meteor {
+  position: absolute;
+  top: 12%;
+  left: 78%;
+  height: 1px;
+  width: 125px;
+  transform: rotate(-23deg);
+  transform-origin: left;
+  opacity: 0;
+  background: linear-gradient(90deg, #fff, transparent);
+  pointer-events: none;
+}
+.meteor.second {
+  top: 63%;
+  left: 23%;
+}
+.meteor:before {
+  content: '';
+  position: absolute;
+  top: -1px;
+  left: 0;
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 5px #fff;
+}
+.night .starlight i {
+  filter: drop-shadow(0 0 2px #fff7);
+}
+.night .sky {
+  background-color: #080c15;
+}
+@keyframes sheet-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.976);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@media (max-height: 370px) {
+  .night dialog.modal[open] {
+    padding: 12px 16px;
+  }
+  .night .modal > header {
+    margin-bottom: 4px;
+  }
+  .night .modal > header h2 {
+    font-size: 20px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .night,
+  .night *,
+  .night *:before,
+  .night dialog.modal[open] {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+
+.night .cookie-notice {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  border-radius: 40px;
+  padding: 9px 11px 9px 22px;
+  background: var(--sheet);
+  border: 1px solid var(--line);
+  font-size: 13px;
+  line-height: 1.45;
+  box-shadow: 0 4px 18px #1118290f;
+  animation: sheet-in 0.34s var(--ease) both;
+}
+.night .cookie-notice p button,
+.night .cookie-details .privacy-link {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  font-weight: 500;
+}
+.night .cookie-details .policy-copy section {
+  margin-bottom: 12px;
+}
+.night .cookie-details .privacy-link {
+  justify-self: start;
+  padding-block: 4px;
+}
+.night .consent-buttons {
+  display: flex;
+  gap: 8px;
+  flex-shrink: 0;
+}
+.night .consent-buttons button {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 24px;
+  box-shadow: 0 1px 4px #1112;
+  min-height: 38px;
+  padding: 0 16px;
+  font-size: 13px;
+  font-weight: 550;
+  color: var(--text);
+}
+.night .consent-buttons button:hover {
+  background: var(--raised);
+}
+@media (max-width: 700px) {
+  .night .cookie-notice {
+    flex-direction: column;
+    max-width: 380px;
+    gap: 9px;
+    border-radius: 21px;
+    padding: 12px 16px;
+    text-align: center;
+  }
+  .night .consent-buttons {
+    width: 100%;
+  }
+  .night .consent-buttons button {
+    flex: 1;
+    padding-inline: 6px;
+  }
+}
+.entry-sky {
+  display: grid;
+  place-items: center;
+}
+.entry-sky > div {
+  width: min(85%, 510px);
+  display: grid;
+  gap: 18px;
+  visibility: hidden;
+  animation: reveal-skeleton 0s 0.55s forwards;
+}
+.entry-sky i {
+  display: block;
+  height: 46px;
+  background: currentColor;
+  border-radius: 18px;
+  opacity: 0.09;
+}
+.entry-sky i:first-child {
+  width: 48%;
+  height: 27px;
+}
+.entry-sky i:last-child {
+  width: 75%;
+}
+.entry-sky[data-sky='night'] {
+  color: white;
+}
+.entry-sky[data-sky='day'] {
+  color: #162e4a;
+}
+@keyframes reveal-skeleton {
+  to {
+    visibility: visible;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .entry-sky:not([data-still='true']) i {
+    animation: sky-pulse 1.4s 0.55s ease-in-out infinite alternate;
+  }
+}
+@keyframes sky-pulse {
+  to {
+    opacity: 0.17;
+  }
+}

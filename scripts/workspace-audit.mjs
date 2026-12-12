@@ -17,6 +17,7 @@ const child = spawn(process.execPath, ['dist/server/index.js'], {
     PATH: process.env.PATH,
     SystemRoot: process.env.SystemRoot,
     NODE_ENV: 'test',
+    WAITLIST_ENABLED: 'false',
     LOCAL_MODE: 'true',
     AUTH_BACKEND: 'local',
     DATABASE_PATH: ':memory:',

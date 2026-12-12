@@ -7,3 +7,4 @@ data/
 test-results/
 *.log
 .agents/skills/
+supabase/.temp/

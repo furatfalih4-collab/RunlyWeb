@@ -1,3 +1,4 @@
+import { BetaControl } from './WaitlistRoster';
 import { Management } from './Management';
 import './management.css';
 import { useEffect, useState } from 'react';
@@ -62,6 +63,7 @@ export default function Operations() {
       <nav className="admin-nav" aria-label="Administration">
         {[
           'Overview',
+          'Waitlist',
           'Accounts & billing',
           'Projects & chats',
           'Models & keys',
@@ -74,7 +76,9 @@ export default function Operations() {
         ))}
       </nav>
       {error && <ErrorNotice message={error} />}{' '}
-      {section !== 'Overview' ? (
+      {section === 'Waitlist' ? (
+        <BetaControl key={version} />
+      ) : section !== 'Overview' ? (
         <Management key={section + version} section={section} grant={setGrant} />
       ) : !data ? (
         <Loading />

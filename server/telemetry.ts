@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
 import * as Sentry from '@sentry/node';
 import { PostHog } from 'posthog-node';
 import { BasicTracerProvider } from '@opentelemetry/sdk-trace-base';
@@ -6,6 +7,7 @@ import { LangfuseSpanProcessor } from '@langfuse/otel';
 import { startObservation, type LangfuseAgent } from '@langfuse/tracing';
 import { all, one, run, id } from './db.js';
 import { errorDataCollection } from '../shared/error-reporting.js';
+export const analyticsContext = new AsyncLocalStorage<boolean>();
 const posthog = process.env.POSTHOG_PROJECT_TOKEN
   ? new PostHog(process.env.POSTHOG_PROJECT_TOKEN, {
       host: process.env.POSTHOG_HOST || 'https://us.i.posthog.com',
@@ -41,7 +43,8 @@ export function track(event: string, userId: string, properties: Record<string, 
     JSON.stringify(properties),
     Date.now(),
   );
-  if (written.changes) posthog?.capture({ distinctId: userId, event, properties });
+  if (written.changes && analyticsContext.getStore() === true)
+    posthog?.capture({ distinctId: userId, event, properties });
 }
 export function captureError(
   error: unknown,

@@ -1,5 +1,5 @@
 import { one, run } from './db.js';
-import { captureError, track } from './telemetry.js';
+import { analyticsContext, captureError, track } from './telemetry.js';
 
 export function welcomeEnabled() {
   return (
@@ -14,10 +14,11 @@ export function queueWelcome(userId: string) {
   if (!welcomeEnabled()) return;
   const now = Date.now();
   run(
-    "INSERT OR IGNORE INTO welcome_events(user_id,status,created_at,next_attempt_at) VALUES(?,'pending',?,?)",
+    "INSERT OR IGNORE INTO welcome_events(user_id,status,created_at,next_attempt_at,analytics_opt_in) VALUES(?,'pending',?,?,?)",
     userId,
     now,
     now,
+    Number(analyticsContext.getStore() === true),
   );
 }
 
@@ -55,10 +56,11 @@ export async function deliverWelcome() {
   const item = one<{
     user_id: string;
     attempts: number;
+    analytics_opt_in: number;
     email: string;
     contact_synced_at: number | null;
   }>(
-    `SELECT w.user_id,w.attempts,u.email,w.contact_synced_at FROM welcome_events w
+    `SELECT w.user_id,w.attempts,w.analytics_opt_in,u.email,w.contact_synced_at FROM welcome_events w
      JOIN users u ON u.id=w.user_id WHERE w.status='pending' AND w.next_attempt_at<=?
      ORDER BY w.created_at LIMIT 1`,
     now,
@@ -100,7 +102,9 @@ export async function deliverWelcome() {
       item.user_id,
     );
     if (!retry) {
-      track('welcome_trigger_unconfirmed', item.user_id, { status });
+      analyticsContext.run(!!item.analytics_opt_in, () =>
+        track('welcome_trigger_unconfirmed', item.user_id, { status }),
+      );
       captureError(
         new Error(`Welcome trigger needs review (Loops HTTP ${status || 'unavailable'})`),
         {
@@ -111,7 +115,9 @@ export async function deliverWelcome() {
     return;
   }
   run("UPDATE welcome_events SET status='accepted' WHERE user_id=?", item.user_id);
-  track('welcome_trigger_accepted', item.user_id);
+  analyticsContext.run(!!item.analytics_opt_in, () =>
+    track('welcome_trigger_accepted', item.user_id),
+  );
 }
 
 export function startWelcomeWorker() {

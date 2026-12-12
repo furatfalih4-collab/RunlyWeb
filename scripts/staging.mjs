@@ -106,7 +106,10 @@ async function login(origin, email, password) {
     !/; SameSite=Lax/i.test(cookie)
   )
     throw new Error('The session is missing required cookie attributes.');
-  return { user: await response.json(), headers: { Cookie: cookie.split(';', 1)[0] } };
+  return {
+    user: await response.json(),
+    headers: { Cookie: cookie.split(';', 1)[0] + '; runly_preferences_v1=optional' },
+  };
 }
 
 async function runAgent(origin, headers, projectId, chatId, kind, prompt) {
@@ -158,7 +161,31 @@ async function runAgent(origin, headers, projectId, chatId, kind, prompt) {
   return { jobId: job.id, requestId: queued.headers.get('x-request-id'), projectId, chatId };
 }
 
+// This check only reads the local Supabase CLI inbox. Never follow an email link off the test server.
+async function confirmLocalSignup(email) {
+  const inbox = 'http://127.0.0.1:54324';
+  const message = await poll(
+    'Local confirmation message',
+    async () => {
+      const { messages } = await (await call(inbox, '/api/v1/messages')).json();
+      return messages.find((m) => m.To?.some((to) => to.Address === email));
+    },
+    25,
+    500,
+  );
+  const { HTML } = await (
+    await call(inbox, '/api/v1/message/' + encodeURIComponent(message.ID))
+  ).json();
+  const href = HTML.match(/href=["']([^"']+\/auth\/v1\/verify\?[^"']+)["']/i)?.[1];
+  if (!href) throw Error('Missing confirmation URL');
+  const url = new URL(href.replaceAll('&amp;', '&'));
+  assert.equal(url.origin, new URL(env.SUPABASE_URL).origin);
+  const result = await fetch(url, { redirect: 'manual', signal: AbortSignal.timeout(10000) });
+  assert.ok([302, 303].includes(result.status), 'Expected a confirmation redirect');
+}
 async function runWorkspace() {
+  if (localSupabase && !['127.0.0.1', 'localhost'].includes(new URL(env.SUPABASE_URL).hostname))
+    throw Error('Local Supabase checks require a loopback URL.');
   const folder = await mkdtemp(join(tmpdir(), 'runly-staging-'));
   const origin = 'http://127.0.0.1:3101';
   const runtimeKeys = [
@@ -179,6 +206,7 @@ async function runWorkspace() {
       APP_ORIGIN: 'https://runly-staging.invalid',
       DOTENV_CONFIG_PATH: join(folder, '.env'),
       AUTH_BACKEND: 'supabase',
+      WAITLIST_ENABLED: localSupabase ? 'true' : 'false',
       LOCAL_MODE: 'false',
       DATABASE_PATH: join(folder, 'runly.db'),
       MEDIA_PATH: join(folder, 'media'),
@@ -208,28 +236,48 @@ async function runWorkspace() {
           return false;
         }
       },
-      40,
+      120,
       250,
     );
     if ((await (await call(origin, '/api/session')).json()).user !== null)
       throw new Error('The staging workspace is not signed out on first visit.');
     const email = localSupabase ? `qa-${randomUUID()}@example.com` : env.STAGING_EMAIL;
     const password = localSupabase ? randomBytes(24).toString('hex') : env.STAGING_PASSWORD;
-    if (localSupabase)
-      expect(
+    if (localSupabase) {
+      const pending = expect(
         await call(origin, '/api/auth/register', {
           method: 'POST',
-          body: { email, password, name: 'Runly integration check' },
+          body: {
+            email,
+            password,
+            name: 'Runly integration check',
+            acceptedPolicies: '2026-12-12',
+          },
         }),
         201,
         'Supabase registration',
       );
+      assert.equal((await pending.json()).verificationRequired, true);
+      expect(
+        await call(origin, '/api/auth/login', { method: 'POST', body: { email, password } }),
+        401,
+        'Unconfirmed sign-in',
+      );
+      await confirmLocalSignup(email);
+    }
     const { user, headers } = await login(origin, email, password);
     const session = await (await call(origin, '/api/session', { headers })).json();
     if (!user.id || session.user?.id !== user.id || session.localMode !== false)
       throw new Error('Supabase authentication did not persist a verified session.');
-    const config = await (await call(origin, '/api/config', { headers })).json();
-    assert.equal(config.managedAuth, true);
+    if (localSupabase) {
+      assert.equal(session.waiting, true);
+      const queue = await (await call(origin, '/api/waitlist', { headers })).json();
+      assert.equal(queue.position, 1);
+      expect(await call(origin, '/api/projects', { headers }), 403, 'Waitlist access');
+    } else {
+      const config = await (await call(origin, '/api/config', { headers })).json();
+      assert.equal(config.managedAuth, true);
+    }
     expect(
       await call(origin, '/api/admin/operations', { headers }),
       403,

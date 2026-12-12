@@ -2181,3 +2181,37 @@ input::placeholder {
     margin-left: auto;
   }
 }
+.password-field {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+.password-control {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.password-field .password-control input,
+.night .night-auth .password-control .daisy-input {
+  width: 100%;
+  padding-inline-end: 48px;
+}
+.password-control input::-ms-reveal {
+  display: none;
+}
+.password-field .password-control button {
+  position: absolute;
+  inset-inline-end: 2px;
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  color: var(--secondary);
+  background: none;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+}
+.password-field .password-control button:hover {
+  color: var(--text);
+}

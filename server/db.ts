@@ -7,6 +7,20 @@ if (file !== ':memory:') mkdirSync(dirname(file), { recursive: true });
 export const db = new DatabaseSync(file);
 db.exec(`PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON; PRAGMA busy_timeout=5000;
 CREATE TABLE IF NOT EXISTS users(id TEXT PRIMARY KEY,email TEXT UNIQUE NOT NULL,name TEXT NOT NULL,password TEXT,role TEXT DEFAULT 'member',credits INTEGER DEFAULT 0,plan TEXT DEFAULT 'free',stripe_customer TEXT,created_at INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS policy_acceptances(
+ user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+ version TEXT NOT NULL, accepted_at INTEGER NOT NULL, method TEXT NOT NULL, PRIMARY KEY(user_id,version)
+);
+CREATE TABLE IF NOT EXISTS member_requests(
+ id INTEGER PRIMARY KEY AUTOINCREMENT,user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+ category TEXT NOT NULL,message TEXT NOT NULL,created_at INTEGER NOT NULL,resolved_at INTEGER);
+CREATE TABLE IF NOT EXISTS waitlist(
+  position INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id TEXT NOT NULL UNIQUE REFERENCES users(id) ON DELETE CASCADE,
+  joined_at INTEGER NOT NULL,
+  visible INTEGER NOT NULL DEFAULT 0,
+  admitted_at INTEGER
+);
 CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY,user_id TEXT REFERENCES users(id) ON DELETE CASCADE,expires_at INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS projects(id TEXT PRIMARY KEY,owner_id TEXT REFERENCES users(id),name TEXT NOT NULL,kind TEXT NOT NULL,description TEXT DEFAULT '',archived INTEGER DEFAULT 0,created_at INTEGER NOT NULL,updated_at INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS members(project_id TEXT REFERENCES projects(id) ON DELETE CASCADE,user_id TEXT REFERENCES users(id),role TEXT NOT NULL,PRIMARY KEY(project_id,user_id));
@@ -26,6 +40,8 @@ function column(table: string, name: string, definition: string) {
   if (!(db.prepare(`PRAGMA table_info(${table})`).all() as any[]).some((c) => c.name === name))
     db.exec(`ALTER TABLE ${table} ADD COLUMN ${name} ${definition}`);
 }
+column('users', 'verified_admin', 'INTEGER NOT NULL DEFAULT 0');
+column('waitlist', 'avatar', "TEXT NOT NULL DEFAULT 'orbit'");
 column('projects', 'is_workspace', 'INTEGER NOT NULL DEFAULT 0');
 column('projects', 'icon', "TEXT NOT NULL DEFAULT 'folder'");
 column('projects', 'instructions', "TEXT NOT NULL DEFAULT ''");
@@ -61,6 +77,7 @@ CREATE TABLE IF NOT EXISTS plugin_preferences(user_id TEXT REFERENCES users(id),
 CREATE TABLE IF NOT EXISTS oauth_states(state TEXT PRIMARY KEY,user_id TEXT REFERENCES users(id),provider TEXT,verifier TEXT,expires_at INTEGER);
 CREATE TABLE IF NOT EXISTS connections(id TEXT PRIMARY KEY,user_id TEXT REFERENCES users(id),provider TEXT,account_id TEXT,account_name TEXT,scopes TEXT,encrypted_tokens TEXT NOT NULL,expires_at INTEGER,status TEXT NOT NULL DEFAULT 'connected',created_at INTEGER,updated_at INTEGER,UNIQUE(user_id,provider,account_id));
 CREATE TABLE IF NOT EXISTS social_posts(id TEXT PRIMARY KEY,user_id TEXT REFERENCES users(id),connection_id TEXT REFERENCES connections(id) ON DELETE SET NULL,project_id TEXT REFERENCES projects(id) ON DELETE SET NULL,content TEXT,media_url TEXT,status TEXT NOT NULL,scheduled_at INTEGER,published_at INTEGER,remote_id TEXT,error TEXT,created_at INTEGER,updated_at INTEGER);
+CREATE TABLE IF NOT EXISTS owner_access(session_token TEXT PRIMARY KEY REFERENCES sessions(token) ON DELETE CASCADE, key_version TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS auth_tokens(session_token TEXT PRIMARY KEY REFERENCES sessions(token) ON DELETE CASCADE,encrypted_tokens TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS product_events(id TEXT PRIMARY KEY,user_id TEXT,event TEXT,project_id TEXT,chat_id TEXT,job_id TEXT,request_id TEXT,properties TEXT,created_at INTEGER);
 CREATE UNIQUE INDEX IF NOT EXISTS first_onboarding_event ON product_events(user_id,event)
@@ -89,6 +106,9 @@ CREATE TABLE IF NOT EXISTS infrastructure_usage(id TEXT PRIMARY KEY,user_id TEXT
 CREATE TABLE IF NOT EXISTS alerts(id TEXT PRIMARY KEY,kind TEXT,resource TEXT,message TEXT,severity TEXT,acknowledged_at INTEGER,created_at INTEGER);
 CREATE UNIQUE INDEX IF NOT EXISTS open_alert ON alerts(kind,resource) WHERE acknowledged_at IS NULL;
 `);
+column('welcome_events', 'analytics_opt_in', 'INTEGER NOT NULL DEFAULT 0');
+column('jobs', 'analytics_opt_in', 'INTEGER NOT NULL DEFAULT 0');
+column('signup_intents', 'policy_version', 'TEXT');
 column('chats', 'draft', "TEXT NOT NULL DEFAULT ''");
 column('chats', 'kind', "TEXT NOT NULL DEFAULT 'chat'");
 column('chats', 'pinned', 'INTEGER NOT NULL DEFAULT 0');

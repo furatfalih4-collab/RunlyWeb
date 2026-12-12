@@ -1,3 +1,7 @@
+import { subscriptions, type Tier } from '../shared/subscriptions.js';
+export function stripePrice(tier: Tier) {
+  return process.env['STRIPE_' + tier.toUpperCase() + '_PRICE_ID'];
+}
 import Stripe from 'stripe';
 import type { Request, Response } from 'express';
 import { one, run, transaction, id } from './db.js';
@@ -39,19 +43,19 @@ export async function webhook(req: Request, res: Response) {
     }
     if (event.type === 'invoice.paid' && data.amount_paid > 0) {
       const user = one('SELECT * FROM users WHERE stripe_customer=?', String(data.customer));
-      const matches = data.lines?.data?.some(
-        (line: any) =>
-          (line.pricing?.price_details?.price || line.price?.id) ===
-          process.env.STRIPE_STUDIO_PRICE_ID,
-      );
-      if (
-        user &&
-        matches &&
-        !one('SELECT id FROM ledger WHERE reference=?', 'invoice:' + data.id)
-      ) {
+      const tier = subscriptions.find((plan) => {
+        const price = stripePrice(plan.id);
+        return (
+          price &&
+          data.lines?.data?.some(
+            (line: any) => (line.pricing?.price_details?.price || line.price?.id) === price,
+          )
+        );
+      })?.id;
+      if (user && tier && !one('SELECT id FROM ledger WHERE reference=?', 'invoice:' + data.id)) {
         grantCredits(
           user.id,
-          plans.studio.monthlyCredits,
+          plans[tier].monthlyCredits,
           'Subscription credits',
           'invoice:' + data.id,
         );
@@ -64,7 +68,7 @@ export async function webhook(req: Request, res: Response) {
           data.currency || 'usd',
           Date.now(),
         );
-        run('UPDATE users SET plan=? WHERE id=?', 'studio', user.id);
+        run('UPDATE users SET plan=? WHERE id=?', tier, user.id);
       }
     }
     if (event.type === 'customer.subscription.deleted')

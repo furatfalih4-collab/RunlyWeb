@@ -75,7 +75,9 @@ export const models: ModelSpec[] = [
 ];
 export const plans = {
   free: { name: 'Personal', monthlyCredits: 0, premium: false },
+  starter: { name: 'Starter', monthlyCredits: 2500, premium: false },
   studio: { name: 'Studio', monthlyCredits: 5000, premium: true },
+  pro: { name: 'Pro', monthlyCredits: 8500, premium: true },
   local: { name: 'Local workspace', monthlyCredits: 0, premium: true },
 };
 export const operationCredits = { chat: 10, agent: 120, image: 30, video: 180 };
@@ -101,7 +103,7 @@ export function selectModel(selection = 'auto', kind = 'chat', plan = 'free') {
       },
     );
   if (model.tier === 'premium' && !plans[plan as keyof typeof plans]?.premium)
-    throw Object.assign(new Error('This model requires the Studio plan'), { status: 403 });
+    throw Object.assign(new Error('This model requires Studio or Pro'), { status: 403 });
   return model;
 }
 export function providerStatuses() {
@@ -153,7 +155,11 @@ export function providerStatuses() {
       name: 'Stripe',
       configured:
         !!process.env.STRIPE_SECRET_KEY &&
-        !!process.env.STRIPE_STUDIO_PRICE_ID &&
+        !!(
+          process.env.STRIPE_STUDIO_PRICE_ID ||
+          process.env.STRIPE_STARTER_PRICE_ID ||
+          process.env.STRIPE_PRO_PRICE_ID
+        ) &&
         !!process.env.STRIPE_WEBHOOK_SECRET,
       capabilities: ['Subscriptions'],
     },

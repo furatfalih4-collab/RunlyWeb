@@ -662,7 +662,6 @@ function Conversation({ chatId }: { chatId?: string }) {
             )}
           </div>
           <div className="run-cost">
-            {config.operationCredits[media ? mediaKind : mode]} credits per run <span>·</span>{' '}
             <Link to="/usage">Usage & billing</Link>
           </div>
         </section>
@@ -998,7 +997,7 @@ function ShareDialog({ id, owner, close }: { id: string; owner: boolean; close: 
     <Modal title="Project access" close={close}>
       <p className="dialog-copy">
         Share with someone who already has a Runly account. Viewers can read; editors can change
-        files and start runs using their own credits.
+        files and start runs under their own plan.
       </p>
       {owner && (
         <form

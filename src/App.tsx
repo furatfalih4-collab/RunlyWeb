@@ -35,11 +35,13 @@ import {
   LogOut,
   CreditCard,
 } from 'lucide-react';
+import { Agreement, SocialSignIn } from './pages/WaitlistAuth';
+import { policyVersion } from '../shared/access';
 import { gsap } from 'gsap';
 import { api, post } from './api';
 import { readIntent, saveIntent, clearIntent } from './intake';
 import type { User } from '../shared/types';
-import { Mark, Loading, ErrorNotice } from './components';
+import { Mark, Loading, ErrorNotice, PasswordField } from './components';
 import {
   clearTelemetryIdentity,
   getLaunchConfig,
@@ -51,6 +53,9 @@ import './workspace-shell.css';
 import './pages/projects.css';
 import './design/interaction.css';
 import { ProjectIcon } from './pages/ProjectIcon';
+import Waitlist from './pages/Waitlist';
+import type { Queue } from './pages/WaitlistRoster';
+const isGuest = !!document.querySelector('meta[name="runly-entry"][content="guest"]');
 const Landing = lazy(() => import('./pages/Landing').then((m) => ({ default: m.Landing })));
 const Workspace = lazy(() => import('./pages/Workspace').then((m) => ({ default: m.Workspace })));
 const Hub = lazy(() => import('./pages/Hub'));
@@ -87,15 +92,19 @@ function workspaceReturn(state: unknown) {
     : '/workspace';
 }
 export function App() {
+  const [waitlist, setWaitlist] = useState<boolean | null>(isGuest ? true : null);
+  const [waiting, setWaiting] = useState(false);
   const [localLogin, setLocalLogin] = useState(false);
   const [startedChat, setStartedChat] = useState<{
     entryKey: string;
     id: string;
     runError?: string;
   } | null>(null);
-  const [session, setSession] = useState<{ user: User; localMode: boolean } | null>(null),
+  const [session, setSession] = useState<{ user: User; localMode: boolean; queue?: Queue } | null>(
+      null,
+    ),
     [config, setConfig] = useState<any>(null),
-    [loading, setLoading] = useState(true),
+    [loading, setLoading] = useState(!isGuest),
     [error, setError] = useState(''),
     [toast, setToast] = useState(''),
     [busy, setBusy] = useState(false),
@@ -110,13 +119,18 @@ export function App() {
   const publicRoute = Object.hasOwn(publicTitles, location.pathname);
   const refresh = useCallback(async () => {
     const s = await api('/session');
+    setWaitlist(s.waitlist);
+    setWaiting(!!s.waiting);
     setLocalLogin(s.localMode);
     setSession(s.user ? s : null);
-    if (s.user) setConfig(await api('/config'));
+    if (s.user && !s.waiting) setConfig(await api('/config'));
+    else setConfig(null);
     setRevision((v) => v + 1);
     setLoading(false);
+    return s;
   }, []);
   useEffect(() => {
+    if (isGuest) return;
     refresh().catch((e) => {
       setError(e.message);
       setLoading(false);
@@ -126,7 +140,7 @@ export function App() {
     void identifyCrashReports(session?.user.id);
   }, [session?.user.id]);
   useEffect(() => {
-    if (!session?.user) return;
+    if (!session?.user || waiting) return;
     let current = true;
     void initializeTelemetry(session.user.id)
       .then(() => {
@@ -136,10 +150,13 @@ export function App() {
     return () => {
       current = false;
     };
-  }, [location.pathname, session?.user.id]);
+  }, [location.pathname, session?.user.id, waiting]);
   useEffect(() => {
-    document.title = publicTitles[location.pathname] ?? 'Runly — Your workspace';
-  }, [location.pathname]);
+    document.title =
+      waitlist && (!session || waiting)
+        ? 'Runly — Beta waitlist'
+        : (publicTitles[location.pathname] ?? 'Runly — Your workspace');
+  }, [location.pathname, waitlist, session, waiting]);
   useEffect(() => {
     if (toast) {
       const t = setTimeout(() => setToast(''), 4500);
@@ -149,7 +166,13 @@ export function App() {
   async function enter() {
     setEntering(true);
     try {
-      await refresh();
+      const current = await refresh();
+      if (!current.user)
+        throw new Error('Your session could not be verified. Please sign in again.');
+      if (current.waiting) {
+        clearIntent(sessionStorage);
+        return;
+      }
       const intent = readIntent(sessionStorage);
       if (!intent) return;
       try {
@@ -199,7 +222,53 @@ export function App() {
       window.removeEventListener('runly:expired', out);
     };
   }, [session]);
-  if (loading || (entering && session)) return <Loading />;
+  if (loading || (entering && session && !waiting))
+    return (
+      <div
+        className="entry-sky"
+        data-plain={localStorage.getItem('runly-plain') === 'yes'}
+        data-sky={localStorage.getItem('runly-sky') || 'day'}
+        data-still={localStorage.getItem('runly-reduce-motion') === 'yes'}
+        aria-busy="true"
+      >
+        <div aria-hidden>
+          <i />
+          <i />
+          <i />
+        </div>
+      </div>
+    );
+  if (waitlist === null)
+    return (
+      <div className="page">
+        <ErrorNotice message={error || 'Could not load Runly.'} />
+        <button className="button" onClick={() => window.location.reload()}>
+          Retry
+        </button>
+      </div>
+    );
+  if (waitlist && (!session || waiting)) {
+    if (location.pathname !== '/' && (!authRoute || session)) return <Navigate to="/" replace />;
+    return (
+      <Waitlist
+        initial={session?.queue}
+        user={session?.user}
+        onEnter={async () => {
+          await refresh();
+        }}
+      >
+        {!session && authRoute && (
+          <Auth
+            key={location.pathname}
+            register={location.pathname === '/signup'}
+            localLogin={false}
+            authenticated={enter}
+            waitlist
+          />
+        )}
+      </Waitlist>
+    );
+  }
   if (!session) {
     if (publicRoute)
       return (
@@ -606,16 +675,20 @@ function Shell({ children }: { children: ReactNode }) {
 }
 function Auth({
   register,
+  waitlist = false,
   localLogin,
   authenticated,
 }: {
   register: boolean;
+  waitlist?: boolean;
   localLogin: boolean;
   authenticated: () => Promise<void>;
 }) {
   const authRoot = useRef<HTMLDivElement>(null);
   const { state } = useLocation();
+  const initialEmail = typeof state?.email === 'string' ? state.email : '';
   useLayoutEffect(() => {
+    if (waitlist) return;
     const c = gsap.matchMedia();
     c.add(
       '(prefers-reduced-motion:no-preference)',
@@ -632,13 +705,13 @@ function Auth({
       authRoot,
     );
     return () => c.revert();
-  }, []);
+  }, [waitlist]);
   const [error, setError] = useState(''),
     [busy, setBusy] = useState(false),
     [verification, setVerification] = useState(false),
     [welcomeAvailable, setWelcomeAvailable] = useState(false);
   useEffect(() => {
-    if (!register) return;
+    if (!register || waitlist) return;
     let current = true;
     void getLaunchConfig()
       .then((config) => {
@@ -648,7 +721,151 @@ function Auth({
     return () => {
       current = false;
     };
-  }, [register]);
+  }, [register, waitlist]);
+  const form = (
+    <form
+      onSubmit={async (e) => {
+        e.preventDefault();
+        setBusy(true);
+        setError('');
+        try {
+          const data = new FormData(e.currentTarget);
+          const { email, password, name } = Object.fromEntries(data);
+          const result = await post(register ? '/auth/register' : '/auth/login', {
+            email,
+            password,
+            ...(data.has('agreement') ? { acceptedPolicies: policyVersion } : {}),
+            ...(register ? { name, welcomeOptIn: data.has('welcome') } : {}),
+          });
+          if (result.verificationRequired) setVerification(true);
+          else await authenticated();
+        } catch (e) {
+          setError((e as Error).message);
+        } finally {
+          setBusy(false);
+        }
+      }}
+    >
+      {!waitlist && (
+        <div className="auth-symbol">
+          <Mark />
+        </div>
+      )}
+      <h1>
+        {verification
+          ? 'Check your email'
+          : waitlist
+            ? register
+              ? 'Join the waitlist'
+              : 'Sign in'
+            : register
+              ? 'Make space for your ideas.'
+              : 'Welcome back.'}
+      </h1>
+      <p>
+        {verification
+          ? 'Open the verification link, then return here to sign in.'
+          : waitlist
+            ? register
+              ? 'Create your account to reserve a spot.'
+              : 'Check your place in line.'
+            : register
+              ? 'Create your Runly account and start a conversation.'
+              : 'Sign in to your Runly workspace.'}
+      </p>
+      {!verification && (
+        <>
+          {waitlist && <SocialSignIn register={register} />}
+          {localLogin && !register && (
+            <button
+              type="button"
+              className="button primary"
+              disabled={busy}
+              onClick={async () => {
+                setBusy(true);
+                try {
+                  await post('/auth/local');
+                  await authenticated();
+                } catch (e) {
+                  setError((e as Error).message);
+                } finally {
+                  setBusy(false);
+                }
+              }}
+            >
+              Open local workspace
+            </button>
+          )}
+          {register && (
+            <label>
+              {waitlist ? 'Display name' : 'Your name'}
+              <input
+                className="daisy-input"
+                name="name"
+                autoComplete="name"
+                required
+                maxLength={80}
+              />
+            </label>
+          )}
+          <label>
+            Email address
+            <input
+              className="daisy-input"
+              name="email"
+              defaultValue={initialEmail}
+              type="email"
+              autoComplete="email"
+              required
+              maxLength={254}
+            />
+          </label>
+          <PasswordField
+            key={register ? 'signup' : 'login'}
+            label="Password"
+            hint={register ? 'Use at least 12 characters.' : undefined}
+            className="daisy-input"
+            name="password"
+            autoComplete={register ? 'new-password' : 'current-password'}
+            minLength={register ? 12 : 1}
+            maxLength={128}
+            required
+          />
+          {register && waitlist && <Agreement />}
+          {register && welcomeAvailable && (
+            <label className="auth-email-choice">
+              <input type="checkbox" name="welcome" />
+              Send me two emails to help me get started with Runly.
+            </label>
+          )}
+          {error && <ErrorNotice message={error} />}
+          <button className="daisy-btn auth-submit" disabled={busy}>
+            {busy
+              ? 'Please wait…'
+              : register
+                ? waitlist
+                  ? 'Reserve my spot'
+                  : 'Create account'
+                : 'Sign in'}
+          </button>
+        </>
+      )}
+      <p className="auth-switch">
+        {register ? 'Already have an account?' : 'New to Runly?'}{' '}
+        <Link to={register ? '/login' : '/signup'} state={state}>
+          {register ? 'Sign in' : 'Create an account'}
+        </Link>
+      </p>
+      {!waitlist && (
+        <div className="auth-trust">
+          Your work stays in your account.
+          <br />
+          You decide what to share.
+        </div>
+      )}
+    </form>
+  );
+  if (waitlist) return form;
   return (
     <div className="full-auth" ref={authRoot}>
       <aside className="auth-world">
@@ -678,127 +895,7 @@ function Auth({
         <Link className="auth-back" to="/">
           Runly home
         </Link>
-        <form
-          onSubmit={async (e) => {
-            e.preventDefault();
-            setBusy(true);
-            setError('');
-            try {
-              const data = new FormData(e.currentTarget);
-              const { email, password, name } = Object.fromEntries(data);
-              const result = await post(register ? '/auth/register' : '/auth/login', {
-                email,
-                password,
-                ...(register ? { name, welcomeOptIn: data.has('welcome') } : {}),
-              });
-              if (result.verificationRequired) setVerification(true);
-              else await authenticated();
-            } catch (e) {
-              setError((e as Error).message);
-            } finally {
-              setBusy(false);
-            }
-          }}
-        >
-          <div className="auth-symbol">
-            <Mark />
-          </div>
-          <h1>
-            {verification
-              ? 'Check your email'
-              : register
-                ? 'Make space for your ideas.'
-                : 'Welcome back.'}
-          </h1>
-          <p>
-            {verification
-              ? 'Open the verification link, then return here to sign in.'
-              : register
-                ? 'Create your Runly account and start a conversation.'
-                : 'Sign in to your Runly workspace.'}
-          </p>
-          {!verification && (
-            <>
-              {localLogin && !register && (
-                <button
-                  type="button"
-                  className="button primary"
-                  disabled={busy}
-                  onClick={async () => {
-                    setBusy(true);
-                    try {
-                      await post('/auth/local');
-                      await authenticated();
-                    } catch (e) {
-                      setError((e as Error).message);
-                    } finally {
-                      setBusy(false);
-                    }
-                  }}
-                >
-                  Open local workspace
-                </button>
-              )}
-              {register && (
-                <label>
-                  Your name
-                  <input
-                    className="daisy-input"
-                    name="name"
-                    autoComplete="name"
-                    required
-                    maxLength={80}
-                  />
-                </label>
-              )}
-              <label>
-                Email address
-                <input
-                  className="daisy-input"
-                  name="email"
-                  type="email"
-                  autoComplete="email"
-                  required
-                  maxLength={254}
-                />
-              </label>
-              <label>
-                Password
-                <input
-                  className="daisy-input"
-                  name="password"
-                  type="password"
-                  autoComplete={register ? 'new-password' : 'current-password'}
-                  minLength={register ? 12 : 1}
-                  maxLength={128}
-                  required
-                />
-                {register && <small>Use at least 12 characters.</small>}
-              </label>
-              {register && welcomeAvailable && (
-                <label className="auth-email-choice">
-                  <input type="checkbox" name="welcome" />
-                  Send me two emails to help me get started with Runly.
-                </label>
-              )}
-              {error && <ErrorNotice message={error} />}
-              <button className="daisy-btn auth-submit" disabled={busy}>
-                {busy ? 'Opening your workspace…' : register ? 'Create account' : 'Sign in'}
-              </button>
-            </>
-          )}
-          <p className="auth-switch">
-            {register ? 'Already have an account?' : 'New to Runly?'}{' '}
-            <Link to={register ? '/login' : '/signup'} state={state}>
-              {register ? 'Sign in' : 'Create an account'}
-            </Link>
-          </p>
-          <div className="auth-trust">
-            Your work stays in your account.
-            <br />
-            You decide what to share.
-          </div>
-        </form>
+        {form}
       </section>
     </div>
   );

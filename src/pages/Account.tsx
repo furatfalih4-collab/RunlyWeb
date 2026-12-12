@@ -1,11 +1,16 @@
+import { preference, savePreference } from '../consent';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api, post } from '../api';
 import { useApp, SignOut } from '../App';
-import { ErrorNotice, Loading, Empty } from '../components';
+import { subscriptions, type Tier } from '../../shared/subscriptions';
+import './waitlist-roster.css';
+import { Help, Policies, policyTitles } from './Policies';
+import { ErrorNotice, Modal, PasswordField } from '../components';
 import { setReplay } from '../telemetry';
 import { PageHeading } from './Library';
 export function Settings() {
+  const [policy, setPolicy] = useState<keyof typeof policyTitles | 'Help' | null>(null);
   const { user, localMode, config, refresh, notify } = useApp();
   const [error, setError] = useState(''),
     [busy, setBusy] = useState(false),
@@ -84,21 +89,20 @@ export function Settings() {
               }
             }}
           >
-            <label>
-              Current password
-              <input name="current" type="password" autoComplete="current-password" required />
-            </label>
-            <label>
-              New password
-              <input
-                name="password"
-                type="password"
-                autoComplete="new-password"
-                minLength={12}
-                maxLength={128}
-                required
-              />
-            </label>
+            <PasswordField
+              label="Current password"
+              name="current"
+              autoComplete="current-password"
+              required
+            />
+            <PasswordField
+              label="New password"
+              name="password"
+              autoComplete="new-password"
+              minLength={12}
+              maxLength={128}
+              required
+            />
             <button className="button" disabled={busy}>
               Update password
             </button>
@@ -109,7 +113,7 @@ export function Settings() {
         <h2>Workspace</h2>
         <p>
           Use the theme control in the top bar to switch between light and dark. Tool permissions
-          are managed in Plugins. Subscription details and credit history are available in Usage &
+          are managed in Plugins. Subscription details and activity are available in Usage &
           billing.
         </p>
         <div className="account-links">
@@ -120,7 +124,23 @@ export function Settings() {
         <label className="replay-choice">
           <input
             type="checkbox"
-            checked={replay}
+            checked={preference() === 'optional'}
+            onChange={(e) => {
+              try {
+                savePreference(e.target.checked ? 'optional' : 'essential');
+                window.location.reload();
+              } catch (e) {
+                setError((e as Error).message);
+              }
+            }}
+          />
+          Allow optional browser analytics and error reports
+        </label>
+        <label className="replay-choice">
+          <input
+            type="checkbox"
+            disabled={preference() !== 'optional'}
+            checked={preference() === 'optional' && replay}
             onChange={async (e) => {
               const enabled = e.target.checked;
               try {
@@ -142,6 +162,47 @@ export function Settings() {
           Replay is off by default. Conversation text, files, tool outputs, and input values are
           masked or blocked.
         </p>
+        {config.waitlistVisible !== null && (
+          <label className="replay-choice">
+            <input
+              type="checkbox"
+              checked={!!config.waitlistVisible}
+              disabled={busy}
+              onChange={async (e) => {
+                const visible = e.target.checked;
+                setBusy(true);
+                try {
+                  await post('/waitlist/visibility', { visible });
+                  await refresh();
+                  notify('Waitlist privacy saved');
+                } catch (error) {
+                  setError((error as Error).message);
+                } finally {
+                  setBusy(false);
+                }
+              }}
+            />
+            Show my display name on the member waitlist
+          </label>
+        )}
+        <nav className="account-policies">
+          <button className="button" onClick={() => setPolicy('Help')}>
+            Help
+          </button>
+          {(Object.keys(policyTitles) as (keyof typeof policyTitles)[]).map((k) => (
+            <button className="button" key={k} onClick={() => setPolicy(k)}>
+              {policyTitles[k]}
+            </button>
+          ))}
+        </nav>
+        {policy && (
+          <Modal
+            title={policy === 'Help' ? 'Help' : policyTitles[policy]}
+            close={() => setPolicy(null)}
+          >
+            {policy === 'Help' ? <Help signedIn /> : <Policies section={policy} />}
+          </Modal>
+        )}
         <SignOut />
       </section>
     </div>
@@ -149,22 +210,25 @@ export function Settings() {
 }
 export function Usage() {
   const { user, config, localMode } = useApp();
-  const [data, setData] = useState<any>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [ledger, setLedger] = useState<{ reason: string; amount: number; created_at: number }[]>();
   useEffect(() => {
     api('/usage')
-      .then(setData)
+      .then((data) => setLedger(data.ledger))
       .catch((e) => setError(e.message));
   }, []);
-  async function billing(action: string) {
+  const current = subscriptions.find((p) => p.id === user.plan);
+  async function billing(plan?: Tier) {
     setBusy(true);
     try {
-      const result = await post('/billing/' + action);
+      const result = await post(
+        plan ? '/billing/checkout' : '/billing/portal',
+        plan ? { plan } : {},
+      );
       window.location.assign(result.url);
     } catch (e) {
       setError((e as Error).message);
-    } finally {
       setBusy(false);
     }
   }
@@ -172,99 +236,65 @@ export function Usage() {
     <div className="page">
       <PageHeading
         title="Usage & billing"
-        description="Know what each run uses, before you start it."
+        description={'Current plan · ' + (current?.name ?? config.plan?.name ?? 'Free')}
       />
       {error && <ErrorNotice message={error} />}
-      <div className="usage-overview">
-        <div>
-          <span className="eyebrow">
-            {localMode ? 'Local testing balance' : 'Available credits'}
-          </span>
-          <div className="credit-number">
-            {data?.balance?.toLocaleString() ?? user.credits.toLocaleString()}
-            <span>credits</span>
-          </div>
-          <p>
-            {localMode
-              ? 'Development allowance. These are not purchased credits.'
-              : 'Credits are reserved when a run enters the queue.'}
-          </p>
-        </div>
-        <div className="plan-summary">
-          <span>Your plan</span>
-          <h2>{config.plan?.name || 'Personal'}</h2>
-          <p>
-            {localMode
-              ? 'Local files and project storage are ready to use.'
-              : 'Your projects and files remain available when your credit balance runs out.'}
-          </p>
-          {!localMode && (
-            <button
-              className="button"
-              disabled={busy || !config.billing}
-              onClick={() => void billing(user.plan === 'studio' ? 'portal' : 'checkout')}
-            >
-              {config.billing
-                ? user.plan === 'studio'
-                  ? 'Manage subscription'
-                  : 'Subscribe to Studio'
-                : 'Subscriptions currently unavailable'}
-            </button>
-          )}
-        </div>
-      </div>
-      <div className="section-heading">
-        <div>
-          <h2>A clear cost for every run</h2>
-          <p>Credits measure your use of Runly. Your credit activity is listed below.</p>
-        </div>
-      </div>
-      <div className="cost-table">
-        <div className="table-heading">
-          <span>Operation</span>
-          <span>Scope</span>
-          <span>Credits</span>
-        </div>
-        {[
-          { id: 'chat', name: 'Discuss', scope: 'One model response' },
-          { id: 'agent', name: 'Build', scope: 'Up to 12 agent steps' },
-          { id: 'image', name: 'Generate or edit an image', scope: 'One PNG image' },
-          { id: 'video', name: 'Generate a video', scope: 'One 5-second video' },
-        ].map((row) => (
-          <div key={row.id}>
-            <strong>{row.name}</strong>
-            <span>{row.scope}</span>
-            <span className="mono">{config.operationCredits[row.id]}</span>
-          </div>
+      <div className="subscription-options">
+        {subscriptions.map((plan) => (
+          <section key={plan.id}>
+            <h2>{plan.name}</h2>
+            <p>
+              <strong>${plan.dollars}</strong> / month
+            </p>
+            <p>{plan.detail}</p>
+            {current?.id === plan.id && (
+              <button
+                className="button"
+                disabled={busy || !config.billing}
+                onClick={() => void billing()}
+              >
+                Manage subscription
+              </button>
+            )}
+            {!current && !localMode && config.billing && config.checkoutPlans.includes(plan.id) && (
+              <button className="button" disabled={busy} onClick={() => void billing(plan.id)}>
+                Choose {plan.name}
+              </button>
+            )}
+          </section>
         ))}
       </div>
       <p className="field-note">
-        Queued cancellations are refunded. An interrupted or failed provider request may already
-        have incurred a cost; ambiguous requests are held for operator review rather than
-        automatically resubmitted.
+        Prices are in USD.{' '}
+        {localMode || !config.billing
+          ? 'Checkout is unavailable in this workspace.'
+          : 'Subscriptions renew monthly until canceled.'}
       </p>
+      {current && (
+        <p>
+          Remaining allowance ·{' '}
+          {Math.min(100, Math.floor((user.credits * 100) / config.plan.monthlyCredits))}%
+        </p>
+      )}
       <div className="section-heading">
-        <h2>Credit activity</h2>
+        <h2>Usage history</h2>
       </div>
-      {!data ? (
-        <Loading />
-      ) : data.ledger.length ? (
-        <div className="ledger">
-          {data.ledger.map((row: any, i: number) => (
-            <div key={i}>
-              <span>{row.reason}</span>
-              <time>{new Date(row.created_at).toLocaleString()}</time>
-              <strong className="mono">
-                {row.amount > 0 ? '+' : ''}
-                {row.amount}
-              </strong>
-            </div>
-          ))}
-        </div>
+      {ledger ? (
+        ledger.length ? (
+          <div className="ledger">
+            {ledger.map((row, i) => (
+              <div key={i}>
+                <span>{row.reason.replace('Subscription credits', 'Monthly allowance')}</span>
+                <time>{new Date(row.created_at).toLocaleString()}</time>
+                <strong>{row.amount > 0 ? 'Added' : 'Used'}</strong>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <p>No usage yet.</p>
+        )
       ) : (
-        <Empty title="No credits used yet">
-          Your reservations, refunds, and subscription credits will appear here.
-        </Empty>
+        !error && <p role="status">Loading activity…</p>
       )}
     </div>
   );

@@ -6,6 +6,7 @@ import type { AddressInfo } from 'node:net';
 import { gunzipSync } from 'node:zlib';
 import request from 'supertest';
 
+process.env.WAITLIST_ENABLED = 'false';
 Object.assign(process.env, {
   DATABASE_PATH: ':memory:',
   LOCAL_MODE: 'false',
@@ -107,7 +108,7 @@ test('verified opt-in triggers Loops once and the analytics SDK exports the funn
     throw new Error('Unexpected integration request');
   };
 
-  const agent = request.agent(app);
+  const agent = request.agent(app).set('Cookie', 'runly_preferences_v1=optional');
   const registration = await agent
     .post('/api/auth/register')
     .send({
@@ -176,6 +177,10 @@ test('verified opt-in triggers Loops once and the analytics SDK exports the funn
     ({ event, distinct_id }) => event === 'signup_completed' && distinct_id === userId,
   );
   assert.equal(completed.length, 1);
+  assert.ok(
+    !batch.some(({ distinct_id }) => distinct_id === optedOutLogin.body.id),
+    'No analytics export without consent',
+  );
   assert.equal(completed[0].distinct_id, userId);
   assert.equal(completed[0].properties.verified, true);
   assert.equal(batch.filter(({ event }) => event === 'workspace_ready').length, 1);
