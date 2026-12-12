@@ -82,20 +82,18 @@ export function useQueue(enabled = true, initial?: Queue) {
 
 export function Roster({
   queue,
-  viewer,
   dates = true,
   reduced = false,
 }: {
   queue: ReturnType<typeof useQueue>;
-  viewer?: string;
   dates?: boolean;
   reduced?: boolean;
 }) {
   const { data, error, offset, setOffset } = queue;
   const list = useRef<HTMLOListElement>(null);
   const first = data?.members[0]?.position;
-  const isViewer = !!viewer;
   const mine = data?.position;
+  const isViewer = mine != null;
   const last = data?.members.at(-1)?.position;
   const prior = useRef({ first, last });
   useLayoutEffect(() => {
@@ -247,7 +245,7 @@ export function Roster({
             <span>#{m.position.toLocaleString()}</span>
             <SkyAvatar avatar={m.position === data.position ? data.avatar : m.avatar} />{' '}
             <strong>
-              <bdi>{m.position === data.position && viewer ? viewer : m.name || 'Private'}</bdi>
+              <bdi>{m.name || 'Private'}</bdi>
               {m.position === data.position ? ' (you)' : ''}
             </strong>
             {dates && (

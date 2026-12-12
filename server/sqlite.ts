@@ -22,6 +22,10 @@ export function openSqlite() {
     visible INTEGER NOT NULL DEFAULT 0,
     admitted_at INTEGER
   );
+  CREATE TABLE IF NOT EXISTS waitlist_aliases(
+    position INTEGER PRIMARY KEY REFERENCES waitlist(position) ON DELETE CASCADE,
+    name TEXT NOT NULL UNIQUE
+  );
   CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY,user_id TEXT REFERENCES users(id) ON DELETE CASCADE,expires_at INTEGER NOT NULL);
   CREATE TABLE IF NOT EXISTS projects(id TEXT PRIMARY KEY,owner_id TEXT REFERENCES users(id),name TEXT NOT NULL,kind TEXT NOT NULL,description TEXT DEFAULT '',archived INTEGER DEFAULT 0,created_at INTEGER NOT NULL,updated_at INTEGER NOT NULL);
   CREATE TABLE IF NOT EXISTS members(project_id TEXT REFERENCES projects(id) ON DELETE CASCADE,user_id TEXT REFERENCES users(id),role TEXT NOT NULL,PRIMARY KEY(project_id,user_id));

@@ -131,3 +131,11 @@ CREATE UNIQUE INDEX open_alert ON alerts(kind,resource) WHERE acknowledged_at IS
 CREATE TABLE schema_version(version INTEGER PRIMARY KEY);
 INSERT INTO schema_version VALUES (1);
 `;
+
+export const waitlistAliasesMigration = `
+CREATE TABLE runly_app.waitlist_aliases(
+  position BIGINT PRIMARY KEY REFERENCES runly_app.waitlist(position) ON DELETE CASCADE,
+  name TEXT NOT NULL UNIQUE
+);
+UPDATE runly_app.schema_version SET version=2 WHERE version=1;
+`;

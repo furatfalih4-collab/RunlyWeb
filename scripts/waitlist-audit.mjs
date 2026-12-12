@@ -368,7 +368,10 @@ try {
   await page.getByText('Liam').waitFor();
   await page.locator('.queue-list [data-avatar=dawn]').waitFor();
   assert.equal(await page.locator('.arrival').count(), 0);
-  await page.getByText('Private', { exact: true }).waitFor();
+  await page
+    .locator('.queue-list [data-position="3"] bdi')
+    .filter({ hasText: /^[A-Z][a-z]+ [A-Z][a-z]+$/ })
+    .waitFor();
   assert.equal(await page.locator('.queue-list time').count(), 0);
   assert.equal(await page.locator('.queue-list li').count(), 3);
   await shot('night-joined');

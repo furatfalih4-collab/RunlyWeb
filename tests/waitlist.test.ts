@@ -44,8 +44,13 @@ test('stable positions, private roster, restricted workspace, audited beta trans
     .send({ ...account('Nora'), acceptedPolicies: 'stale' })
     .expect(400);
   await first.post('/api/auth/register').send(account('Nora')).expect(201);
+  assert.equal(one('SELECT name FROM waitlist_aliases WHERE position=1'), undefined);
   assert.equal(one('SELECT version FROM policy_acceptances')?.version, policyVersion);
-  assert.equal((await first.get('/api/session')).body.waiting, true);
+  const firstSession = (await first.get('/api/session')).body;
+  assert.equal(firstSession.waiting, true);
+  const firstAlias = firstSession.queue.members[0].name;
+  assert.match(firstAlias, /^[A-Z][a-z]+ [A-Z][a-z]+$/);
+  assert.equal(one('SELECT name FROM waitlist_aliases WHERE position=1')?.name, firstAlias);
   await first.post('/api/auth/logout').send({}).expect(200);
   await first.get('/api/waitlist').expect(401);
   await first.post('/api/auth/login').send(account('Nora')).expect(200);
@@ -65,11 +70,11 @@ test('stable positions, private roster, restricted workspace, audited beta trans
   const profile = (await second.get('/api/session')).body;
   assert.equal(profile.user.name, 'Reader');
   assert.equal(profile.queue.position, 2);
-  assert.equal(profile.queue.members[0].name, null);
-  assert.deepEqual(
-    (await roster()).members.map((m: { name: string }) => m.name),
-    [null, null],
-  );
+  const [privateFirst, privateSecond] = (await roster()).members;
+  assert.equal(privateFirst.name, firstAlias);
+  assert.match(privateSecond.name, /^[A-Z][a-z]+ [A-Z][a-z]+$/);
+  assert.notEqual(privateSecond.name, firstAlias);
+  assert.equal(profile.queue.members[1].name, privateSecond.name);
   await first
     .post('/api/waitlist/name')
     .send({ name: 'Nora', avatar: 'http://example.test' })
@@ -83,7 +88,7 @@ test('stable positions, private roster, restricted workspace, audited beta trans
   assert.equal((await roster()).members[0].avatar, 'luna');
   assert.ok(!JSON.stringify(await roster()).includes('@'));
   await first.post('/api/waitlist/visibility').send({ visible: false }).expect(200);
-  assert.equal((await roster()).members[0].name, null);
+  assert.equal((await roster()).members[0].name, firstAlias);
   for (const path of [
     'admin',
     'admin/waitlist/requests',

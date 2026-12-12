@@ -155,7 +155,7 @@ export function Preferences({
           <Toggle label="Keep my name private" option={privateName} disabled={busy} />
           <p>
             {privateName[0]
-              ? 'Only you and admins can see your name and avatar.'
+              ? 'Other waitlist members see your assigned alias. Only you and admins can see your display name and avatar.'
               : 'Your name is visible to other waitlist members.'}
           </p>
         </section>

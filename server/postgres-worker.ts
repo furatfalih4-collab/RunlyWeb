@@ -1,6 +1,6 @@
 import { parentPort, workerData, type MessagePort } from 'node:worker_threads';
 import pg from 'pg';
-import { postgresSchema } from './postgres-schema.js';
+import { postgresSchema, waitlistAliasesMigration } from './postgres-schema.js';
 
 const { connectionString, port } = workerData as { connectionString: string; port: MessagePort };
 const client = new pg.Client({
@@ -38,8 +38,10 @@ async function open() {
     const versions = await client.query<{ version: number }>(
       'SELECT version FROM runly_app.schema_version ORDER BY version',
     );
-    if (versions.rows.length !== 1 || versions.rows[0].version !== 1)
+    const version = versions.rows[0]?.version;
+    if (versions.rows.length !== 1 || (version !== 1 && version !== 2))
       throw new Error('Unsupported Runly PostgreSQL schema version');
+    if (version === 1) await client.query(waitlistAliasesMigration);
     await client.query('COMMIT');
   } catch (error) {
     await client.query('ROLLBACK').catch(() => undefined);

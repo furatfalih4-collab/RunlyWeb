@@ -195,7 +195,7 @@ export default function Waitlist({
                           <strong className="night-rank">#{data.position?.toLocaleString()}</strong>
                         </div>
                       </div>
-                      <Roster reduced={limitMotion} queue={queue} viewer={name} dates={dates[0]} />
+                      <Roster reduced={limitMotion} queue={queue} dates={dates[0]} />
                       <p className="night-message">
                         {data.open
                           ? 'Your workspace is ready.'

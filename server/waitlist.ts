@@ -4,6 +4,7 @@ import { z } from 'zod';
 import type { User } from '../shared/types.js';
 import { one, run, all, transaction, audit, databaseSql } from './db.js';
 import { setting, put, fail } from './policy.js';
+import { assignWaitlistAlias } from './waitlist-aliases.js';
 
 import { policyVersion } from '../shared/access.js';
 export function recordAcceptance(id: string, method: string, acceptedAt = Date.now()) {
@@ -51,13 +52,17 @@ const paging = z.object({ offset: z.coerce.number().int().min(0).max(10000000).d
 function roster(offset: number, admin: boolean) {
   const members = all(
     `SELECT w.position,w.joined_at,
-       CASE WHEN (w.visible=1 AND ${databaseSql.substringPosition}(u.name,'@')=0) OR ?=1 THEN u.name ELSE NULL END AS name,
+       CASE WHEN (w.visible=1 AND ${databaseSql.substringPosition}(u.name,'@')=0) OR ?=1 THEN u.name ELSE a.name END AS name,
        CASE WHEN (w.visible=1 AND ${databaseSql.substringPosition}(u.name,'@')=0) OR ?=1 THEN w.avatar ELSE NULL END AS avatar
-     FROM waitlist w JOIN users u ON u.id=w.user_id ORDER BY w.position LIMIT 20 OFFSET ?`,
+     FROM waitlist w JOIN users u ON u.id=w.user_id
+     LEFT JOIN waitlist_aliases a ON a.position=w.position ORDER BY w.position LIMIT 20 OFFSET ?`,
     Number(admin),
     Number(admin),
     offset,
   );
+  for (const member of members) {
+    if (member.name === null) member.name = assignWaitlistAlias(member.position) ?? null;
+  }
   return { members, total: one('SELECT COUNT(*) AS total FROM waitlist')!.total, open: betaOpen() };
 }
 export const queueRouter = Router();
