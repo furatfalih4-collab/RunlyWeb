@@ -19,6 +19,7 @@ jobs:
       - run: npm run build
       - run: npx playwright install --with-deps chromium
       - run: npm run smoke -- --browser
+      - run: node scripts/waitlist-audit.mjs
       - run: npm audit --audit-level=high
       - name: Build and smoke-test the production container
         run: |

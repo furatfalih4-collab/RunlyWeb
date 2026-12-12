@@ -2,9 +2,11 @@ import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import request from 'supertest';
 import { randomBytes } from 'node:crypto';
+process.env.WAITLIST_ENABLED = 'false';
 process.env.DATABASE_PATH = ':memory:';
 process.env.LOCAL_MODE = 'false';
 process.env.AUTH_BACKEND = 'supabase';
+process.env.APP_ORIGIN = 'http://127.0.0.1:4182';
 process.env.SUPABASE_URL = 'https://identity.example.test';
 process.env.SUPABASE_ANON_KEY = 'test-public-key';
 process.env.TOKEN_ENCRYPTION_KEY = randomBytes(32).toString('base64');
@@ -19,6 +21,9 @@ const remote = {
   app_metadata: {},
   user_metadata: { name: 'Verified member', role: 'admin' },
 };
+let failure: string | undefined;
+let resendRequests = 0;
+let autoConfirm = false;
 let revoked = false;
 let verified = true,
   verificationCalls = 0;
@@ -31,9 +36,29 @@ const token = [
 ].join('.');
 globalThis.fetch = (async (input: any) => {
   const url = String(input);
+  if (url.endsWith('/settings'))
+    return Response.json({
+      mailer_autoconfirm: autoConfirm,
+      external: { google: true, apple: false, github: true },
+    });
   if (url.endsWith('/logout?scope=local')) {
     revoked = true;
     return new Response(null, { status: 204 });
+  }
+  if (url.includes('/signup'))
+    return Response.json({ ...remote, identities: [{ provider: 'email' }] });
+  if (url.includes('/resend')) {
+    resendRequests++;
+    return Response.json({});
+  }
+  if (url.includes('/token') && failure) {
+    return Response.json(
+      { error_code: failure, msg: 'provider detail' },
+      {
+        status: failure === 'over_request_rate_limit' ? 429 : 400,
+        headers: { 'X-Supabase-Api-Version': '2024-01-01' },
+      },
+    );
   }
   if (url.includes('/token'))
     return Response.json({
@@ -51,6 +76,9 @@ globalThis.fetch = (async (input: any) => {
   }
   throw new Error('Unexpected external request');
 }) as typeof fetch;
+const { hashPassword } = await import('../server/auth.js');
+const key = randomBytes(20).toString('hex');
+process.env.RUNLY_ADMIN_KEY_HASH = await hashPassword(key);
 const { app } = await import('../server/app.js');
 const { run, one, db } = await import('../server/db.js');
 after(() => {
@@ -110,4 +138,131 @@ test('logout revokes only the current Supabase session and removes encrypted tok
   assert.equal(revoked, true);
   assert.equal(one('SELECT * FROM auth_tokens'), undefined);
   await agent.get('/api/chats').expect(401);
+});
+
+test('waitlist accepts only verified identities and ignores role metadata', async () => {
+  process.env.WAITLIST_ENABLED = 'true';
+  const agent = request.agent(app);
+  const login = () =>
+    agent.post('/api/auth/login').send({ email: remote.email, password: 'identity password' });
+  verified = false;
+  await login().expect(401);
+  assert.equal(one('SELECT * FROM waitlist'), undefined);
+  verified = true;
+  await login().expect(200);
+  assert.equal((await agent.get('/api/session')).body.waiting, true);
+  assert.equal((await agent.get('/api/waitlist').expect(200)).body.position, 1);
+  await agent.get('/api/projects').expect(403);
+  await agent.post('/api/admin/waitlist/release').send({ open: true }).expect(403);
+});
+
+test('social auth binds PKCE to the browser, records agreement and keeps the member queued', async () => {
+  process.env.APP_ORIGIN = 'https://runly.example.test';
+  const agent = request.agent(app);
+  const path = '/api/auth/social';
+  const acceptedPolicies = '2026-12-12';
+  assert.deepEqual((await agent.get(path).expect(200)).body.providers, ['google', 'github']);
+  await agent.post(path).send({ provider: 'google' }).expect(400);
+  await agent.post(path).send({ provider: 'apple', acceptedPolicies }).expect(503);
+  const start = await agent.post(path).send({ provider: 'google', acceptedPolicies }).expect(200);
+  const url = new URL(start.body.url);
+  assert.equal(url.searchParams.get('provider'), 'google');
+  assert.ok(url.searchParams.has('code_challenge'));
+  assert.ok(
+    url.searchParams.get('redirect_to')?.startsWith(process.env.APP_ORIGIN + path + '/callback'),
+  );
+  const callback = path + '/callback?code=test-code';
+  await request(app).get(callback).expect(303).expect('Location', '/login?signin=retry');
+  await agent.get(callback).expect(303).expect('Location', '/');
+  assert.equal((await agent.get('/api/session')).body.waiting, true);
+  assert.equal(
+    one("SELECT method FROM policy_acceptances WHERE user_id='existing-local'")?.method,
+    'google',
+  );
+  await agent.get(callback).expect(303).expect('Location', '/login?signin=retry');
+});
+
+test('closed beta requires verified signup and only grants a configured, confirmed subject admin access', async () => {
+  process.env.WAITLIST_ENABLED = 'true';
+  process.env.RUNLY_ADMIN_EMAILS = 'other@example.test, ' + remote.email.toUpperCase();
+  verified = true;
+  const agent = request.agent(app);
+  const signup = () =>
+    agent.post('/api/auth/register').send({
+      name: 'New',
+      email: 'new@example.test',
+      password: 'verified password',
+      acceptedPolicies: '2026-12-12',
+    });
+  autoConfirm = true;
+  await signup().expect(503);
+  autoConfirm = false;
+  assert.equal((await signup().expect(201)).body.verificationRequired, true);
+  assert.equal((await agent.get('/api/session')).body.user, null);
+  const login = () =>
+    agent.post('/api/auth/login').send({ email: remote.email, password: 'identity password' });
+  await login().expect(403);
+  Object.assign(remote, { confirmation_sent_at: remote.created_at });
+  assert.equal((await login().expect(200)).body.role, 'member');
+  const endpoint = '/api/waitlist/admin-access';
+  assert.equal((await agent.get('/api/session')).body.queue.adminAccess, true);
+  await agent.get('/api/admin/operations').expect(403);
+  await agent.post(endpoint).send({ code: 'wrong' }).expect(403);
+  await agent.post(endpoint).send({ code: key }).expect(200);
+  const second = request.agent(app);
+  await second
+    .post('/api/auth/login')
+    .send({ email: remote.email, password: 'identity password' })
+    .expect(200);
+  await second.get('/api/admin/operations').expect(403);
+  assert.equal((await agent.get('/api/session')).body.waiting, false);
+  await agent.get('/api/admin/waitlist/requests').expect(200);
+  delete process.env.RUNLY_ADMIN_EMAILS;
+  await agent.get('/api/admin/waitlist/requests').expect(401);
+  assert.equal((await login().expect(200)).body.role, 'member');
+  await agent.get('/api/projects').expect(403);
+  await agent.post('/api/waitlist/admin-access').send({ code: key }).expect(403);
+});
+
+test('an already verified Supabase owner can sign in directly while the queue is closed', async () => {
+  const email = 'new-owner@example.test';
+  Object.assign(remote, {
+    email,
+    id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+    confirmation_sent_at: remote.created_at,
+  });
+  process.env.RUNLY_ADMIN_EMAILS = email;
+  const owner = request.agent(app);
+  await owner.post('/api/auth/login').send({ email, password: 'owner password' }).expect(200);
+  const { body } = await owner.get('/api/session').expect(200);
+  assert.equal(body.waiting, true);
+  assert.equal(body.user.role, 'member');
+  await owner.post('/api/waitlist/admin-access').send({ code: key }).expect(200);
+  assert.equal((await owner.get('/api/session')).body.user.role, 'admin');
+  await owner.get('/api/admin/waitlist/requests').expect(200);
+  remote.email = 'changed@example.test';
+  await owner.get('/api/admin/waitlist/requests').expect(401);
+  delete process.env.RUNLY_ADMIN_EMAILS;
+});
+test('credentials, unverified email and throttling produce distinct responses without starting a session', async () => {
+  const agent = request.agent(app);
+  const login = () =>
+    agent.post('/api/auth/login').send({ email: ' test@example.test ', password: 'test password' });
+  try {
+    failure = 'invalid_credentials';
+    const bad = await login().expect(401);
+    assert.match(bad.body.error, /don’t match/);
+    failure = 'email_not_confirmed';
+    const pending = await login().expect(202);
+    assert.equal(pending.body.verificationRequired, true);
+    assert.equal((await agent.get('/api/session')).body.user, null);
+    assert.equal(resendRequests, 0);
+    await agent.post('/api/auth/resend').send({ token: 'bad' }).expect(400);
+    await agent.post('/api/auth/resend').send({ token: pending.body.resendToken }).expect(200);
+    assert.equal(resendRequests, 1);
+    failure = 'over_request_rate_limit';
+    await login().expect(429);
+  } finally {
+    failure = undefined;
+  }
 });

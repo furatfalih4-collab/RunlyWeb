@@ -1,0 +1,209 @@
+.invitation {
+  --display: 'Geist Variable', -apple-system, sans-serif;
+  text-align: center;
+  margin: 0 auto;
+  padding-bottom: 4vh;
+}
+.invitation h1 {
+  margin: 0 auto;
+  font: 560 clamp(40px, 5.26vw, 98px)/1.14 var(--display);
+  letter-spacing: -0.051em;
+  text-wrap: balance;
+}
+.with-name {
+  white-space: nowrap;
+}
+.signature {
+  display: inline-block;
+  vertical-align: baseline;
+  position: relative;
+  width: 3.12em;
+  text-align: center;
+}
+.signature:before {
+  content: 'R';
+  visibility: hidden;
+}
+.signature span {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  align-content: center;
+  justify-content: center;
+  font:
+    italic 400 1.23em/1 'Instrument Serif',
+    Georgia,
+    serif;
+  letter-spacing: -0.038em;
+}
+.signature span {
+  opacity: 0;
+  transform: translateY(-0.09em);
+  transition:
+    opacity 0.19s ease-in,
+    transform 0.22s var(--ease);
+}
+.signature span.chosen {
+  opacity: 1;
+  transform: none;
+  animation: write-in 0.42s var(--ease);
+}
+@keyframes write-in {
+  0% {
+    opacity: 0;
+    transform: translateY(0.13em);
+  }
+  22% {
+    opacity: 0.16;
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+.signature span:nth-child(2) {
+  font:
+    600 1.25em/1 'Caveat Variable',
+    cursive;
+  letter-spacing: -0.06em;
+}
+.signature span:nth-child(3) {
+  font: 660 1em/1 var(--display);
+  letter-spacing: -0.06em;
+}
+.invite-copy > p {
+  font-size: clamp(17px, 1.45vw, 23px);
+  line-height: 1.48;
+  letter-spacing: -0.022em;
+  color: var(--secondary);
+  margin: clamp(16px, 2.5vh, 26px) auto clamp(26px, 4.6vh, 50px);
+  text-wrap: balance;
+}
+.night .sky-entry {
+  padding: 9px;
+  margin: auto;
+  width: min(100%, 640px);
+  border-radius: 28px;
+  background: var(--sheet);
+  border: 1px solid var(--edge);
+  box-shadow:
+    0 18px 40px -14px #153c732e,
+    0 3px 6px #1335680a;
+}
+.night .sky-entry input::placeholder {
+  color: var(--muted);
+}
+.night .sky-entry .night-primary {
+  border-radius: 21px;
+}
+.night[data-plain='true'][data-theme='light'] {
+  --text: #191916;
+  --secondary: #41413d;
+  --muted: #65635e;
+  --raised: #f4f3ef;
+  --line: #24231b24;
+  background: #f7f6f2;
+}
+.night[data-plain='true'][data-theme='dark'] {
+  background: #111110;
+  --secondary: #dcdad4;
+  --sheet: #1c1c1b;
+  --raised: #262624;
+  --muted: #bbb9b2;
+}
+.night[data-plain='true'] .sky-entry {
+  border-radius: 22px;
+}
+@media (max-width: 979px) {
+  .invitation h1 {
+    font-size: clamp(32px, 9.1vw, 68px);
+  }
+  .with-name {
+    display: block;
+  }
+  .invite-copy > p {
+    max-width: 38ch;
+  }
+}
+.night svg.sky-signature {
+  display: block;
+  width: clamp(56px, 8.6vh, 84px);
+  height: auto;
+  margin: 0 auto clamp(20px, 3.7vh, 38px);
+  color: var(--text);
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .night[data-reduce='false'] .logo-sheen {
+    animation: mark-light 6.2s ease-in-out infinite;
+  }
+}
+@keyframes mark-light {
+  0%,
+  65% {
+    transform: translateX(0);
+  }
+  94%,
+  100% {
+    transform: translateX(92px);
+  }
+}
+.invite-actions {
+  margin-top: 18px;
+}
+.night .invite-actions .tour-start {
+  min-height: 42px;
+  font-size: 14px;
+  margin: 0;
+}
+@media (max-width: 600px) {
+  .invitation {
+    padding-bottom: 0;
+  }
+  .invite-copy > p {
+    margin: 18px auto 24px;
+    font-size: 16px;
+    max-width: 32ch;
+  }
+  .night .sky-entry {
+    padding: 6px;
+    gap: 4px;
+    border-radius: 24px;
+    width: min(100%, 430px);
+  }
+  .night svg.sky-signature {
+    width: 70px;
+    margin-bottom: 14px;
+  }
+  .night.scene-home main {
+    padding-block: 22px;
+  }
+}
+@media (max-height: 710px) {
+  .night svg.sky-signature {
+    width: 56px;
+    margin-bottom: 8px;
+  }
+  .invitation {
+    padding-bottom: 0;
+  }
+  .night.scene-home main {
+    padding-block: 16px;
+  }
+  .invite-copy > p {
+    margin: 14px auto 19px;
+  }
+  .invite-actions {
+    margin-top: 12px;
+  }
+}
+@media (max-width: 360px) {
+  .invitation h1 {
+    font-size: 8.9vw;
+  }
+}
+@media (max-height: 520px) {
+  .night svg.sky-signature {
+    display: none;
+  }
+}

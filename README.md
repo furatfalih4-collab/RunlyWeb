@@ -11,7 +11,7 @@ npm ci
 npm run dev
 ```
 
-Open **http://127.0.0.1:5173**. The API runs on port 3001. Development uses full-page registration and sign-in; projects and files are saved in `data/runly.db`. Set `LOCAL_MODE=true` explicitly to access the original loopback-only development account. The 1,000 local credits are a testing allowance, not a payment or provider balance. No AI outputs or production activity are fabricated.
+Open **http://127.0.0.1:5173**. The API runs on port 3001. The waitlist is on by default. See [waitlist setup](docs/deployment.md#private-beta) for Supabase, monthly plans and release controls. For isolated development without Supabase, set `AUTH_BACKEND=local` and `NODE_ENV=development`. Set `WAITLIST_ENABLED=false` only to test the original workspace flow. Development uses full-page registration and sign-in; projects and files are saved in `data/runly.db`. Set `LOCAL_MODE=true` explicitly to access the original loopback-only development account. The 1,000 local credits are a testing allowance, not a payment or provider balance. No AI outputs or production activity are fabricated.
 
 Copy `.env.example` to `.env` to configure providers. Restart the API after changing credentials. The app does not need an AI key for project creation, templates, editing, previews, ZIP export, or account management.
 
@@ -49,12 +49,12 @@ See [workspace architecture, configuration, and verification](docs/workspace.md)
 | Moonshot                   | `MOONSHOT_API_KEY`, `MOONSHOT_MODEL`                                                 |
 | Runway video               | `RUNWAYML_API_SECRET` (Gen-4.5, five seconds)                                        |
 | Isolated commands          | `E2B_API_KEY`; enable execution for the individual run                               |
-| Billing                    | `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_STUDIO_PRICE_ID`, `APP_ORIGIN` |
+| Billing                    | `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_STARTER_PRICE_ID`, `STRIPE_STUDIO_PRICE_ID`, `STRIPE_PRO_PRICE_ID`, `APP_ORIGIN` |
 | Administrator account      | Register an account, then run `npm run admin -- account@example.com` on the server   |
 
 Administrators can change routing, disable models, and set write-only text-provider overrides in Models & keys. Overrides require TOKEN_ENCRYPTION_KEY and are stored encrypted. The API never returns stored credentials. Removing an override restores the environment credential. Pricing and credit allowances are centralized in `server/registry.ts`. If you override model names, update their cost rates there too.
 
-Stripe's webhook endpoint is `/api/billing/webhook`. Subscribe to `checkout.session.completed`, `invoice.paid`, and `customer.subscription.deleted`. Set the Studio price to your own recurring price; no price or successful transaction is invented by this application. Test with Stripe's test mode before enabling live billing.
+Stripe's webhook endpoint is `/api/billing/webhook`. Subscribe to `checkout.session.completed`, `invoice.paid`, and `customer.subscription.deleted`. Use the fixed monthly USD prices in the deployment guide. Test with Stripe's test mode before enabling live billing.
 
 ## Verification
 

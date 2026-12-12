@@ -1,3 +1,15 @@
+import { eligibleOwner, unlockOwner } from './auth.js';
+import { socialAuth } from './social-auth.js';
+import { policyVersion, preferenceCookie } from '../shared/access.js';
+import {
+  queueSnapshot,
+  recordAcceptance,
+  waitingRoom,
+  enroll,
+  needsAccess,
+  queueRouter,
+  betaAdmin,
+} from './waitlist.js';
 import { policy, fail } from './policy.js';
 import { management } from './management.js';
 import { filesFor } from './files.js';
@@ -9,7 +21,7 @@ import { z, ZodError } from 'zod';
 import { demoEditions, demoHeadlineLimit, renderDemoPage } from '../shared/fieldwork.js';
 import { resolve, join } from 'node:path';
 import { existsSync } from 'node:fs';
-import { mkdir, writeFile } from 'node:fs/promises';
+import { readFile, mkdir, writeFile } from 'node:fs/promises';
 import { all, one, run, id, transaction, safePath, audit } from './db.js';
 import {
   auth,
@@ -28,17 +40,19 @@ import { providerStatuses, availableModels, plans, operationCredits } from './re
 import { enqueue, cancelJob, mediaPath } from './jobs.js';
 import { templates } from './templates.js';
 import { approvedSkills, toolRegistry } from './agent.js';
-import { webhook, stripeClient } from './billing.js';
+import { subscriptions } from '../shared/subscriptions.js';
+import { webhook, stripeClient, stripePrice } from './billing.js';
 import { chatAccess, chatRouter, defaultChat } from './chats.js';
 import { pluginRouter } from './plugins.js';
 import { connectionRouter } from './connections.js';
 import {
   supabaseEnabled,
   supabaseLogin,
+  resendConfirmation,
   supabaseSignup,
   verifySupabaseSession,
 } from './supabase.js';
-import { track, operations, captureError } from './telemetry.js';
+import { analyticsContext, track, operations, captureError } from './telemetry.js';
 import { welcomeEnabled } from './welcome.js';
 import { feedbackRouter } from './feedback.js';
 import { projectKnowledgeRouter } from './project-knowledge.js';
@@ -81,6 +95,9 @@ app.get('/api/health', (_req, res) => res.json({ status: 'ok', service: 'runly' 
 app.post('/api/billing/webhook', express.raw({ type: 'application/json', limit: '1mb' }), webhook);
 app.use(express.json({ limit: '3mb' }));
 app.use(cookieParser());
+app.use('/api', (req, _res, next) =>
+  analyticsContext.run(req.cookies[preferenceCookie] === 'optional', next),
+);
 app.use(
   '/api',
   rateLimit({
@@ -130,16 +147,26 @@ const authLimit = rateLimit({
   message: { error: 'Too many sign-in attempts. Try again in 15 minutes.' },
 });
 const email = z
-  .email()
+  .string()
+  .trim()
   .max(254)
+  .pipe(z.email())
   .transform((v) => v.toLowerCase().trim());
+app.post('/api/auth/social', authLimit);
+app.get('/api/auth/social/callback', authLimit);
+app.use('/api/auth/social', socialAuth);
 app.post('/api/auth/register', authLimit, async (req, res) => {
+  if (waitingRoom() && process.env.NODE_ENV === 'production' && !supabaseEnabled())
+    fail('Sign-up requires Supabase authentication.', 503);
   if (!policy().registration || policy().maintenance) fail('Registration is paused', 403);
   const body = z
     .object({
       name: z.string().trim().min(1).max(80),
       email,
       password: z.string().min(12).max(128),
+      acceptedPolicies: waitingRoom()
+        ? z.literal(policyVersion)
+        : z.literal(policyVersion).optional(),
       welcomeOptIn: z.boolean().optional(),
     })
     .parse(req.body);
@@ -151,7 +178,7 @@ app.post('/api/auth/register', authLimit, async (req, res) => {
       const result = await supabaseSignup(res, body);
       if ('verificationRequired' in result)
         track('signup_verification_required', attemptId, { authBackend });
-      res.status(201).json(result);
+      res.status(201).set('Cache-Control', 'no-store').json(result);
     } catch (error) {
       track('signup_rejected', attemptId, { authBackend });
       throw error;
@@ -174,14 +201,38 @@ app.post('/api/auth/register', authLimit, async (req, res) => {
     Number(process.env.INITIAL_CREDITS || 0),
     Date.now(),
   );
+  if (body.acceptedPolicies) recordAcceptance(userId, 'email');
   setSession(res, userId);
   track('signup_completed', userId, { verified: false, authBackend });
   res.status(201).json(publicUser(one('SELECT * FROM users WHERE id=?', userId)));
 });
+app.post(
+  '/api/auth/resend',
+  rateLimit({
+    windowMs: 15 * 60000,
+    limit: 5,
+    standardHeaders: 'draft-8',
+    legacyHeaders: false,
+    message: { error: 'Please wait before requesting another email.' },
+  }),
+  async (req, res) => {
+    if (!supabaseEnabled() || !policy().registration || policy().maintenance)
+      fail('Verification is unavailable.', 503);
+    const { token } = z.strictObject({ token: z.string().min(1).max(1500) }).parse(req.body);
+    await resendConfirmation(token);
+    res.set('Cache-Control', 'no-store').json({ ok: true });
+  },
+);
 app.post('/api/auth/login', authLimit, async (req, res) => {
+  if (waitingRoom() && process.env.NODE_ENV === 'production' && !supabaseEnabled())
+    fail('Sign-in requires Supabase authentication.', 503);
   const body = z.object({ email, password: z.string().max(128) }).parse(req.body);
   if (supabaseEnabled()) {
-    res.json(await supabaseLogin(res, body.email, body.password));
+    const result = await supabaseLogin(res, body.email, body.password);
+    res
+      .status('verificationRequired' in result ? 202 : 200)
+      .set('Cache-Control', 'no-store')
+      .json(result);
     return;
   }
   const user = one('SELECT * FROM users WHERE email=?', body.email);
@@ -197,15 +248,32 @@ app.post('/api/auth/login', authLimit, async (req, res) => {
 app.post('/api/auth/local', authLimit, openLocal);
 app.post('/api/auth/logout', logout);
 app.get('/api/session', async (req, res) => {
+  res.set('Cache-Control', 'no-store');
   if (supabaseEnabled() && !(await verifySupabaseSession(req))) {
-    res.json({ user: null, localMode: false });
+    res.json({ user: null, localMode: false, waitlist: waitingRoom() });
     return;
   }
-  res.set('Cache-Control', 'no-store');
   const user = sessionUser(req);
-  res.json({ user, localMode: localMode && (!user || user.id === 'local') });
+  if (user && waitingRoom() && user.role !== 'admin') enroll(user.id);
+  const waiting = user ? needsAccess(user) : false;
+  res.json({
+    user,
+    waitlist: waitingRoom(),
+    waiting,
+    queue:
+      user && waiting ? { ...queueSnapshot(user), adminAccess: eligibleOwner(user) } : undefined,
+    localMode: localMode && (!user || user.id === 'local'),
+  });
 });
-app.get('/api/public/config', (_req, res) => res.json({ operationCredits }));
+app.get('/api/public/help', (_req, res) =>
+  res.json({
+    emails: (process.env.RUNLY_HELP_EMAILS || '')
+      .split(',')
+      .map((s) => s.trim())
+      .filter((s) => z.email().safeParse(s).success),
+  }),
+);
+app.get('/api/public/config', (_req, res) => res.json(waitingRoom() ? {} : { operationCredits }));
 app.get('/api/public/launch-config', (_req, res) =>
   res.set('Cache-Control', 'no-store').json({
     sentry: process.env.SENTRY_PUBLIC_DSN || null,
@@ -214,6 +282,7 @@ app.get('/api/public/launch-config', (_req, res) =>
   }),
 );
 app.get('/api/public/demo/download', (req, res) => {
+  if (waitingRoom()) fail('The demo is closed during the waitlist.', 403);
   const { title, edition } = z
     .object({
       title: z.string().trim().min(1).max(demoHeadlineLimit),
@@ -227,6 +296,30 @@ app.get('/api/public/demo/download', (req, res) => {
     .send(renderDemoPage(title, edition));
 });
 app.use('/api', auth);
+app.post(
+  '/api/waitlist/admin-access',
+  rateLimit({
+    windowMs: 15 * 60000,
+    limit: 5,
+    keyGenerator: (req) => req.user.id,
+    standardHeaders: 'draft-8',
+    legacyHeaders: false,
+    message: { error: 'Too many key attempts. Try again in 15 minutes.' },
+  }),
+  async (req, res) => {
+    const { code } = z.strictObject({ code: z.string().min(1).max(128) }).parse(req.body);
+    await unlockOwner(req, res, code);
+    res.json({ ok: true });
+  },
+);
+app.use('/api/waitlist', queueRouter);
+app.use('/api', (req, res, next) => {
+  if (needsAccess(req.user)) {
+    res.status(403).json({ error: 'Your account is on the beta waitlist.', code: 'WAITLIST' });
+    return;
+  }
+  next();
+});
 app.use('/api', (req, res, next) => {
   if (
     req.user.role !== 'admin' &&
@@ -329,11 +422,14 @@ app.get('/api/config', (req, res) => {
         tier: m.tier,
       })),
     managedAuth: supabaseEnabled(),
+    waitlistVisible:
+      one('SELECT visible FROM waitlist WHERE user_id=?', req.user.id)?.visible ?? null,
     executionAvailable: !!process.env.E2B_API_KEY,
     plans,
     operationCredits,
     skills: approvedSkills,
     tools: toolRegistry.map((t) => ({ name: t.name, description: t.description })),
+    checkoutPlans: subscriptions.filter((p) => stripePrice(p.id)).map((p) => p.id),
     billing: providerStatuses().find((p) => p.id === 'stripe')!.configured,
     plan: plans[req.user.plan as keyof typeof plans],
   });
@@ -796,13 +892,28 @@ app.get('/api/usage', (req, res) =>
   }),
 );
 app.post('/api/billing/checkout', async (req, res) => {
-  if (!process.env.STRIPE_STUDIO_PRICE_ID)
+  const tier = subscriptions.find((p) => p.id === req.body?.plan);
+  if (!tier) fail('Choose a subscription plan.');
+  const priceId = stripePrice(tier.id);
+  if (!priceId || !process.env.STRIPE_WEBHOOK_SECRET)
     throw Object.assign(new Error('Subscriptions are not configured yet'), { status: 503 });
   if (req.user.id === 'local')
     throw Object.assign(new Error('Create an account before purchasing a subscription'), {
       status: 400,
     });
+  if (subscriptions.some((p) => p.id === req.user.plan))
+    fail('Manage your existing subscription in billing.', 409);
   const stripe = stripeClient();
+  const price = await stripe.prices.retrieve(priceId);
+  if (
+    !price.active ||
+    price.currency !== 'usd' ||
+    price.unit_amount !== tier.dollars * 100 ||
+    price.recurring?.interval !== 'month' ||
+    price.recurring.interval_count !== 1 ||
+    price.recurring.usage_type !== 'licensed'
+  )
+    fail('This monthly plan is unavailable. Check the billing configuration.', 503);
   let user = one('SELECT * FROM users WHERE id=?', req.user.id)!;
   if (!user.stripe_customer) {
     const customer = await stripe.customers.create(
@@ -818,7 +929,7 @@ app.post('/api/billing/checkout', async (req, res) => {
     mode: 'subscription',
     customer: user.stripe_customer,
     client_reference_id: user.id,
-    line_items: [{ price: process.env.STRIPE_STUDIO_PRICE_ID, quantity: 1 }],
+    line_items: [{ price: priceId, quantity: 1 }],
     success_url: origin + '/usage?checkout=complete',
     cancel_url: origin + '/usage',
   });
@@ -841,6 +952,7 @@ app.use('/api/admin', (req, res, next) => {
   }
   next();
 });
+app.use('/api/admin/waitlist', betaAdmin);
 app.use('/api/admin', management);
 app.get('/api/admin', (_req, res) =>
   res.json({
@@ -876,7 +988,16 @@ app.use('/api', (_req, res) => res.status(404).json({ error: 'Endpoint not found
 const clientPath = resolve('dist/client');
 if (existsSync(clientPath)) {
   app.use(express.static(clientPath, { index: false }));
-  app.get('/{*path}', (_req, res) => res.sendFile(join(clientPath, 'index.html')));
+  app.get('/{*path}', async (req, res) => {
+    const entry = join(clientPath, 'index.html');
+    res.set('Cache-Control', 'private, no-store');
+    if (waitingRoom() && !req.cookies.runly_session) {
+      const html = await readFile(entry, 'utf8');
+      res
+        .type('html')
+        .send(html.replace('<head>', '<head><meta name="runly-entry" content="guest">'));
+    } else res.sendFile(entry);
+  });
 }
 app.use((error: any, req: Request, res: Response, _next: NextFunction) => {
   const status = error instanceof ZodError ? 400 : error.status || 500;

@@ -2,6 +2,7 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import request from 'supertest';
 import { randomBytes } from 'node:crypto';
+process.env.WAITLIST_ENABLED = 'false';
 process.env.DATABASE_PATH = ':memory:';
 process.env.LOCAL_MODE = 'false';
 process.env.INITIAL_CREDITS = '3000';

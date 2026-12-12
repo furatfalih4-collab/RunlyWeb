@@ -1,5 +1,6 @@
 import { test, after, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
+process.env.WAITLIST_ENABLED = 'false';
 process.env.DATABASE_PATH = ':memory:';
 process.env.LOCAL_MODE = 'false';
 const { run, one, all, db } = await import('../server/db.js');

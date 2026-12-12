@@ -1,0 +1,429 @@
+.center-nav {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+@media (min-width: 761px) and (max-width: 1030px) {
+  .night .night-bar nav,
+  .night .center-nav {
+    gap: 4px;
+  }
+  .night .night-bar nav button:not(.sky-menu button) {
+    padding-inline: 8px;
+  }
+  .night .center-nav {
+    left: 44%;
+  }
+}
+@media (min-width: 761px) {
+  .center-nav {
+    position: absolute;
+    left: 50%;
+    translate: -50%;
+  }
+  .night .sky-menu {
+    left: 50%;
+    translate: -50%;
+    width: min(600px, 90vw);
+    transform-origin: 40% 0;
+  }
+}
+
+.night-bar .settings-trigger {
+  display: grid;
+  place-items: center;
+}
+
+.night .tour-start {
+  font-size: 15px;
+  font-weight: 500;
+  padding: 12px 22px;
+  border-radius: 28px;
+  color: var(--button-text);
+  background: var(--button);
+  box-shadow: var(--shadow);
+}
+.night .tour-start:hover {
+  background: var(--button-hover);
+  transform: translateY(-2px);
+}
+.night .sky-detail button {
+  min-height: 40px;
+  padding: 0 12px;
+  background: var(--button);
+  color: var(--button-text);
+}
+.night .modal {
+  background: var(--sheet);
+  backdrop-filter: none;
+}
+.night .cookie-details {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  padding: 0;
+  box-shadow: none;
+  gap: 8px;
+}
+
+.night .help-links a {
+  justify-content: flex-start;
+  text-decoration: none;
+  gap: 10px;
+}
+.night .help-links span {
+  margin-left: auto;
+}
+.night .help-links svg {
+  width: 21px;
+  height: 21px;
+  flex-shrink: 0;
+}
+.my-rank {
+  position: relative;
+}
+.my-rank .arrival {
+  position: absolute;
+  left: 50%;
+  top: 65%;
+  pointer-events: none;
+}
+.arrival i {
+  position: absolute;
+  opacity: 0;
+  width: 7px;
+  height: 7px;
+  background: var(--text);
+  clip-path: polygon(50% 0, 62% 35%, 100% 50%, 62% 65%, 50% 100%, 38% 65%, 0 50%, 38% 35%);
+}
+.arrival i:nth-child(even) {
+  background: #ffb049;
+  width: 11px;
+  height: 11px;
+}
+.night .blog-topics,
+.night .guide-story button:first-child {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 16px;
+  font-size: 14px;
+}
+.night .blog-topics button {
+  padding: 9px 18px;
+  border-radius: 24px;
+  background: var(--raised);
+}
+.night .blog-topics button[aria-pressed='true'] {
+  background: var(--button);
+  color: var(--button-text);
+}
+.post-grid,
+.tour {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.night .post-grid button,
+.night .tour button {
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  line-height: 1.5;
+  font-size: 14px;
+  background: var(--raised);
+  border-radius: 20px;
+  padding: 22px;
+  color: var(--secondary);
+  animation: sky-open 0.26s var(--ease);
+}
+.night .post-grid button:hover {
+  background: var(--hover);
+  transform: translateY(-2px);
+}
+.post-grid strong,
+.tour strong {
+  font-size: 20px;
+  letter-spacing: -0.03em;
+  line-height: 1.2;
+  font-weight: 550;
+  color: var(--text);
+}
+.post-grid small,
+.tour small {
+  font-size: 13px;
+  font-weight: 500;
+}
+.night .guide-story h2 {
+  font-size: clamp(24px, 4vw, 36px);
+  line-height: 1.1;
+  letter-spacing: -0.04em;
+  margin: 12px 0 28px;
+}
+.night .guide-story p {
+  font-size: 16px;
+  line-height: 1.6;
+}
+.night .guide-story > svg {
+  width: 36px;
+  height: 36px;
+}
+.night .guide-story,
+.questions details[open] p,
+.tour article {
+  animation: sky-open 0.32s var(--ease);
+}
+.questions {
+  margin: 0 0 24px;
+}
+.questions summary {
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 15px;
+  font-weight: 500;
+  padding: 14px 0;
+  list-style: none;
+}
+.questions summary::-webkit-details-marker {
+  display: none;
+}
+.questions details {
+  border-bottom: 1px solid var(--line);
+}
+.questions p {
+  padding-bottom: 16px;
+}
+.questions svg {
+  transition: transform 0.26s var(--ease);
+  flex-shrink: 0;
+}
+.questions [open] svg {
+  transform: rotate(45deg);
+}
+.tour {
+  grid-template-columns: 2fr 3fr;
+}
+.night .tour button {
+  width: 100%;
+  padding: 16px;
+  background: none;
+}
+.night .tour button[aria-pressed='true'],
+.night .tour button:hover {
+  background: var(--raised);
+}
+.tour section {
+  display: grid;
+  place-items: center;
+  background: linear-gradient(155deg, #6ca9ed, #cfebff);
+  padding: 24px;
+  border-radius: 24px;
+}
+.night[data-theme='dark'] .tour section {
+  background: #0c1424 url('/landing/starlight.svg');
+}
+.tour article {
+  font-size: 18px;
+  line-height: 1.5;
+  padding: 22px;
+  background: var(--surface);
+  border-radius: 22px;
+  box-shadow: var(--shadow);
+}
+.tour article svg {
+  display: block;
+  width: 28px;
+  height: 28px;
+  margin-bottom: 12px;
+}
+.tour article p {
+  margin-top: 8px;
+}
+@media (max-width: 760px) {
+  .post-grid,
+  .tour {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .tour section {
+    padding: 14px;
+  }
+  .tour article {
+    font-size: 16px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .night *,
+  .night *:before {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+.night .night-card {
+  background: var(--sheet);
+  border: 1px solid var(--line);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+.night .night-card .daisy-input,
+.night .night-card input[type='checkbox']:not(:checked),
+.night .member-card .queue-list li[aria-current],
+.night .modal .policy-copy textarea {
+  background: var(--raised);
+  border-color: var(--line);
+}
+.night .night-card input[type='checkbox']:not(:checked) {
+  border-color: var(--muted);
+}
+.night .sky-setting input[type='checkbox'] {
+  width: 42px;
+  height: 25px;
+  flex-basis: 42px;
+  border-radius: 18px;
+  background: var(--line);
+  border: none;
+  display: block;
+  position: relative;
+}
+.night .sky-setting input[type='checkbox']:before {
+  width: 21px;
+  height: 21px;
+  position: absolute;
+  left: 2px;
+  top: 2px;
+  border: none;
+  border-radius: 50%;
+  background: var(--surface);
+  box-shadow: 0 1px 3px #0003;
+  transform: none;
+}
+.night .sky-setting input[type='checkbox']:checked {
+  background: #08080a;
+  box-shadow: inset 0 0 0 1px #ffffff66;
+}
+.night .sky-setting input[type='checkbox']:checked:before {
+  background: white;
+  transform: translateX(17px);
+}
+.night .sky-setting input[type='checkbox']:disabled {
+  opacity: 0.5;
+}
+.night .member-card .queue-list li[aria-current] {
+  background: var(--raised);
+}
+.night .member-card .night-primary:disabled {
+  background: var(--raised);
+}
+
+.night .starlight {
+  mask-image: radial-gradient(ellipse at center, #0002 20%, #000 70%);
+}
+.night .sky-links button {
+  font-weight: 550;
+}
+.night .sky-setting span {
+  flex: 1;
+}
+@media (max-width: 480px) {
+  .night .modal {
+    padding: 20px;
+  }
+  .night .avatar-picker {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    justify-items: center;
+    gap: 12px;
+  }
+  .night .avatar-picker .sky-avatar {
+    width: 36px;
+  }
+}
+
+.night .open-stats {
+  font-size: 15px;
+  color: var(--secondary);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+}
+.night .open-stats:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.week-chart strong {
+  font-size: 24px;
+  font-weight: 550;
+  letter-spacing: -0.04em;
+}
+.week-chart p {
+  color: var(--secondary);
+  font-size: 14px;
+  margin-top: 6px;
+}
+.night .week-chart svg {
+  width: 100%;
+  height: auto;
+  margin: 16px 0 0;
+}
+.week-chart ol {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  padding: 0;
+  list-style: none;
+  margin: 0;
+  gap: 2px;
+}
+.week-chart li {
+  display: grid;
+  gap: 6px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  font-size: 14px;
+}
+.week-chart time {
+  font-size: 12px;
+  color: var(--secondary);
+}
+
+.studio-example {
+  margin-top: 18px;
+  display: grid;
+  gap: 12px;
+  font-size: 14px;
+}
+.studio-example label {
+  display: grid;
+  gap: 6px;
+}
+.studio-example input {
+  color: var(--text);
+  background: var(--raised);
+  font-size: 16px;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  min-width: 0;
+  width: 100%;
+}
+.studio-example > div {
+  display: flex;
+  gap: 6px;
+}
+.night .studio-example button {
+  flex: 1;
+  align-items: center;
+  padding: 8px 4px;
+  background: var(--raised);
+}
+.night .studio-example button[aria-pressed='true'] {
+  background: var(--button);
+  color: var(--button-text);
+}
+.night .tour article {
+  min-width: 0;
+  max-width: 100%;
+}

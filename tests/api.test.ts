@@ -9,6 +9,7 @@ import { randomUUID } from 'node:crypto';
 import { renderDemoPage } from '../shared/fieldwork.js';
 const mediaDirectory = await mkdtemp(join(tmpdir(), 'runly-test-'));
 process.env.MEDIA_PATH = mediaDirectory;
+process.env.WAITLIST_ENABLED = 'false';
 process.env.DATABASE_PATH = ':memory:';
 process.env.LOCAL_MODE = 'false';
 process.env.ADMIN_EMAIL = 'owner@example.test';
@@ -341,7 +342,7 @@ test('credit reservations are atomic and queued refunds are idempotent', () => {
   run('UPDATE users SET credits=0 WHERE id=?', user.id);
   assert.throws(
     () => enqueue(user, projectId, 'chat', 'no balance', { model: 'balanced' }),
-    /10 credits/,
+    /exceeds your available allowance/,
   );
   run('UPDATE users SET credits=? WHERE id=?', before, user.id);
   delete process.env.OPENAI_API_KEY;
@@ -456,7 +457,7 @@ test('signed Stripe invoice is applied once and cancellation removes premium acc
       object: {
         id: 'in_test',
         customer: 'cus_test',
-        amount_paid: 2000,
+        amount_paid: 6000,
         lines: { data: [{ pricing: { price_details: { price: 'price_studio' } } }] },
       },
     },
@@ -466,6 +467,21 @@ test('signed Stripe invoice is applied once and cancellation removes premium acc
   assert.equal(one('SELECT credits FROM users WHERE id=?', user.id)!.credits, user.credits + 5000);
   assert.equal(one('SELECT plan FROM users WHERE id=?', user.id)!.plan, 'studio');
   await request(app).post('/api/billing/webhook').send(invoice).expect(400);
+  for (const [plan, amount] of [
+    ['starter', 3000],
+    ['pro', 10000],
+  ] as const) {
+    const key = 'STRIPE_' + plan.toUpperCase() + '_PRICE_ID';
+    process.env[key] = 'price_' + plan;
+    const paid = structuredClone(invoice);
+    paid.id += '_' + plan;
+    paid.data.object.id += '_' + plan;
+    paid.data.object.amount_paid = amount;
+    paid.data.object.lines.data[0].pricing.price_details.price = 'price_' + plan;
+    assert.equal((await send(paid)).status, 200);
+    assert.equal(one('SELECT plan FROM users WHERE id=?', user.id)!.plan, plan);
+    delete process.env[key];
+  }
   assert.equal(
     (
       await send({

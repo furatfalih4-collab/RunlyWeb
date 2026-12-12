@@ -1,3 +1,4 @@
+import { preference } from './consent';
 import { api } from './api';
 import { errorDataCollection } from '../shared/error-reporting';
 type LaunchConfig = { sentry: string | null; sentryEnvironment: string; welcomeAvailable: boolean };
@@ -11,15 +12,17 @@ export function getLaunchConfig() {
 
 let crashReporting: Promise<typeof import('@sentry/react') | undefined> | undefined;
 export function initializeCrashReporting() {
+  if (preference() !== 'optional') return Promise.resolve(undefined);
   return (crashReporting ??= getLaunchConfig()
     .then(async (config) => {
-      if (!config.sentry) return;
+      if (!config.sentry || preference() !== 'optional') return;
       const Sentry = await import('@sentry/react');
       Sentry.init({
         dsn: config.sentry,
         environment: config.sentryEnvironment,
         dataCollection: errorDataCollection,
         beforeSend(event) {
+          if (preference() !== 'optional') return null;
           delete event.request;
           return event;
         },
@@ -57,13 +60,18 @@ export function identifyCrashReports(userId: string | undefined) {
 let client: typeof import('posthog-js').default | undefined;
 let analytics: Promise<void> | undefined;
 export function initializeTelemetry(userId: string) {
+  if (preference() !== 'optional') return Promise.resolve();
   return (analytics ??= api('/me/telemetry')
     .then(async (config) => {
       if (!config.posthog) return;
       const { default: posthog } = await import('posthog-js');
+      if (preference() !== 'optional') return;
       client = posthog;
       posthog.init(config.posthog, {
         api_host: config.host,
+        persistence: 'memory',
+        disable_persistence: true,
+        before_send: (event) => (preference() === 'optional' ? event : null),
         autocapture: false,
         capture_pageview: false,
         capture_pageleave: false,
@@ -100,3 +108,16 @@ export function setReplay(enabled: boolean) {
   if (enabled) client?.startSessionRecording();
   else client?.stopSessionRecording();
 }
+
+window.addEventListener('runly:consent', () => {
+  if (preference() === 'optional') {
+    void initializeCrashReporting();
+    return;
+  }
+  client?.stopSessionRecording();
+  client?.opt_out_capturing();
+  client = undefined;
+  analytics = undefined;
+  void crashReporting?.then((s) => s?.close());
+  crashReporting = undefined;
+});

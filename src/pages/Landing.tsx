@@ -4,7 +4,7 @@ import { gsap } from 'gsap';
 import { ArrowUp, Globe2, LayoutTemplate, Moon, Sun, Workflow } from 'lucide-react';
 import { Prompt } from '../Composer';
 import { Mark, ErrorNotice } from '../components';
-import { api } from '../api';
+import { subscriptions } from '../../shared/subscriptions';
 import './landing.css';
 
 type Props = {
@@ -46,7 +46,7 @@ const examples = [
 const questions = [
   [
     'What happens when I send a prompt?',
-    'Runly keeps your prompt while you sign in or create an account. Your prompt opens in a conversation, and the build starts if generation is available and your account has enough credits.',
+    'Runly keeps your prompt while you sign in or create an account. Your prompt opens in a conversation, and the build starts if generation is available and your account has enough usage remaining.',
   ],
   [
     'Can I edit my generated files?',
@@ -226,7 +226,7 @@ function InfoPage({ pathname }: { pathname: string }) {
           {pathname === '/product'
             ? 'Start with a brief and keep the conversation, source files, and subsequent revisions together.'
             : pathname === '/pricing'
-              ? 'Runly shows the credit cost before you start a run.'
+              ? 'Choose a monthly subscription. Prices are in US dollars.'
               : 'What to expect when you start building with Runly.'}
         </p>
       </header>
@@ -264,7 +264,7 @@ function InfoPage({ pathname }: { pathname: string }) {
             ))}
           </div>
         )}
-        {pathname === '/pricing' && <CreditRates />}
+        {pathname === '/pricing' && <MonthlyRates />}
         <Link className="button primary" to="/">
           Try Runly
         </Link>
@@ -273,44 +273,15 @@ function InfoPage({ pathname }: { pathname: string }) {
   );
 }
 
-function CreditRates() {
-  const [costs, setCosts] = useState<Record<string, number> | null>(null);
-  const [failed, setFailed] = useState(false);
-  useEffect(() => {
-    let current = true;
-    api('/public/config')
-      .then((c) => {
-        if (current) setCosts(c.operationCredits);
-      })
-      .catch(() => {
-        if (current) setFailed(true);
-      });
-    return () => {
-      current = false;
-    };
-  }, []);
+function MonthlyRates() {
   return (
-    <>
-      {failed ? (
-        <ErrorNotice message="Credit rates are unavailable. You can check the cost before sending a prompt in the workspace." />
-      ) : costs ? (
-        <dl className="marketing-credit-list">
-          {[
-            ['chat', 'Conversation'],
-            ['agent', 'Build'],
-            ['image', 'Image'],
-            ['video', 'Video'],
-          ].map(([id, label]) => (
-            <div key={id}>
-              <dt>{label}</dt>
-              <dd>{costs[id]} credits</dd>
-            </div>
-          ))}
-        </dl>
-      ) : (
-        <p role="status">Loading credit rates…</p>
-      )}
-      <p>See subscriptions and credit history in Usage &amp; billing after you sign in.</p>
-    </>
+    <dl className="marketing-credit-list">
+      {subscriptions.map((plan) => (
+        <div key={plan.id}>
+          <dt>{plan.name}</dt>
+          <dd>${plan.dollars} / month</dd>
+        </div>
+      ))}
+    </dl>
   );
 }

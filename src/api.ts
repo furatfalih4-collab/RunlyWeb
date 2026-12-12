@@ -18,6 +18,7 @@ export async function api<T = any>(path: string, options: RequestInit = {}): Pro
     .catch(() => ({ error: 'The server returned an unreadable response' }));
   if (response.status === 401 && !path.startsWith('/auth/') && path !== '/me/password')
     window.dispatchEvent(new Event('runly:expired'));
+  if (response.status === 403 && data.code === 'WAITLIST') window.location.replace('/');
   if (!response.ok) throw new ApiError(data.error || 'Request failed', response.status);
   return data;
 }

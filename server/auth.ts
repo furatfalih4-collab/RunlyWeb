@@ -1,7 +1,8 @@
+import { enroll, waitingRoom } from './waitlist.js';
 import { randomBytes, scrypt as scryptCallback, timingSafeEqual, createHash } from 'node:crypto';
 import { promisify } from 'node:util';
 import type { Request, Response, NextFunction } from 'express';
-import { db, one, run, id } from './db.js';
+import { db, one, run, id, transaction, audit } from './db.js';
 import type { User } from '../shared/types.js';
 const scrypt = promisify(scryptCallback);
 export const localMode =
@@ -14,7 +15,8 @@ declare module 'express-serve-static-core' {
   }
 }
 export function publicUser(user: any): User {
-  const { id, name, email, role, credits, plan } = user;
+  const { id, name, email, credits, plan } = user;
+  const role = user.verified_admin ? 'member' : user.role;
   return { id, name, email, role, credits, plan };
 }
 export async function hashPassword(password: string) {
@@ -33,6 +35,7 @@ export const sessionDigest = (value: string) => createHash('sha256').update(valu
 export function setSession(res: Response, userId: string) {
   if (one('SELECT suspended FROM users WHERE id=?', userId)?.suspended)
     throw Object.assign(new Error('Account suspended'), { status: 403 });
+  enroll(userId);
   const token = randomBytes(32).toString('hex');
   run('DELETE FROM sessions WHERE expires_at<?', Date.now());
   run(
@@ -70,6 +73,12 @@ export async function logout(req: Request, res: Response) {
   res.json({ ok: true });
 }
 export function sessionUser(req: Request): User | null {
+  if (
+    process.env.NODE_ENV === 'production' &&
+    waitingRoom() &&
+    process.env.AUTH_BACKEND !== 'supabase'
+  )
+    return null;
   const token = req.cookies.runly_session;
   const user = token
     ? one(
@@ -78,7 +87,18 @@ export function sessionUser(req: Request): User | null {
         Date.now(),
       )
     : undefined;
-  return user && (localMode || user.id !== 'local') && !user.suspended ? publicUser(user) : null;
+  if (!user || (!localMode && user.id === 'local') || user.suspended) return null;
+  const result = publicUser(user);
+  if (
+    eligibleOwner(result) &&
+    one(
+      'SELECT 1 FROM owner_access WHERE session_token=? AND key_version=?',
+      sessionDigest(token),
+      sessionDigest(process.env.RUNLY_ADMIN_KEY_HASH!),
+    )
+  )
+    result.role = 'admin';
+  return result;
 }
 export function openLocal(req: Request, res: Response) {
   if (
@@ -147,4 +167,38 @@ export function grantCredits(userId: string, amount: number, reason: string, ref
     reference,
     Date.now(),
   );
+}
+
+export function listedOwner(email: string) {
+  return (process.env.RUNLY_ADMIN_EMAILS || '')
+    .split(',')
+    .some((v) => v.trim().toLowerCase() === email.toLowerCase());
+}
+export function eligibleOwner(user: User) {
+  return (
+    process.env.AUTH_BACKEND === 'supabase' &&
+    listedOwner(user.email) &&
+    !!process.env.RUNLY_ADMIN_KEY_HASH &&
+    !!one(
+      'SELECT 1 FROM users WHERE id=? AND verified_admin=1 AND auth_subject IS NOT NULL',
+      user.id,
+    )
+  );
+}
+export async function unlockOwner(req: Request, res: Response, key: string) {
+  const old = sessionDigest(req.cookies.runly_session);
+  const hash = process.env.RUNLY_ADMIN_KEY_HASH;
+  if (!hash || !eligibleOwner(req.user) || !(await checkPassword(key, hash))) {
+    audit(req.user.id, 'admin.unlock.denied', 'session');
+    throw Object.assign(new Error('Admin access denied.'), { status: 403 });
+  }
+  transaction(() => {
+    const stored = one('SELECT encrypted_tokens FROM auth_tokens WHERE session_token=?', old);
+    if (!stored) throw Object.assign(new Error('Please sign in again.'), { status: 401 });
+    const token = setSession(res, req.user.id);
+    run('INSERT INTO auth_tokens VALUES(?,?)', token, stored.encrypted_tokens);
+    run('INSERT INTO owner_access VALUES(?,?)', token, sessionDigest(hash));
+    run('DELETE FROM sessions WHERE token=?', old);
+    audit(req.user.id, 'admin.unlock', 'session');
+  });
 }

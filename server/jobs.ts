@@ -8,7 +8,7 @@ import { selectModel, operationCredits } from './registry.js';
 import { runAgent } from './agent.js';
 import { providerError } from './providers.js';
 import type { User } from '../shared/types.js';
-import { observe, track } from './telemetry.js';
+import { analyticsContext, observe, track } from './telemetry.js';
 import { access } from './auth.js';
 export const mediaPath = resolve(process.env.MEDIA_PATH || './data/media');
 export type JobConfig = {
@@ -173,7 +173,10 @@ function enqueueRun(
       cost,
     );
     if (!deducted.changes)
-      throw Object.assign(new Error(`This run needs ${cost} credits`), { status: 402 });
+      throw Object.assign(
+        new Error('This run exceeds your available allowance. Check Usage & billing.'),
+        { status: 402 },
+      );
     const jobId = id();
     const now = Date.now();
     const provider = model?.provider || (kind === 'image' ? 'openai' : 'runway');
@@ -196,9 +199,10 @@ function enqueueRun(
       now,
     );
     run(
-      'UPDATE jobs SET chat_id=?,request_id=? WHERE id=?',
+      'UPDATE jobs SET chat_id=?,request_id=?,analytics_opt_in=? WHERE id=?',
       chatId,
       config.requestId || jobId,
+      Number(analyticsContext.getStore() === true),
       jobId,
     );
     run('UPDATE chats SET updated_at=? WHERE id=?', now, chatId);
@@ -494,16 +498,18 @@ export async function processNext() {
     if (one('SELECT suspended FROM users WHERE id=?', job.user_id)?.suspended)
       reject('Account suspended', 403);
     access(job.project_id, job.user_id, true);
-    await observe(job, async () => {
-      if (job.kind === 'video') await submitVideo(job);
-      else
-        complete(
-          job,
-          job.kind === 'image'
-            ? await imageJob(job, controller.signal)
-            : await runAgent(job, controller.signal),
-        );
-    });
+    await analyticsContext.run(!!job.analytics_opt_in, () =>
+      observe(job, async () => {
+        if (job.kind === 'video') await submitVideo(job);
+        else
+          complete(
+            job,
+            job.kind === 'image'
+              ? await imageJob(job, controller.signal)
+              : await runAgent(job, controller.signal),
+          );
+      }),
+    );
   } catch (error) {
     const status = (error as any)?.status;
     if (controller.signal.aborted) {

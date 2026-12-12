@@ -2,6 +2,7 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import request from 'supertest';
 import { randomBytes } from 'node:crypto';
+process.env.WAITLIST_ENABLED = 'false';
 Object.assign(process.env, {
   DATABASE_PATH: ':memory:',
   AUTH_BACKEND: 'local',

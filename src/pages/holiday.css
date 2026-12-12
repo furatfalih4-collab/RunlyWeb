@@ -1,0 +1,180 @@
+.night:has(.holiday-bar) {
+  padding-top: calc(clamp(12px, 2.4vh, 26px) + var(--ribbon));
+}
+.night {
+  --ribbon: 54px;
+}
+.night .holiday-bar {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: var(--ribbon);
+  overflow: hidden;
+  background: repeating-linear-gradient(90deg, #105632 0 86px, #0b492d 86px 172px);
+  color: #fff0cf;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  font-size: 16px;
+  font-weight: 550;
+}
+.night .holiday-bar:enabled:active {
+  transform: none;
+}
+.night .holiday-bar:focus-visible {
+  outline: 2px solid #fff0cf;
+  outline-offset: -4px;
+}
+.night .holiday-bar > svg {
+  width: 20px;
+  height: 20px;
+}
+.holiday-bar strong {
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+.ornaments {
+  position: absolute;
+  left: 2%;
+  top: -6px;
+  display: flex;
+  gap: clamp(18px, 2.4vw, 42px);
+}
+.ornaments:last-child {
+  right: 2%;
+  left: auto;
+  transform: scaleX(-1);
+}
+.night .ornaments svg {
+  height: 48px;
+  width: 21px;
+  transform-origin: 50% 0;
+  animation: sway 5s ease-in-out infinite alternate;
+}
+.ornaments svg:nth-child(2n) {
+  margin-top: 5px;
+  animation-delay: -2s;
+}
+.ornaments svg:nth-child(3) {
+  margin-top: -5px;
+  animation-delay: -4s;
+}
+.holiday-clock {
+  display: flex;
+  gap: 11px;
+  margin-left: 8px;
+}
+.holiday-clock > span {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 2px;
+  position: relative;
+}
+.holiday-clock > span + span:before {
+  content: ':';
+  position: absolute;
+  left: -8px;
+  top: 0;
+}
+.holiday-clock b {
+  font:
+    640 18px/25px 'Geist Mono Variable',
+    monospace;
+  background: linear-gradient(#fffae7 49%, #dbcba3 50%, #fff0c8 54%);
+  color: #134832;
+  width: 19px;
+  border-radius: 5px;
+  box-shadow: 0 2px 4px #071f1a66;
+  animation: unfold 0.38s var(--ease);
+  transform-origin: 50% 0;
+}
+.holiday-clock small {
+  grid-column: span 2;
+  font-size: 8px;
+  letter-spacing: 0.13em;
+  color: inherit;
+  text-transform: uppercase;
+  line-height: 1.2;
+}
+.holiday-gift {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  gap: 18px;
+  line-height: 1.5;
+}
+.holiday-gift .sky-avatar {
+  width: 82px;
+  height: 82px;
+}
+.holiday-gift p + p {
+  color: var(--secondary);
+  font-size: 14px;
+}
+@keyframes unfold {
+  from {
+    transform: perspective(80px) rotateX(-60deg);
+  }
+}
+@keyframes sway {
+  from {
+    transform: rotate(-6deg);
+  }
+  to {
+    transform: rotate(6deg);
+  }
+}
+@media (max-width: 870px) {
+  .ornaments svg:nth-child(n + 3) {
+    display: none;
+  }
+}
+@media (max-width: 600px) {
+  .night {
+    --ribbon: 46px;
+  }
+  .night .holiday-bar {
+    font-size: 13px;
+    gap: 5px;
+  }
+  .holiday-bar strong {
+    max-width: 90px;
+    line-height: 1.16;
+  }
+  .night .holiday-bar > svg {
+    width: 16px;
+  }
+  .holiday-clock {
+    gap: 8px;
+    margin-left: 3px;
+  }
+  .holiday-clock b {
+    font-size: 14px;
+    line-height: 19px;
+    width: 14px;
+    border-radius: 4px;
+  }
+  .holiday-clock > span + span:before {
+    left: -6px;
+  }
+  .holiday-clock small {
+    font-size: 7px;
+  }
+  .ornaments svg:nth-child(n + 2) {
+    display: none;
+  }
+  .night .ornaments svg {
+    width: 15px;
+    height: 38px;
+  }
+}
+@media (max-width: 345px) {
+  .ornaments {
+    display: none;
+  }
+}
+.night[data-reduce='true'] .holiday-bar * {
+  animation: none;
+}
