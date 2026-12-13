@@ -402,6 +402,20 @@ test('HTML preview is authorized and remains sandboxed even when opened directly
   assert.match(response.headers['content-security-policy'], /connect-src 'none'/);
   assert.doesNotMatch(response.headers['content-security-policy'], /allow-same-origin/);
   await other.get('/api/chats/' + chat.id + '/preview').expect(404);
+  const base = '/api/chats/' + chat.id;
+  await owner
+    .put(base + '/files')
+    .send({ path: 'about.html', content: '<h1>Team</h1>' })
+    .expect(200);
+  const selected = await owner.get(base + '/preview?path=about.html').expect(200);
+  assert.equal(selected.text, '<h1>Team</h1>');
+  assert.equal(
+    selected.headers['content-security-policy'],
+    response.headers['content-security-policy'],
+  );
+  await other.get(base + '/preview?path=about.html').expect(404);
+  await owner.get(base + '/preview?path=missing.html').expect(404);
+  await owner.get(base + '/preview?path=notes.txt').expect(400);
 });
 test('PNG reference upload is private and rejects other file formats', async () => {
   await owner

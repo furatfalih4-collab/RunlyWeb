@@ -1,4 +1,5 @@
-import { useLayoutEffect, useRef, type ComponentProps } from 'react';
+import { Mic, Square } from 'lucide-react';
+import { useEffect, useState, useLayoutEffect, useRef, type ComponentProps } from 'react';
 import { useApp } from './App';
 export function Prompt({ ref: external, ...props }: ComponentProps<'textarea'>) {
   const local = useRef<HTMLTextAreaElement>(null);
@@ -71,5 +72,89 @@ export function ModelChoice({ value, change }: { value: string; change: (s: stri
         </option>
       ))}
     </select>
+  );
+}
+
+type VoiceInput = {
+  start(): void;
+  abort(): void;
+  onresult: (event: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void;
+  onerror: (event: { error: string }) => void;
+  onend: () => void;
+};
+export function Dictation({
+  append,
+  disabled,
+}: {
+  append: (s: string) => void;
+  disabled: boolean;
+}) {
+  const voice = useRef<VoiceInput | null>(null);
+  const [listening, setListening] = useState(false);
+  const { notify } = useApp();
+  const browser = window as Window & {
+    SpeechRecognition?: new () => VoiceInput;
+    webkitSpeechRecognition?: new () => VoiceInput;
+  };
+  const Speech = browser.SpeechRecognition ?? browser.webkitSpeechRecognition;
+  useEffect(
+    () => () => {
+      const last = voice.current;
+      voice.current = null;
+      last?.abort();
+    },
+    [disabled],
+  );
+  useEffect(() => {
+    if (disabled) setListening(false);
+  }, [disabled]);
+  if (!Speech || !window.isSecureContext) return null;
+  function toggle() {
+    if (voice.current) {
+      voice.current.abort();
+      return;
+    }
+    if (!Speech) return;
+    const speech = new Speech();
+    const finish = () => {
+      if (voice.current === speech) {
+        voice.current = null;
+        setListening(false);
+      }
+    };
+    speech.onend = finish;
+    speech.onresult = (e) => {
+      if (voice.current === speech) append(e.results[0][0].transcript);
+    };
+    speech.onerror = (e) => {
+      if (voice.current === speech && e.error !== 'aborted')
+        notify(
+          e.error === 'not-allowed'
+            ? 'Allow microphone access to dictate.'
+            : 'Could not transcribe audio. Try again or type your message.',
+        );
+      finish();
+    };
+    try {
+      voice.current = speech;
+      speech.start();
+      setListening(true);
+    } catch {
+      finish();
+      notify('Dictation is unavailable in this browser.');
+    }
+  }
+  return (
+    <button
+      type="button"
+      disabled={disabled}
+      className="dictate"
+      title={listening ? 'Cancel dictation' : 'Dictate with browser speech recognition'}
+      aria-label={listening ? 'Cancel dictation' : 'Dictate'}
+      aria-pressed={listening}
+      onClick={toggle}
+    >
+      {listening ? <Square fill="currentColor" /> : <Mic />}
+    </button>
   );
 }

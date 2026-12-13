@@ -21,8 +21,8 @@ import {
   Search,
   PanelLeftClose,
   PanelLeftOpen,
-  MessageSquare,
   MessagesSquare,
+  Clock3,
   FolderOpen,
   Puzzle,
   Link2,
@@ -52,6 +52,7 @@ import {
 import './workspace-shell.css';
 import './pages/projects.css';
 import './design/interaction.css';
+import './design/studio.css';
 import { ProjectIcon } from './pages/ProjectIcon';
 import Waitlist from './pages/Waitlist';
 import type { Queue } from './pages/WaitlistRoster';
@@ -153,7 +154,7 @@ export function App() {
   }, [location.pathname, session?.user.id, waiting]);
   useEffect(() => {
     document.title =
-      waitlist && (!session || waiting)
+      waitlist && (!session || waiting) && location.pathname !== '/pricing'
         ? 'Runly — Beta waitlist'
         : (publicTitles[location.pathname] ?? 'Runly — Your workspace');
   }, [location.pathname, waitlist, session, waiting]);
@@ -248,7 +249,8 @@ export function App() {
       </div>
     );
   if (waitlist && (!session || waiting)) {
-    if (location.pathname !== '/' && (!authRoute || session)) return <Navigate to="/" replace />;
+    if (!['/', '/pricing'].includes(location.pathname) && (!authRoute || session))
+      return <Navigate to="/" replace />;
     return (
       <Waitlist
         initial={session?.queue}
@@ -319,6 +321,7 @@ export function App() {
             <Route path="/chat/:chatId" element={<Workspace />} />
             <Route path="/plugins" element={<Hub section="plugins" />} />
             <Route path="/connect" element={<Hub section="connect" />} />
+            <Route path="/automations" element={<Hub section="automations" />} />
             <Route path="/feedback" element={<Feedback />} />
             <Route path="/studio" element={<Studio />} />
             <Route path="/templates" element={<Templates />} />
@@ -461,14 +464,6 @@ function Shell({ children }: { children: ReactNode }) {
             <span>Runly</span>
           </Link>
           <div>
-            <Link
-              className="icon-button"
-              to="/chats"
-              aria-label="Search conversations"
-              title="Search conversations"
-            >
-              <Search />
-            </Link>
             <button
               className="icon-button"
               onClick={collapse}
@@ -479,17 +474,43 @@ function Shell({ children }: { children: ReactNode }) {
             </button>
           </div>
         </div>
+        <label className="studio-switch">
+          <b>{profileName.charAt(0).toUpperCase()}</b>
+          <span>{profileName}’s Runly</span>
+          <ChevronDown />
+          <select
+            aria-label="Workspace shortcuts"
+            value=""
+            onChange={(e) => navigate(e.target.value)}
+          >
+            <option disabled value="">
+              {profileName}’s Runly
+            </option>
+            <option value="/workspace">New chat</option>
+            <option value="/settings">Settings</option>
+            <option value="/usage">Usage and billing</option>
+            {projects.length > 0 && (
+              <optgroup label="Projects">
+                {projects.map((p) => (
+                  <option key={p.id} value={'/project/' + p.id}>
+                    {p.name}
+                  </option>
+                ))}
+              </optgroup>
+            )}
+          </select>
+        </label>
         <Link className="side-new" to="/workspace" title="New chat">
           <SquarePen />
           <span>New chat</span>
         </Link>
         <nav className="side-nav">
           {[
-            [MessageSquare, 'Chats', '/chats'],
+            [Search, 'Search chats', '/chats'],
             [FolderOpen, 'Projects', '/projects'],
+            [Link2, 'Connectors', '/connect'],
+            [Clock3, 'Automations', '/automations'],
             [Puzzle, 'Plugins', '/plugins'],
-            [Link2, 'Connect', '/connect'],
-            [MessagesSquare, 'Feedback', '/feedback'],
           ].map(([Icon, label, path]: any) => (
             <NavLink key={path} to={path} title={label}>
               <Icon />
@@ -515,7 +536,11 @@ function Shell({ children }: { children: ReactNode }) {
               }
             >
               <summary>
-                <ProjectIcon name={p.icon} />
+                {!p.icon || p.icon === 'folder' ? (
+                  <b aria-hidden="true">{p.name.slice(0, 1).toUpperCase()}</b>
+                ) : (
+                  <ProjectIcon name={p.icon} />
+                )}
                 <Link
                   to={'/project/' + p.id}
                   aria-current={location.pathname === '/project/' + p.id ? 'page' : undefined}
@@ -578,6 +603,13 @@ function Shell({ children }: { children: ReactNode }) {
               <small>Admin</small>
             </NavLink>
           )}
+          <NavLink className="side-feedback" to="/feedback" aria-label="Feedback" title="Feedback">
+            <div>
+              <strong>Feedback</strong>
+              <span>Report a bug or vote on ideas</span>
+            </div>
+            <MessagesSquare />
+          </NavLink>
           <details className="profile-menu">
             <summary aria-label={`Account menu for ${profileName}`}>
               <div className="avatar" aria-hidden="true">
@@ -633,7 +665,8 @@ function Shell({ children }: { children: ReactNode }) {
                     '/chats': 'Chats',
                     '/projects': 'Projects',
                     '/plugins': 'Plugins',
-                    '/connect': 'Connect',
+                    '/connect': 'Connectors',
+                    '/automations': 'Automations',
                     '/feedback': 'Feedback',
                     '/settings': 'Settings',
                     '/usage': 'Usage & billing',

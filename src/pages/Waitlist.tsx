@@ -18,6 +18,7 @@ import { PhoneMenu, usePhoneMenu } from './PhoneMenu';
 import { SocialLinks, Help, Policies, policyTitles } from './Policies';
 import './waitlist.css';
 import './waitlist-guide.css';
+import { Pricing } from './Pricing';
 import { Invitation } from './Invitation';
 
 type Overlay =
@@ -87,7 +88,7 @@ export default function Waitlist({
     window.scrollTo({ top: 0, behavior: 'instant' });
   }, [pathname]);
   const data = queue.data;
-  const scene = children ? 'auth' : user ? 'member' : 'home';
+  const scene = pathname === '/pricing' ? 'pricing' : children ? 'auth' : user ? 'member' : 'home';
   useLayoutEffect(() => {
     if (limitMotion) return;
     const mm = gsap.matchMedia();
@@ -161,65 +162,74 @@ export default function Waitlist({
         )}
       </header>
       <main>
-        <section
-          className={
-            children
-              ? 'night-card glass night-auth'
-              : user
-                ? 'night-card glass member-card'
-                : 'hero-space'
-          }
-          key={pathname + (user ? 'joined' : 'guest')}
-        >
-          {children || (
-            <>
-              {user ? (
-                <>
-                  {data && (
-                    <>
-                      <div className="queue-heading">
-                        <div>
-                          <h1>{data.open ? 'The beta is open' : 'Beta waitlist'}</h1>
-                          <button
-                            className="open-stats"
-                            onClick={() => setPanel('Waitlist activity')}
-                            aria-label="Waitlist activity"
-                          >
-                            <MemberCount total={data.total} reduced={limitMotion} />
-                            <ChartNoAxesCombined />
-                          </button>
+        {scene === 'pricing' ? (
+          <Pricing waiting member={!!user} />
+        ) : (
+          <section
+            className={
+              children
+                ? 'night-card glass night-auth'
+                : user
+                  ? 'night-card glass member-card'
+                  : 'hero-space'
+            }
+            key={pathname + (user ? 'joined' : 'guest')}
+          >
+            {children || (
+              <>
+                {user ? (
+                  <>
+                    {data && (
+                      <>
+                        <div className="queue-heading">
+                          <div>
+                            <h1>{data.open ? 'The beta is open' : 'Beta waitlist'}</h1>
+                            <button
+                              className="open-stats"
+                              onClick={() => setPanel('Waitlist activity')}
+                              aria-label="Waitlist activity"
+                            >
+                              <MemberCount total={data.total} reduced={limitMotion} />
+                              <ChartNoAxesCombined />
+                            </button>
+                          </div>
+                          <div className="my-rank">
+                            <Arrival joinedAt={data.joinedAt} reduced={limitMotion} />
+                            <span>Your spot</span>
+                            <strong className="night-rank">
+                              #{data.position?.toLocaleString()}
+                            </strong>
+                          </div>
                         </div>
-                        <div className="my-rank">
-                          <Arrival joinedAt={data.joinedAt} reduced={limitMotion} />
-                          <span>Your spot</span>
-                          <strong className="night-rank">#{data.position?.toLocaleString()}</strong>
-                        </div>
-                      </div>
-                      <Roster reduced={limitMotion} queue={queue} dates={dates[0]} />
-                      <p className="night-message">
-                        {data.open
-                          ? 'Your workspace is ready.'
-                          : 'Come back here to try Runly when the beta opens.'}
-                      </p>
-                      <button
-                        disabled={!data.open || busy}
-                        className="night-primary"
-                        onClick={() => void action('/waitlist/enter')}
-                      >
-                        {!data.open && <LockKeyhole />}
-                        {data.open ? 'Try Runly' : 'Beta opens soon'}
-                      </button>
-                    </>
-                  )}
-                </>
-              ) : (
-                <Invitation paused={limitMotion || !!panel} tour={() => setPanel('How it works')} />
-              )}
-            </>
-          )}
-          {(queue.error || error) && !panel && <ErrorNotice message={queue.error || error} />}
-          {queue.error && !panel && <button onClick={queue.reload}>Retry</button>}
-        </section>
+                        <Roster reduced={limitMotion} queue={queue} dates={dates[0]} />
+                        <p className="night-message">
+                          {data.open
+                            ? 'Your workspace is ready.'
+                            : 'Come back here to try Runly when the beta opens.'}
+                        </p>
+                        <button
+                          disabled={!data.open || busy}
+                          className="night-primary"
+                          onClick={() => void action('/waitlist/enter')}
+                        >
+                          {!data.open && <LockKeyhole />}
+                          {data.open ? 'Try Runly' : 'Beta opens soon'}
+                        </button>
+                      </>
+                    )}
+                  </>
+                ) : (
+                  <Invitation
+                    paused={limitMotion || !!panel}
+                    tour={() => setPanel('How it works')}
+                  />
+                )}
+              </>
+            )}
+            {(queue.error || error) && !panel && <ErrorNotice message={queue.error || error} />}
+            {queue.error && !panel && <button onClick={queue.reload}>Retry</button>}
+          </section>
+        )}
       </main>
       <footer>
         <CookieNotice policy={() => setPanel('Cookies')} />
@@ -233,6 +243,7 @@ export default function Waitlist({
             </button>
           ))}
         </div>
+        <small className="rights">© {new Date().getFullYear()} Runly. All rights reserved.</small>
       </footer>
       {panel && (
         <Modal
@@ -261,6 +272,34 @@ export default function Waitlist({
             </div>
           ) : panel === 'Waitlist activity' ? (
             <Activity reduced={limitMotion} />
+          ) : panel === 'What’s new' ? (
+            <div className="policy-copy">
+              <h3>Beta waitlist</h3>
+              <p>
+                Choose a public name or hide it on the roster. You can change your avatar and
+                privacy choice in Settings.
+              </p>
+              <h3>Inside the workspace</h3>
+              <p>
+                The new preview lets you switch between pages, test a phone layout and inspect the
+                files for a single conversation.
+              </p>
+            </div>
+          ) : panel === 'About' ? (
+            <div className="policy-copy">
+              <p>
+                Runly is a workspace for turning a conversation into a working site or app. A
+                project holds the brief and shared files. Each chat keeps its own drafts, so you can
+                try a different direction without replacing the original.
+              </p>
+            </div>
+          ) : panel === 'Careers' ? (
+            <div className="policy-copy">
+              <p>There are no openings listed here. Follow Runly for hiring updates.</p>
+              <div className="help-links">
+                <SocialLinks />
+              </div>
+            </div>
           ) : panel === 'Blog' ? (
             <Blog />
           ) : panel === 'Security' ? (

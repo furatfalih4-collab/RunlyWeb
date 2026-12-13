@@ -23,20 +23,9 @@ type Policy = {
   announcement: string;
 };
 type ManagementData = {
-  preferred: { chat: string; agent: string };
   users: Account[];
   resources: { id: string; name: string; owner: string; kind: string; archived: number }[];
-  models: {
-    id: string;
-    tier: string;
-    model: string;
-    provider: string;
-    enabled: boolean;
-    configured: boolean;
-    override: boolean;
-  }[];
   policy: Policy;
-  vault: boolean;
   audit: { id: string; actor: string; action: string; resource: string; created_at: number }[];
 };
 const flags = {
@@ -52,7 +41,6 @@ export function Management({ section, grant }: { section: string; grant: (a: Acc
     [busy, setBusy] = useState(false),
     [query, search] = useState(''),
     [account, edit] = useState<Account>(),
-    [provider, choose] = useState(''),
     [subscription, setSubscription] = useState<{
       accountId: string;
       status: string;
@@ -70,7 +58,6 @@ export function Management({ section, grant }: { section: string; grant: (a: Acc
   }, []);
   function close() {
     edit(undefined);
-    choose('');
     setSubscription(undefined);
     setError('');
   }
@@ -158,7 +145,7 @@ export function Management({ section, grant }: { section: string; grant: (a: Acc
   return (
     <section className="admin-section">
       <h2>{section}</h2>
-      {error && !account && !provider && <ErrorNotice message={error} />}
+      {error && !account && <ErrorNotice message={error} />}
       {section === 'System' ? (
         <form
           className="policy-form"
@@ -205,86 +192,6 @@ export function Management({ section, grant }: { section: string; grant: (a: Acc
             Save settings
           </button>
         </form>
-      ) : section === 'Models & keys' ? (
-        <>
-          <p>
-            Only enabled models with a configured credential appear in chat. Automatic routing uses
-            your preferred model first, then the server’s fallback order.
-          </p>
-          <div className="routing">
-            {(['chat', 'agent'] as const).map((kind) => (
-              <label key={kind}>
-                {kind === 'agent' ? 'Build priority' : 'Discuss priority'}
-                <select
-                  value={data.preferred[kind]}
-                  disabled={busy}
-                  onChange={(e) => void save({ action: 'route', kind, id: e.target.value })}
-                >
-                  <option value="">Server default</option>
-                  {data.models
-                    .filter(
-                      (m) =>
-                        m.enabled &&
-                        m.model &&
-                        m.tier !== 'premium' &&
-                        (m.configured || data.preferred[kind] === m.id),
-                    )
-                    .map((m) => (
-                      <option key={m.id} value={m.id}>
-                        {m.id} · {m.provider}
-                        {!m.configured ? ' (unavailable)' : ''}
-                      </option>
-                    ))}
-                </select>
-              </label>
-            ))}
-          </div>
-          {!data.vault && (
-            <p>Key rotation is locked until the server encryption key is configured.</p>
-          )}
-          {Array.from(new Set(data.models.map((m) => m.provider))).map((p) => {
-            const group = data.models.filter((m) => m.provider === p),
-              first = group[0];
-            return (
-              <section key={p} className="provider-group">
-                <header>
-                  <strong>{p}</strong>
-                  <span>
-                    {first.override
-                      ? 'Vault override'
-                      : first.configured
-                        ? 'Server credential'
-                        : 'No credential'}
-                  </span>
-                  {data.vault && (
-                    <button className="button small" onClick={() => choose(p)}>
-                      Manage key
-                    </button>
-                  )}
-                </header>
-                <ul className="admin-list">
-                  {group.map((m) => (
-                    <li key={m.id}>
-                      <div>
-                        {m.id}
-                        <small>{m.model || 'No model mapped on server'}</small>
-                      </div>
-                      <button
-                        disabled={busy}
-                        className="button small"
-                        onClick={() =>
-                          void save({ action: 'model', id: m.id, enabled: !m.enabled })
-                        }
-                      >
-                        {m.enabled ? 'Disable' : 'Enable'}
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            );
-          })}
-        </>
       ) : (
         <>
           <input
@@ -392,49 +299,6 @@ export function Management({ section, grant }: { section: string; grant: (a: Acc
               )
             ) : (
               <p>No linked Stripe subscription</p>
-            )}
-          </form>
-        </Modal>
-      )}
-      {provider && (
-        <Modal title={'Manage ' + provider + ' key'} close={close}>
-          {error && <ErrorNotice message={error} />}
-          <form
-            className="ph-no-capture"
-            onSubmit={(e) => {
-              e.preventDefault();
-              const f = new FormData(e.currentTarget);
-              e.currentTarget.reset();
-              void save({ action: 'credential', provider, secret: f.get('secret') });
-            }}
-          >
-            <label>
-              New API key
-              <input
-                name="secret"
-                type="password"
-                autoComplete="new-password"
-                minLength={8}
-                maxLength={4096}
-                required
-              />
-            </label>
-            <p>
-              The encrypted override replaces the server credential for future requests. Saved keys
-              cannot be displayed.
-            </p>
-            <button disabled={busy} className="button primary">
-              Save encrypted key
-            </button>
-            {data.models.some((m) => m.provider === provider && m.override) && (
-              <button
-                className="button"
-                disabled={busy}
-                type="button"
-                onClick={() => void save({ action: 'credential', provider, secret: null })}
-              >
-                Remove override
-              </button>
             )}
           </form>
         </Modal>

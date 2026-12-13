@@ -52,7 +52,6 @@ CREATE TABLE project_intents(user_id TEXT REFERENCES users(id),request_id TEXT,p
 
 CREATE TABLE platform_settings(name TEXT PRIMARY KEY,value TEXT NOT NULL);
 
-CREATE TABLE provider_secrets(provider TEXT PRIMARY KEY,ciphertext TEXT NOT NULL);
 
 CREATE TABLE chat_files(chat_id TEXT REFERENCES chats(id) ON DELETE CASCADE,path TEXT,content TEXT NOT NULL,updated_at BIGINT NOT NULL,PRIMARY KEY(chat_id,path));
 

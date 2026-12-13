@@ -98,8 +98,8 @@ try {
     await page.getByLabel('Display name').fill('Updated member');
     await button('Save profile').click();
     await page.getByText('Profile saved').waitFor();
-    await page.getByLabel('Current password').fill('a strong test password');
-    await page.getByLabel('New password').fill('a different strong password');
+    await page.getByLabel('Current password', { exact: true }).fill('a strong test password');
+    await page.getByLabel('New password', { exact: true }).fill('a different strong password');
     await button('Update password').click();
     await page.getByText(/Password updated/).waitFor();
     await page.locator('.account-section').getByRole('button', { name: 'Sign out' }).click();
@@ -175,6 +175,35 @@ try {
     await go('/chat/' + template.chatId, '.preview-toolbar');
     await page.frameLocator('iframe').locator('h1').waitFor();
     await shot('audit-build');
+    await button('Collapse navigation').click();
+    await page.setViewportSize({ width: 1600, height: 930 });
+    await shot('audit-studio-wide');
+    await button('Expand navigation').click();
+    await page.setViewportSize({ width: 1280, height: 800 });
+    const preview = '/api/chats/' + template.chatId + '/preview';
+    assert.equal((await page.request.get(preview + '?path=missing.html')).status(), 404);
+    assert.equal((await page.request.get(preview + '?path=other.js')).status(), 400);
+    assert.ok(
+      (
+        await page.request.put('/api/chats/' + template.chatId + '/files', {
+          data: { path: 'about.html', content: '<h1>About our studio</h1>' },
+        })
+      ).ok(),
+    );
+    await page.reload();
+    await page.getByLabel('Preview page').selectOption('about.html');
+    await page.frameLocator('iframe').getByText('About our studio').waitFor();
+    await button('Refresh preview').click();
+    await page.frameLocator('iframe').getByText('About our studio').waitFor();
+    assert.ok(
+      (await page.getByLabel('Open preview in a new tab').getAttribute('href')).endsWith(
+        'path=about.html',
+      ),
+    );
+    await page.getByLabel('Preview device size').selectOption('mobile');
+    await button('Code').click();
+    await page.locator('.code-editor').waitFor();
+    assert.equal(await page.locator('.code-editor').inputValue(), '<h1>About our studio</h1>');
     await button('Files').click();
     await page.locator('.file-tree').waitFor();
     await button('Preview').click();
@@ -182,15 +211,29 @@ try {
     await page.locator('.project-chat-parent').click();
     await page.locator('.projects-page').waitFor();
     assert.equal(await page.locator('iframe,.artifact-panel').count(), 0);
+    await page.getByRole('link', { name: 'Automations', exact: true }).click();
+    await button('New content draft').click();
+    await page.locator('textarea[name=content]').fill('Draft for the workspace check');
+    await button('Save content').click();
+    await page.getByText('Draft for the workspace check', { exact: true }).waitFor();
+    await page.getByRole('link', { name: 'Connectors', exact: true }).click();
+    await page.locator('.connection-grid').waitFor();
     await go('/admin', '.operations-metrics');
     await shot('audit-admin');
-    for (const label of [
-      'Accounts & billing',
-      'Projects & chats',
-      'Models & keys',
-      'System',
-      'Activity log',
-    ]) {
+    assert.equal(
+      await page
+        .locator('.admin-nav')
+        .getByText(/keys|routing/i)
+        .count(),
+      0,
+    );
+    await button('30 days').click();
+    assert.equal(await page.locator('.daily-bars button').count(), 30);
+    await button('Workflows').click();
+    await page.getByLabel('Filter workflows').selectOption('failed');
+    await button('Usage').click();
+    await page.getByText('Model performance', { exact: true }).waitFor();
+    for (const label of ['Accounts & billing', 'Projects & chats', 'System', 'Activity log']) {
       await button(label).click();
       await page.locator('.admin-section h2').waitFor();
       if (label === 'Accounts & billing') {
@@ -222,6 +265,19 @@ try {
       await composer();
       await fits();
       await shot('audit-chat-' + width);
+      await go('/chat/' + template.chatId, '.preview-toolbar');
+      await fits();
+      await shot('audit-preview-' + width);
+      assert.ok(
+        await page
+          .locator('.artifact-panel')
+          .evaluate((el) => el.getBoundingClientRect().bottom <= innerHeight + 1),
+        'preview clipped at ' + width,
+      );
+      await button('Hide workspace panel').click();
+      await prompt.waitFor();
+      await button('Show workspace panel').click();
+      await page.locator('iframe').waitFor();
       if (width < 761) {
         await button('Open navigation').click();
         await page.waitForTimeout(300);

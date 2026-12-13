@@ -124,7 +124,19 @@ try {
     await button('Close dialog').click();
     await page.locator('dialog').waitFor({ state: 'detached' });
   };
-  assert.equal(await page.getByText('Pricing', { exact: true }).count(), 0);
+  await page.getByRole('link', { name: 'Pricing', exact: true }).click();
+  await page.getByRole('heading', { name: 'Pricing', exact: true }).waitFor();
+  assert.deepEqual(await page.locator('.rate').allTextContents(), [
+    '$30 / month',
+    '$60 / month',
+    '$100 / month',
+  ]);
+  await shot('sky-pricing');
+  await page.getByRole('link', { name: 'Runly home' }).click();
+  await button('Solutions').click();
+  await page.getByRole('button', { name: /Creators/ }).click();
+  await page.getByText(/portfolio for a ceramicist/).waitFor();
+  await page.keyboard.press('Escape');
   assert.equal(await page.getByText('Opening workspace').count(), 0);
   for (const item of await page.locator('.sky-links button').all()) {
     await item.hover();
@@ -162,6 +174,8 @@ try {
     await page.locator('dialog [data-avatar=evergreen]').waitFor();
     await closeDialog();
   }
+  await button('Resources').click();
+  await shot('sky-resources');
   await button('Blog').click();
   await button('Building').click();
   assert.equal(await page.locator('.post-grid button').count(), 2);
@@ -227,7 +241,7 @@ try {
   await shot('night-tablet');
   for (const width of [761, 768, 820, 910, 1031, 1190]) {
     await page.setViewportSize({ width, height: 800 });
-    const blog = await button('Blog').boundingBox();
+    const blog = await button('Security').boundingBox();
     const help = await button('Help').boundingBox();
     assert.ok(blog.x + blog.width <= help.x, 'Nav collision at ' + width);
   }
@@ -287,7 +301,7 @@ try {
     box.x === 0 && box.y === 0 && box.width === 390 && box.height === 844,
     JSON.stringify(box),
   );
-  await button('Solutions').click();
+  await button('Product').click();
   await page.locator('summary').filter({ hasText: 'Websites' }).click();
   await page.locator('details[open]').getByText('Coming soon', { exact: true }).waitFor();
   await page.getByText(/Build a photography portfolio/).waitFor();
@@ -425,14 +439,7 @@ try {
   await button('Submit request').click();
   await page.getByText('Your request was sent to the Runly administrators.').waitFor();
   await closeDialog();
-  for (const path of [
-    '/admin',
-    '/project/123',
-    '/chat/123',
-    '/settings',
-    '/workspace',
-    '/pricing',
-  ]) {
+  for (const path of ['/admin', '/project/123', '/chat/123', '/settings', '/workspace']) {
     await go(path, '.night-rank');
     await page.waitForURL('/');
     assert.ok(await button('Beta opens soon').isDisabled());

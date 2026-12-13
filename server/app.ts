@@ -345,7 +345,7 @@ app.get('/api/admin/operations', (req, res) => {
     res.status(403).json({ error: 'Administrator access required' });
     return;
   }
-  res.json(operations());
+  res.set('Cache-Control', 'private, no-store').json(operations());
 });
 app.post('/api/admin/alerts/:id/acknowledge', (req, res) => {
   if (req.user.role !== 'admin') {
@@ -654,10 +654,19 @@ app.put('/api/chats/:id/files', (req, res) => {
 });
 app.get('/api/chats/:id/preview', (req, res) => {
   const chat = chatAccess(String(req.params.id), req.user.id);
-  const file = one(
-    "SELECT content FROM chat_files WHERE chat_id=? AND path LIKE '%.html' ORDER BY path='index.html' DESC,path LIMIT 1",
-    chat.id,
-  );
+  const path = z
+    .string()
+    .min(1)
+    .max(200)
+    .regex(/\.html$/i)
+    .optional()
+    .parse(req.query.path);
+  const file = path
+    ? one('SELECT content FROM chat_files WHERE chat_id=? AND path=?', chat.id, path)
+    : one(
+        "SELECT content FROM chat_files WHERE chat_id=? AND lower(path) LIKE '%.html' ORDER BY path='index.html' DESC,path LIMIT 1",
+        chat.id,
+      );
   if (!file) throw Object.assign(new Error('No HTML preview is available'), { status: 404 });
   res.set({
     'Content-Security-Policy':

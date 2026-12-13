@@ -74,35 +74,46 @@ test('preview and source stay bound to their chat, including after moving it', a
     assert.equal((await member.get(c)).body.archived, Number(archived));
   }
 });
-test('model access, encrypted key rotation and credit caps are enforced without exposing credentials', async () => {
+test('deployment settings alone control credentials, selection and routing', async () => {
   const secret = randomBytes(20).toString('hex');
-  const key = { action: 'credential', provider: 'openai' };
-  await change({ ...key, secret }).expect(200);
-  assert.equal(credential('OPENAI_API_KEY'), secret);
+  const original = process.env.OPENAI_API_KEY;
   const { selectModel } = await import('../server/registry.js');
-  await change({ action: 'route', kind: 'chat', id: 'deep' }).expect(400);
-  await change({ action: 'route', kind: 'chat', id: 'balanced' }).expect(200);
-  assert.equal(selectModel().id, 'balanced');
-  for (const response of [
-    await admin.get(route),
-    await member.get('/api/config'),
-    await admin.get('/api/admin'),
-  ])
-    assert.ok(!response.text.includes(secret));
-  assert.ok(!one('SELECT ciphertext FROM provider_secrets')!.ciphertext.includes(secret));
-  const job = () =>
-    member
+  try {
+    process.env.OPENAI_API_KEY = secret;
+    process.env.RUNLY_CHAT_MODEL = 'balanced';
+    for (const action of [
+      { action: 'credential', provider: 'openai', secret },
+      { action: 'credential', provider: 'openai', secret: null },
+      { action: 'route', kind: 'chat', id: 'quick' },
+      { action: 'model', id: 'balanced', enabled: false },
+    ])
+      await change(action).expect(400);
+    assert.equal(credential('OPENAI_API_KEY'), secret);
+    assert.equal(selectModel().id, 'balanced');
+    const settings = await admin.get(route).expect(200);
+    for (const field of ['preferred', 'vault', 'models', 'providers'])
+      assert.equal(settings.body[field], undefined);
+    for (const response of [
+      settings,
+      await member.get('/api/config'),
+      await admin.get('/api/admin'),
+    ])
+      assert.ok(!response.text.includes(secret));
+    process.env.RUNLY_DISABLED_MODELS = 'balanced';
+    assert.equal(selectModel().id, 'quick');
+    assert.throws(() => selectModel('balanced'), { status: 503 });
+    await change({ action: 'account', id: uid, suspended: false, limit: 0 }).expect(200);
+    await member
       .post('/api/chats/' + chatId + '/jobs')
-      .send({ kind: 'chat', prompt: 'test', config: { model: 'quick' } });
-  await change({ action: 'model', id: 'quick', enabled: false }).expect(200);
-  await job().expect(503);
-  await change({ action: 'model', id: 'quick', enabled: true }).expect(200);
-  await change({ action: 'account', id: uid, suspended: false, limit: 0 }).expect(200);
-  await job().expect(429);
-  assert.equal(one('SELECT credits FROM users WHERE id=?', uid)!.credits, 250);
-  await change({ ...key, secret: null }).expect(200);
-  assert.equal(credential('OPENAI_API_KEY'), undefined);
-  assert.ok(one("SELECT * FROM audit WHERE action='admin.credential.remove'"));
+      .send({ kind: 'chat', prompt: 'test', config: { model: 'quick' } })
+      .expect(429);
+    assert.equal(one('SELECT credits FROM users WHERE id=?', uid)!.credits, 250);
+  } finally {
+    if (original === undefined) delete process.env.OPENAI_API_KEY;
+    else process.env.OPENAI_API_KEY = original;
+    delete process.env.RUNLY_CHAT_MODEL;
+    delete process.env.RUNLY_DISABLED_MODELS;
+  }
 });
 test('flags, registration and maintenance gate member actions while retaining admin recovery', async () => {
   const saved = policy();

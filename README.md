@@ -52,7 +52,7 @@ See [workspace architecture, configuration, and verification](docs/workspace.md)
 | Billing                    | `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_STARTER_PRICE_ID`, `STRIPE_STUDIO_PRICE_ID`, `STRIPE_PRO_PRICE_ID`, `APP_ORIGIN` |
 | Administrator account      | Register an account, then run `npm run admin -- account@example.com` on the server   |
 
-Administrators can change routing, disable models, and set write-only text-provider overrides in Models & keys. Overrides require TOKEN_ENCRYPTION_KEY and are stored encrypted. The API never returns stored credentials. Removing an override restores the environment credential. Pricing and credit allowances are centralized in `server/registry.ts`. If you override model names, update their cost rates there too.
+Set provider credentials in server environment variables. RUNLY_CHAT_MODEL and RUNLY_AGENT_MODEL take internal model IDs. RUNLY_DISABLED_MODELS takes a comma-separated list of IDs. Restart the service to apply changes. Legacy database overrides are ignored. Rotate any previously stored keys at the provider and set their replacements before upgrading. Pricing and credit allowances are centralized in `server/registry.ts`. If you override model names, update their cost rates there too.
 
 Stripe's webhook endpoint is `/api/billing/webhook`. Subscribe to `checkout.session.completed`, `invoice.paid`, and `customer.subscription.deleted`. Use the fixed monthly USD prices in the deployment guide. Test with Stripe's test mode before enabling live billing.
 

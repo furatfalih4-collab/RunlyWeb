@@ -1,5 +1,4 @@
 import { one, run } from './db.js';
-import { decrypt } from './vault.js';
 import { z } from 'zod';
 export const policySchema = z.strictObject({
   maintenance: z.boolean(),
@@ -31,14 +30,7 @@ export function policy() {
   });
 }
 export function credential(key: string) {
-  const row = one('SELECT ciphertext FROM provider_secrets WHERE provider=?', key);
-  if (!row) return process.env[key];
-  try {
-    const data = decrypt<{ key: string; value: string }>(row.ciphertext);
-    return data.key === key ? data.value : undefined;
-  } catch {
-    return undefined;
-  }
+  return process.env[key]?.trim() || undefined;
 }
 export function fail(message: string, status = 400): never {
   throw Object.assign(new Error(message), { status });

@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ChevronDown, Settings2, CircleHelp } from 'lucide-react';
 import { gsap } from 'gsap';
@@ -147,21 +148,47 @@ export const examples = [
     'Compare generated files with the last build before exporting your code.',
   ],
 ];
+export const solutions = [
+  [
+    'Small businesses',
+    'Bookings, quotes and customer requests',
+    'Build a request form for a repair shop that sorts appointments by urgency and location.',
+  ],
+  [
+    'Side projects',
+    'Test an idea with a small first version',
+    'Make a local walking guide with a filter for distance and a printable route.',
+  ],
+  [
+    'Creators',
+    'Portfolio sites and client handoffs',
+    'Build a portfolio for a ceramicist with a gallery, dimensions and commission requests.',
+  ],
+];
 export type Guide =
-  'Community' | 'Blog' | 'Security' | 'How it works' | 'Help' | 'Settings' | 'Cookies';
+  | 'What’s new'
+  | 'About'
+  | 'Careers'
+  | 'Community'
+  | 'Blog'
+  | 'Security'
+  | 'How it works'
+  | 'Help'
+  | 'Settings'
+  | 'Cookies';
 export function SkyMenu({ show }: { show: (panel: Guide) => void }) {
-  const [open, setOpen] = useState(false),
+  const [open, setOpen] = useState(''),
     [index, select] = useState(0);
   const host = useRef<HTMLDivElement>(null),
-    toggle = useRef<HTMLButtonElement>(null);
+    toggle = useRef<HTMLButtonElement | null>(null);
   useEffect(() => {
     if (!open) return;
     const outside = (e: Event) => {
-      if (!host.current?.contains(e.target as Node)) setOpen(false);
+      if (!host.current?.contains(e.target as Node)) setOpen('');
     };
     const key = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        setOpen(false);
+        setOpen('');
         toggle.current?.focus();
       }
     };
@@ -175,63 +202,120 @@ export function SkyMenu({ show }: { show: (panel: Guide) => void }) {
     };
   }, [open]);
   function go(panel: Guide) {
-    setOpen(false);
+    setOpen('');
     toggle.current?.focus();
     show(panel);
   }
-  const sections = ['Security', 'Blog'] as const;
+  function item(panel: Guide, summary: string, label: string = panel) {
+    return (
+      <button onClick={() => go(panel)} aria-label={label}>
+        <strong>{label}</strong>
+        {summary}
+      </button>
+    );
+  }
+  const ideas = open === 'Solutions',
+    rows = ideas ? solutions : examples;
+  const current = rows[index] ?? rows[0];
   return (
     <>
-      <div className="center-nav">
-        <div ref={host} className="sky-navigation">
-          <button
-            ref={toggle}
-            className="sky-toggle"
-            aria-expanded={open}
-            aria-label="Product"
-            aria-controls="sky-menu"
-            onClick={() => setOpen(!open)}
-          >
-            <span>Product</span>
-            <ChevronDown />
-          </button>
-          <div className="sky-menu" id="sky-menu" inert={!open}>
-            <div className="sky-columns">
-              {['Build with Runly', 'Inside the workspace'].map((heading, i) => (
-                <section key={heading}>
-                  <h2>{heading}</h2>
-                  {examples.slice(i * 3, i * 3 + 3).map(([title, summary], j) => (
-                    <button
-                      key={title}
-                      aria-pressed={index === i * 3 + j}
-                      onClick={() => select(i * 3 + j)}
-                    >
-                      <strong>
-                        <span className="product-number">
-                          {String(i * 3 + j + 1).padStart(2, '0')}
-                        </span>
-                        {title}
-                      </strong>
-                      {summary}
-                    </button>
-                  ))}
-                </section>
-              ))}
-            </div>
-            <div className="sky-detail">
-              <p key={index} role="status">
-                <strong>{examples[index][0]} · Coming soon</strong>
-                {examples[index][2]}
-              </p>
-              <button onClick={() => go('How it works')}>How it works</button>
-            </div>
+      <div className="center-nav" ref={host}>
+        {['Product', 'Solutions', 'Resources'].map((label) => (
+          <div key={label} className="sky-navigation">
+            <button
+              className="sky-toggle"
+              aria-label={label}
+              aria-expanded={open === label}
+              aria-controls={open === label ? 'sky-menu' : undefined}
+              onClick={(e) => {
+                toggle.current = e.currentTarget;
+                select(0);
+                setOpen(open === label ? '' : label);
+              }}
+            >
+              <span>{label}</span>
+              <ChevronDown />
+            </button>
+            {open === label && (
+              <div className="sky-menu" id="sky-menu">
+                {open === 'Resources' ? (
+                  <>
+                    <div className="sky-columns">
+                      <section>
+                        <h2>Learn</h2>
+                        {item('Blog', 'Guides and notes from Runly.')}
+                        {item('Help', 'Account and waitlist support.', 'Help center')}
+                        {item('What’s new', 'The latest changes in Runly.')}
+                      </section>
+                      <section>
+                        <h2>Connect</h2>
+                        {item('Community', 'Find Runly on social media.')}
+                        <a
+                          href="https://discord.gg/gzq6wqXT36"
+                          rel="noopener noreferrer"
+                          target="_blank"
+                        >
+                          <strong>Discord</strong>Join the conversation.
+                        </a>
+                        <h2>Company</h2>
+                        {item('About', 'Why we’re building Runly.')}
+                        {item('Careers', 'Hiring updates from Runly.')}
+                      </section>
+                    </div>
+                    <div className="sky-detail">
+                      <p>From the blog</p>
+                      <button onClick={() => go('Blog')}>Browse posts</button>
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <div className="sky-columns">
+                      {(ideas
+                        ? ['Who it’s for', '']
+                        : ['Build with Runly', 'Inside the workspace']
+                      ).map((heading, i) => (
+                        <section key={i}>
+                          <h2>{heading || ' '}</h2>
+                          {rows.map(
+                            ([title, summary], j) =>
+                              (ideas ? +(j === 2) : Math.floor(j / 3)) === i && (
+                                <button
+                                  key={title}
+                                  aria-pressed={index === j}
+                                  onClick={() => select(j)}
+                                >
+                                  <strong>{title}</strong>
+                                  {summary}
+                                </button>
+                              ),
+                          )}
+                        </section>
+                      ))}
+                    </div>
+                    <div className="sky-detail">
+                      <p key={index} role="status">
+                        <strong>{ideas ? 'Try this idea' : current[0] + ' · Coming soon'}</strong>
+                        {current[2]}
+                      </p>
+                      <button onClick={() => go('How it works')}>How it works</button>
+                    </div>
+                  </>
+                )}
+              </div>
+            )}
           </div>
-        </div>
-        {sections.map((title) => (
-          <button key={title} onClick={() => show(title)}>
-            {title}
-          </button>
-        ))}{' '}
+        ))}
+        <Link to="/pricing" className="price-link" onClick={() => setOpen('')}>
+          Pricing
+        </Link>
+        <button
+          onClick={() => {
+            setOpen('');
+            show('Security');
+          }}
+        >
+          Security
+        </button>
       </div>
       <button className="help-trigger" aria-label="Help" onClick={() => show('Help')}>
         <CircleHelp />

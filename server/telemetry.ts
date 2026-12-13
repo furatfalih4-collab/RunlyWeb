@@ -194,7 +194,23 @@ export function refreshAlerts() {
 }
 export function operations() {
   refreshAlerts();
+  const today = Math.floor(Date.now() / 86400000) * 86400000;
+  const from = today - 29 * 86400000;
+  const days = all(
+    `SELECT ${databaseSql.utcDay} AS "day",COUNT(*) requests,SUM(CASE WHEN status='failed' THEN 1 ELSE 0 END) failures FROM jobs WHERE created_at>=? GROUP BY "day" ORDER BY "day"`,
+    from,
+  );
+  const daily = Array.from({ length: 30 }, (_, i) => {
+    const day = new Date(from + i * 86400000).toISOString().slice(0, 10);
+    const row = days.find((d) => d.day === day);
+    return { day, requests: Number(row?.requests || 0), failures: Number(row?.failures || 0) };
+  });
   return {
+    daily,
+    snapshotAt: Date.now(),
+    inbox: one(
+      'SELECT (SELECT COUNT(*) FROM waitlist) waiting, (SELECT COUNT(*) FROM member_requests WHERE resolved_at IS NULL) unresolved,(SELECT COUNT(*) FROM users WHERE suspended=1) suspended',
+    ),
     totals: one(
       `SELECT (SELECT COUNT(*) FROM users) users,(SELECT COUNT(DISTINCT e.user_id) FROM product_events e JOIN users u ON u.id=e.user_id WHERE e.created_at>?) "activeUsers",
          (SELECT COUNT(*) FROM jobs) requests,(SELECT COALESCE(SUM(input_tokens+output_tokens),0) FROM usage) tokens,
@@ -203,10 +219,7 @@ export function operations() {
          (SELECT AVG(finished_at-started_at) FROM jobs WHERE finished_at IS NOT NULL AND started_at IS NOT NULL) "responseMs"`,
       Date.now() - 30 * 86400000,
     ),
-    daily: all(
-      `SELECT ${databaseSql.utcDay} AS "day",COUNT(*) requests,SUM(CASE WHEN status='failed' THEN 1 ELSE 0 END) failures FROM jobs WHERE created_at>? GROUP BY "day" ORDER BY "day"`,
-      Date.now() - 30 * 86400000,
-    ),
+
     byUser: all(
       'SELECT u.id,u.name,COUNT(DISTINCT j.id) requests,COALESCE(SUM(s.cost_usd),0) cost_usd,COALESCE(SUM(s.input_tokens+s.output_tokens),0) tokens FROM users u LEFT JOIN jobs j ON j.user_id=u.id LEFT JOIN usage s ON s.job_id=j.id GROUP BY u.id',
     ),

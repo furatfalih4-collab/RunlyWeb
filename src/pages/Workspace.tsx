@@ -1,16 +1,13 @@
-import { Prompt, ModelChoice } from '../Composer';
+import { PreviewTools, PreviewTips } from './PreviewTools';
+import { Dictation, Prompt, ModelChoice } from '../Composer';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate, useParams, Link } from 'react-router-dom';
 import {
-  Code2,
-  RefreshCw,
-  Monitor,
-  ExternalLink,
-  MoreHorizontal,
+  ChevronDown,
+  History,
   PanelRight,
   Menu,
   ArrowUp,
-  Eye,
   FileText,
   Plus,
   Download,
@@ -21,7 +18,6 @@ import {
   Archive,
   Trash2,
   X,
-  Terminal,
   Image as ImageIcon,
   Clapperboard,
 } from 'lucide-react';
@@ -57,6 +53,8 @@ function Conversation({ chatId }: { chatId?: string }) {
   const [ratio, setRatio] = useState('landscape');
   const [reference, setReference] = useState('');
   const [events, setEvents] = useState<RunEvent[]>([]);
+  const studio = useRef<HTMLDivElement>(null);
+  const [previewPath, setPreviewPath] = useState('');
   const [tab, setTab] = useState('preview');
   const [device, setDevice] = useState('desktop'),
     [previewVersion, setPreviewVersion] = useState(0),
@@ -96,14 +94,20 @@ function Conversation({ chatId }: { chatId?: string }) {
     setError(location.state?.startError || '');
     load()
       .then(({ f, c, j }) => {
-        const building = location.state?.startMode === 'agent' || j[0]?.kind === 'agent';
+        const building =
+          location.state?.startMode === 'agent' ||
+          j[0]?.kind === 'agent' ||
+          (!j.length && f.some((file) => /\.html$/i.test(file.path)));
         setMode(building ? 'agent' : 'chat');
-        setShowPreview(f.length > 0 || ['image', 'video'].includes(c.kind));
+        setShowPreview(
+          j.some((job) => activeStates.includes(job.status))
+            ? j.some((job) => job.kind === 'agent') && matchMedia('(min-width:1014px)').matches
+            : f.length > 0 || ['image', 'video'].includes(c.kind),
+        );
         setPrompt(c.draft || location.state?.draft || '');
         if (f.length) {
           setSelected(f[0].path);
           setDraft(f[0].content);
-          if (f[0].path.endsWith('.md')) setTab('files');
         }
       })
       .catch((e) => setError(e.message));
@@ -139,7 +143,6 @@ function Conversation({ chatId }: { chatId?: string }) {
         return;
       }
       if (data.type === 'file') {
-        setShowPreview(true);
         api<ProjectFile[]>('/chats/' + chatId + '/files')
           .then(setFiles)
           .catch(() => {});
@@ -180,13 +183,14 @@ function Conversation({ chatId }: { chatId?: string }) {
       ? project?.kind
       : undefined;
   const media = mediaKind === 'image' || mediaKind === 'video';
-  const hasOutput = files.length > 0 || media;
+  const hasOutput =
+    files.length > 0 || media || active?.kind === 'agent' || (tab === 'runs' && jobs.length > 0);
   const showPreview = hasOutput && panelOpen;
   const successful = jobs.filter(
     (j) => j.status === 'completed' && ['image', 'video'].includes(j.kind),
   );
   const writable = project?.role !== 'viewer' && !project?.archived && !chat?.archived;
-  const dirty = files.find((f) => f.path === selected)?.content !== draft;
+  const dirty = !!selected && files.find((f) => f.path === selected)?.content !== draft;
   async function submit() {
     if (!writable || !prompt.trim() || busy || active) return;
     follow.current = true;
@@ -205,6 +209,10 @@ function Conversation({ chatId }: { chatId?: string }) {
           ...(reference ? { referenceJobId: reference } : {}),
         },
       });
+      if (kind === 'agent') {
+        setTab('preview');
+        setShowPreview((studio.current?.clientWidth ?? 0) > 760);
+      }
       setPrompt('');
       await api('/chats/' + chatId, { method: 'PATCH', body: JSON.stringify({ draft: '' }) });
       await load();
@@ -254,11 +262,18 @@ function Conversation({ chatId }: { chatId?: string }) {
     ) : (
       <Loading />
     );
+  const pages = files.filter((f) => /\.html$/i.test(f.path));
   const htmlFile =
-    files.find((f) => f.path === 'index.html') || files.find((f) => f.path.endsWith('.html'));
+    pages.find((f) => f.path === previewPath) ??
+    pages.find((f) => f.path === 'index.html') ??
+    pages[0];
+  const canPreview = !!htmlFile || files.some((f) => f.path.endsWith('.md'));
+  const previewUrl =
+    '/api/chats/' + chatId + '/preview?path=' + encodeURIComponent(htmlFile?.path || '');
   // The sandbox has an opaque origin and blocks outbound traffic; user code never inherits app cookies.
   return (
     <div
+      ref={studio}
       className={
         'workspace' +
         (!showPreview ? ' chat-focused' : '') +
@@ -275,14 +290,71 @@ function Conversation({ chatId }: { chatId?: string }) {
             <Menu />
           </button>
           <div className="conversation-title">
-            {!chat?.is_workspace && (
-              <Link className="project-chat-parent" to={'/project/' + id}>
-                {project.name}
-              </Link>
+            {!chat?.is_workspace && chat?.name === project.name ? (
+              <h1>
+                <Link className="project-chat-parent matching-project" to={'/project/' + id}>
+                  {project.name}
+                </Link>
+              </h1>
+            ) : (
+              <>
+                {!chat?.is_workspace && (
+                  <Link className="project-chat-parent" to={'/project/' + id}>
+                    {project.name}
+                  </Link>
+                )}
+                <h1>{chat?.name || project.name}</h1>
+              </>
             )}
-            <h1>{chat?.name || project.name}</h1>
           </div>
+          <details className="workspace-menu">
+            <summary
+              className="icon-button"
+              aria-label="Conversation options"
+              title="Conversation options"
+            >
+              <ChevronDown />
+            </summary>
+            <div>
+              <button onClick={() => setSharing(true)}>
+                <Users />
+                Share project
+              </button>
+              {files.length > 0 && (
+                <button onClick={download}>
+                  <Download />
+                  Export source files
+                </button>
+              )}
+              {!chat?.is_workspace ? (
+                <Link to={'/project/' + id + '?view=knowledge'}>
+                  <FileText />
+                  Project knowledge
+                </Link>
+              ) : (
+                writable && (
+                  <button onClick={() => setSettings(true)}>
+                    <Settings2 />
+                    Project settings
+                  </button>
+                )
+              )}
+            </div>
+          </details>
           <div className="conversation-toolbar-actions">
+            {jobs.length > 0 && !media && (
+              <button
+                className="icon-button"
+                title="Run history"
+                aria-label="Run history"
+                onClick={() => {
+                  setTab('runs');
+                  setShowPreview(true);
+                }}
+              >
+                <History />
+              </button>
+            )}
             {hasOutput && (
               <button
                 className="icon-button"
@@ -291,129 +363,30 @@ function Conversation({ chatId }: { chatId?: string }) {
                 onClick={() => setShowPreview(!showPreview)}
               >
                 <PanelRight />
+                <span>{showPreview ? 'Chat' : 'Preview'}</span>
               </button>
             )}
-            <details className="workspace-menu">
-              <summary
-                className="icon-button"
-                aria-label="Conversation options"
-                title="Conversation options"
-              >
-                <MoreHorizontal />
-              </summary>
-              <div>
-                <button onClick={() => setSharing(true)}>
-                  <Users />
-                  Share project
-                </button>
-                {files.length > 0 && (
-                  <button onClick={download}>
-                    <Download />
-                    Export source files
-                  </button>
-                )}
-                {!chat?.is_workspace ? (
-                  <Link to={'/project/' + id + '?view=knowledge'}>
-                    <FileText />
-                    Project knowledge
-                  </Link>
-                ) : (
-                  writable && (
-                    <button onClick={() => setSettings(true)}>
-                      <Settings2 />
-                      Project settings
-                    </button>
-                  )
-                )}
-              </div>
-            </details>
           </div>
         </div>
         {showPreview && (
-          <div className="preview-toolbar">
-            <div className="preview-modes">
-              <button
-                className={tab === 'preview' ? 'selected' : ''}
-                onClick={() => setTab('preview')}
-                aria-label="Preview"
-                title="Preview"
-              >
-                <Eye />
-                <span>Preview</span>
-              </button>
-              <button
-                className={tab === 'files' ? 'selected' : ''}
-                onClick={() => setTab('files')}
-                aria-label="Files"
-                title="Files"
-              >
-                <Code2 />
-                <span>Files</span>
-              </button>
-              <button
-                className={tab === 'runs' ? 'selected' : ''}
-                onClick={() => setTab('runs')}
-                aria-label="Activity"
-                title="Activity"
-              >
-                <Terminal />
-                <span>Activity</span>
-              </button>
-            </div>
-            <div className="preview-tools">
-              {tab === 'files' && writable && (
-                <button
-                  className="icon-button"
-                  aria-label="New file"
-                  title="New file"
-                  onClick={() => setNewFile(true)}
-                >
-                  <Plus />
-                </button>
-              )}
-              {tab === 'preview' && (
-                <>
-                  <label className="device-control" title="Preview device size">
-                    <Monitor />
-                    <select
-                      aria-label="Preview device size"
-                      value={device}
-                      onChange={(e) => setDevice(e.target.value)}
-                    >
-                      <option value="desktop">Desktop</option>
-                      <option value="tablet">Tablet</option>
-                      <option value="mobile">Mobile</option>
-                    </select>
-                  </label>
-                  <button
-                    className="icon-button"
-                    aria-label="Refresh preview"
-                    title="Refresh preview"
-                    disabled={!htmlFile}
-                    onClick={() => setPreviewVersion((v) => v + 1)}
-                  >
-                    <RefreshCw />
-                  </button>
-                  {htmlFile ? (
-                    <a
-                      className="icon-button"
-                      title="Open preview in a new tab"
-                      aria-label="Open preview in a new tab"
-                      href={'/api/chats/' + chatId + '/preview'}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                    >
-                      <ExternalLink />
-                    </a>
-                  ) : (
-                    <button className="icon-button" disabled aria-label="Open preview in a new tab">
-                      <ExternalLink />
-                    </button>
-                  )}
-                </>
-              )}
-            </div>
-          </div>
+          <PreviewTools
+            tab={tab}
+            change={(next) => {
+              if (next === 'code' && htmlFile && tab === 'preview' && !dirty) chooseFile(htmlFile);
+              setTab(next);
+            }}
+            page={htmlFile?.path}
+            pages={pages.map((f) => f.path)}
+            navigate={setPreviewPath}
+            url={previewUrl}
+            device={device}
+            resize={setDevice}
+            refresh={() => setPreviewVersion((v) => v + 1)}
+            invite={() => setSharing(true)}
+            create={writable ? () => setNewFile(true) : undefined}
+            download={files.length ? download : undefined}
+            media={media}
+          />
         )}
       </header>
       <div
@@ -445,17 +418,13 @@ function Conversation({ chatId }: { chatId?: string }) {
                       ? 'What should we build?'
                       : 'What are we working on?'}
                 </h2>
-                {files.length > 0 && <p>Switch to Build to edit the files in this conversation.</p>}
-                {files.length > 0 && (
-                  <div className="context-files">
-                    <FileText />
-                    <span>{files.length === 1 ? files[0].path : files.length + ' files'}</span>
-                  </div>
+                {files.length > 0 && mode !== 'agent' && (
+                  <p>Switch to Build to edit the files in this conversation.</p>
                 )}
               </div>
             )}
             {media && (
-              <div className="project-intro">
+              <div className="project-intro media-intro">
                 <h2>
                   {mediaKind === 'image' ? 'Find the right frame.' : 'A scene, in five seconds.'}
                 </h2>
@@ -524,7 +493,7 @@ function Conversation({ chatId }: { chatId?: string }) {
             )}
             {messages.map((m) => (
               <article className={'message ' + m.role} key={m.id}>
-                <div className="message-label">
+                <div className="sr-only">
                   {m.role === 'assistant' ? (
                     <>
                       <Mark />
@@ -556,6 +525,46 @@ function Conversation({ chatId }: { chatId?: string }) {
             {!active && jobs[0]?.status === 'failed' && (
               <ErrorNotice message={jobs[0].error || 'The last run could not finish'} />
             )}
+            {!active && !media && files.length > 0 && (
+              <div className="build-result">
+                <button
+                  className="build-name"
+                  onClick={() => {
+                    setTab('files');
+                    setShowPreview(true);
+                  }}
+                >
+                  <FileText />
+                  <strong>{htmlFile?.path || files[0].path}</strong>
+                  <span>
+                    {files.length} {files.length === 1 ? 'file' : 'files'}
+                  </span>
+                </button>
+                <div>
+                  <button
+                    onClick={() => {
+                      setTab(jobs.length ? 'runs' : 'files');
+                      setShowPreview(true);
+                    }}
+                  >
+                    Details
+                  </button>
+                  <button
+                    disabled={showPreview && (canPreview ? tab === 'preview' : tab === 'files')}
+                    onClick={() => {
+                      setTab(canPreview ? 'preview' : 'files');
+                      setShowPreview(true);
+                    }}
+                  >
+                    {!canPreview
+                      ? 'View files'
+                      : showPreview && tab === 'preview'
+                        ? 'Previewing'
+                        : 'Show preview'}
+                  </button>
+                </div>
+              </div>
+            )}
             {jobs.length > 0 && <Activity key={chatId} jobs={jobs} liveEvents={events} />}
             <div ref={chatBottom} />
           </div>
@@ -563,7 +572,13 @@ function Conversation({ chatId }: { chatId?: string }) {
             {error && <ErrorNotice message={error} />}
             <Prompt
               aria-label="Message Runly"
-              placeholder={media ? 'Describe the scene' : 'Message Runly'}
+              placeholder={
+                media
+                  ? 'Describe the scene'
+                  : messages.length || files.length
+                    ? 'Send follow-up…'
+                    : 'Message Runly'
+              }
               value={prompt}
               maxLength={media && mediaKind === 'video' ? 1000 : 16000}
               onChange={(e) => setPrompt(e.target.value)}
@@ -581,7 +596,7 @@ function Conversation({ chatId }: { chatId?: string }) {
                   <Plus />
                   <input
                     type="file"
-                    disabled={!writable}
+                    disabled={!writable || !!active}
                     aria-label="Attach project text file"
                     accept=".txt,.md,.csv,.json,.html,.css,.js,.ts,.tsx,.jsx,.py,.sql"
                     onChange={async (e) => {
@@ -589,6 +604,10 @@ function Conversation({ chatId }: { chatId?: string }) {
                       if (!f) return;
                       try {
                         if (f.size > 200000) throw new Error('Choose a text file under 200 KB');
+                        if (files.some((file) => file.path === f.name))
+                          throw new Error(
+                            'A file with that name already exists. Rename the attachment or edit it in Files.',
+                          );
                         await api('/chats/' + chatId + '/files', {
                           method: 'PUT',
                           body: JSON.stringify({ path: f.name, content: await f.text() }),
@@ -621,6 +640,17 @@ function Conversation({ chatId }: { chatId?: string }) {
                     <ModelChoice value={model} change={setModel} />
                   </>
                 )}
+                <Dictation
+                  disabled={busy || !!active || !writable}
+                  append={(s) =>
+                    setPrompt((old) =>
+                      [old, s]
+                        .filter(Boolean)
+                        .join(' ')
+                        .slice(0, mediaKind === 'video' ? 1000 : 16000),
+                    )
+                  }
+                />
               </div>
               {active ? (
                 <button
@@ -760,10 +790,10 @@ function Conversation({ chatId }: { chatId?: string }) {
                 {htmlFile ? (
                   <>
                     <iframe
-                      key={htmlFile.updated_at + previewVersion}
+                      key={previewUrl + '#' + htmlFile.updated_at + '-' + previewVersion}
                       title="Project preview"
                       sandbox="allow-scripts allow-forms"
-                      src={'/api/chats/' + chatId + '/preview?v=' + htmlFile.updated_at}
+                      src={previewUrl + '&v=' + htmlFile.updated_at}
                     />
                   </>
                 ) : files.some((f) => f.path.endsWith('.md')) ? (
@@ -773,27 +803,15 @@ function Conversation({ chatId }: { chatId?: string }) {
                     </ReactMarkdown>
                   </div>
                 ) : (
-                  <Empty
-                    title="The result belongs here."
-                    action={
-                      <button
-                        className="button"
-                        onClick={() => {
-                          setTab('files');
-                          setNewFile(true);
-                        }}
-                      >
-                        <Plus />
-                        Add a file
-                      </button>
-                    }
-                  >
-                    Preview your HTML or Markdown as it’s created. Source files stay in Files.
-                  </Empty>
+                  <PreviewTips />
                 )}
               </div>
-            ) : tab === 'files' ? (
-              <div className="file-workspace">
+            ) : tab === 'files' || tab === 'code' ? (
+              <div
+                className={
+                  tab === 'code' && selected ? 'file-workspace source-only' : 'file-workspace'
+                }
+              >
                 <div className="file-tree">
                   {files.map((f) => (
                     <button
@@ -856,7 +874,13 @@ function Conversation({ chatId }: { chatId?: string }) {
               </div>
             ) : (
               <div className="run-history">
-                <Activity jobs={jobs} liveEvents={events} expanded />
+                {jobs.length ? (
+                  <Activity jobs={jobs} liveEvents={events} expanded />
+                ) : (
+                  <Empty title="No runs yet">
+                    Send a message to see the steps Runly takes in this conversation.
+                  </Empty>
+                )}
               </div>
             )}
           </section>

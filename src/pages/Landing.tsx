@@ -4,7 +4,7 @@ import { gsap } from 'gsap';
 import { ArrowUp, Globe2, LayoutTemplate, Moon, Sun, Workflow } from 'lucide-react';
 import { Prompt } from '../Composer';
 import { Mark, ErrorNotice } from '../components';
-import { subscriptions } from '../../shared/subscriptions';
+import { Pricing } from './Pricing';
 import './landing.css';
 
 type Props = {
@@ -131,14 +131,18 @@ export function Landing({ busy, error, onStart, onLogin }: Props) {
         </div>
       </header>
 
-      {pathname === '/' ? (
+      {pathname === '/pricing' ? (
+        <main id="public-content">
+          <Pricing />
+        </main>
+      ) : pathname === '/' ? (
         <LandingHero busy={busy} error={error} onStart={onStart} />
       ) : (
         <InfoPage key={pathname} pathname={pathname} />
       )}
 
       <footer className="marketing-footer marketing-container">
-        <small>© {new Date().getFullYear()} Runly</small>
+        <small>© {new Date().getFullYear()} Runly. All rights reserved.</small>
         <PublicLinks label="Site information" className="marketing-footer-links" />
       </footer>
     </div>
@@ -225,9 +229,7 @@ function InfoPage({ pathname }: { pathname: string }) {
         <p>
           {pathname === '/product'
             ? 'Start with a brief and keep the conversation, source files, and subsequent revisions together.'
-            : pathname === '/pricing'
-              ? 'Choose a monthly subscription. Prices are in US dollars.'
-              : 'What to expect when you start building with Runly.'}
+            : 'What to expect when you start building with Runly.'}
         </p>
       </header>
       <div className="marketing-info-body" data-landing-enter>
@@ -264,24 +266,11 @@ function InfoPage({ pathname }: { pathname: string }) {
             ))}
           </div>
         )}
-        {pathname === '/pricing' && <MonthlyRates />}
+
         <Link className="button primary" to="/">
           Try Runly
         </Link>
       </div>
     </main>
-  );
-}
-
-function MonthlyRates() {
-  return (
-    <dl className="marketing-credit-list">
-      {subscriptions.map((plan) => (
-        <div key={plan.id}>
-          <dt>{plan.name}</dt>
-          <dd>${plan.dollars} / month</dd>
-        </div>
-      ))}
-    </dl>
   );
 }

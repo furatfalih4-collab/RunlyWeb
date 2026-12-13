@@ -27,7 +27,6 @@
 }
 .admin-section p,
 .admin-list time,
-.provider-group header span,
 .admin-list small {
   color: var(--secondary);
   font-size: 13px;
@@ -38,8 +37,7 @@
   margin: 16px 0;
   list-style: none;
 }
-.admin-list li,
-.provider-group header {
+.admin-list li {
   display: flex;
   align-items: center;
   gap: 12px;
@@ -52,25 +50,12 @@
   flex: 1 1 150px;
   overflow-wrap: anywhere;
 }
-.admin-list strong,
-.provider-group strong {
+.admin-list strong {
   font-weight: 550;
 }
 .admin-list small {
   display: block;
   margin-top: 4px;
-}
-.provider-group {
-  max-width: 720px;
-  margin: 28px 0;
-}
-.provider-group header strong {
-  text-transform: capitalize;
-  font-size: 16px;
-  margin-right: auto;
-}
-.provider-group .admin-list {
-  margin: 0;
 }
 .policy-form {
   max-width: 540px;
@@ -140,22 +125,123 @@
   }
 }
 
-.routing {
-  display: flex;
-  gap: 16px;
-  flex-wrap: wrap;
-  margin-block: 20px;
-}
-.routing label {
-  flex: 1 1 180px;
-  max-width: 320px;
-}
-.routing select {
-  width: 100%;
-}
 .operations-page .operations-metrics small {
   font-size: 12px;
 }
 .operations-page .operations-metrics article > div {
   font-size: 13px;
+}
+
+.operations-page .operations-grid {
+  grid-template-columns: minmax(0, 1.6fr) minmax(220px, 1fr);
+}
+.traffic {
+  min-width: 0;
+  padding: 22px 0;
+}
+.traffic header,
+.chart-dates,
+.inbox-actions button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.traffic header h2 {
+  margin: 0;
+}
+.traffic header button {
+  padding: 6px 10px;
+  font-size: 12px;
+  border-radius: 7px;
+  color: var(--secondary);
+}
+.traffic button[aria-pressed='true'],
+.inbox-actions button:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+.traffic p,
+.chart-dates {
+  font-size: 12px;
+  color: var(--secondary);
+  margin: 10px 0;
+}
+.traffic p span {
+  margin-left: 16px;
+}
+.traffic p span:before {
+  content: '';
+  background: #d58a57;
+  width: 8px;
+  height: 8px;
+  display: inline-block;
+  margin-right: 5px;
+  border-radius: 2px;
+}
+.daily-bars {
+  display: flex;
+  position: relative;
+  height: 180px;
+  align-items: stretch;
+  margin-top: 28px;
+  background: repeating-linear-gradient(to top, var(--line) 0 1px, transparent 1px 25%);
+}
+.daily-bars button {
+  display: flex;
+  justify-content: center;
+  align-items: flex-end;
+  flex: 1;
+  min-width: 0;
+  padding: 0 1px;
+}
+.daily-bars button[data-current='true'] {
+  background: var(--hover);
+}
+.daily-bars i {
+  display: flex;
+  align-items: flex-end;
+  min-height: 2px;
+  border-radius: 3px 3px 0 0;
+  background: var(--secondary);
+  width: 75%;
+  max-width: 42px;
+  overflow: hidden;
+  transition: height 0.25s var(--ease);
+}
+.daily-bars b {
+  background: #d58a57;
+  width: 100%;
+}
+.daily-bars span {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  translate: -50% -50%;
+  color: var(--secondary);
+  background: var(--bg);
+  font-size: 13px;
+  padding: 5px;
+  text-align: center;
+  pointer-events: none;
+}
+.inbox-actions button {
+  width: 100%;
+  padding: 7px 4px;
+  color: var(--secondary);
+  font-size: 13px;
+  border-radius: 6px;
+}
+.inbox-actions b {
+  color: var(--text);
+}
+.operations-page select[aria-label='Filter workflows'] {
+  width: auto;
+  margin-bottom: 14px;
+}
+@media (max-width: 965px) {
+  .operations-page .operations-grid {
+    grid-template-columns: 1fr;
+  }
 }

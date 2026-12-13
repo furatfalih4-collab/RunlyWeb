@@ -21,6 +21,7 @@ export function Activity({
   }, [jobs[0]?.id]);
   useEffect(() => {
     let alive = true;
+    setError('');
     if (selected)
       api('/jobs/' + selected + '/activity')
         .then((d) => {
@@ -87,6 +88,7 @@ export function Activity({
         {error && <p role="alert">{error}</p>}
         {activity.map((e) => {
           const p = JSON.parse(e.payload);
+          const label = p.label || p.path || p.name?.replaceAll('_', ' ') || p.status || e.type;
           return (
             <details className="activity-event" key={e.id}>
               <summary>
@@ -101,10 +103,8 @@ export function Activity({
                 ) : (
                   <Clock />
                 )}
-                <span>
-                  {p.label || p.path || p.name?.replaceAll('_', ' ') || p.status || e.type}
-                </span>
-                {p.status && <small>{p.status}</small>}
+                <span>{label}</span>
+                {p.status && p.status !== label && <small>{p.status}</small>}
                 <time>{new Date(e.created_at).toLocaleTimeString()}</time>
               </summary>
               <div className="activity-detail">
@@ -117,7 +117,7 @@ export function Activity({
             </details>
           );
         })}
-        {data?.changes?.length > 0 && (
+        {data?.job.id === selected && data?.changes?.length > 0 && (
           <div className="activity-changes">
             <h4>Saved file changes</h4>
             {data.changes.map((c: any) => (
@@ -135,9 +135,6 @@ export function Activity({
             ))}
           </div>
         )}
-        <p className="activity-caption">
-          Actual workflow events and tool results. Internal model reasoning is private.
-        </p>
       </div>
     </details>
   );

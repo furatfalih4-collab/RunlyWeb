@@ -1,4 +1,4 @@
-import { credential, setting } from './policy.js';
+import { credential } from './policy.js';
 export type ModelSpec = {
   id: string;
   provider: string;
@@ -82,19 +82,30 @@ export const plans = {
 };
 export const operationCredits = { chat: 10, agent: 120, image: 30, video: 180 };
 export function availableModels() {
-  const disabled = setting<string[]>('disabled', []);
+  const disabled = (process.env.RUNLY_DISABLED_MODELS || '').split(',').map((id) => id.trim());
   return models.filter((m) => !disabled.includes(m.id) && m.model && credential(m.key));
 }
 export function selectModel(selection = 'auto', kind = 'chat', plan = 'free') {
   const enabled = availableModels();
-  const preferred = setting<string>('preferred.' + kind, '');
+  const preferred =
+    (kind === 'agent' ? process.env.RUNLY_AGENT_MODEL : process.env.RUNLY_CHAT_MODEL)?.trim() || '';
   const candidates =
     selection === 'auto'
       ? kind === 'agent'
         ? [preferred, 'thoughtful', 'balanced', 'versatile']
         : [preferred, 'quick', 'balanced', 'thoughtful', 'versatile']
       : [selection];
-  const model = candidates.map((id) => enabled.find((m) => m.id === id)).find(Boolean);
+  const model = candidates
+    .map((id) =>
+      enabled.find(
+        (m) =>
+          m.id === id &&
+          (selection !== 'auto' ||
+            m.tier !== 'premium' ||
+            plans[plan as keyof typeof plans]?.premium),
+      ),
+    )
+    .find(Boolean);
   if (!model)
     throw Object.assign(
       new Error('Runly’s AI service is temporarily unavailable. Your conversation is saved'),

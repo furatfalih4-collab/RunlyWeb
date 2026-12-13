@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { ChevronRight } from 'lucide-react';
 import { gsap } from 'gsap';
 import { Mark } from '../components';
-import { examples, type Guide } from './WaitlistSky';
+import { examples, solutions, type Guide } from './WaitlistSky';
 import './phone-menu.css';
 
 const small = '(max-width: 760px)';
@@ -101,9 +101,9 @@ export function PhoneMenu({ show, signedIn, busy, reduced, logout }: Props) {
             Sign out
           </button>
           {bottom && (
-            <button className="phone-primary" onClick={() => close()}>
+            <Link to="/" className="phone-primary" onClick={() => close()}>
               My spot
-            </button>
+            </Link>
           )}
         </>
       );
@@ -160,7 +160,7 @@ export function PhoneMenu({ show, signedIn, busy, reduced, logout }: Props) {
             </div>
           </div>
           <div className="phone-scroll">
-            {['Solutions', 'Resources'].map((label) => {
+            {['Product', 'Solutions', 'Resources'].map((label) => {
               const expanded = section === label;
               return (
                 <section className="phone-row" key={label}>
@@ -174,8 +174,8 @@ export function PhoneMenu({ show, signedIn, busy, reduced, logout }: Props) {
                   </button>
                   <div className="phone-sub" id={'sub-' + label} inert={!expanded}>
                     <div>
-                      {label === 'Solutions'
-                        ? examples.map(([title, , text], i) => (
+                      {label !== 'Resources'
+                        ? (label === 'Product' ? examples : solutions).map(([title, , text], i) => (
                             <details key={title}>
                               <summary>
                                 <span className="product-number">
@@ -189,7 +189,16 @@ export function PhoneMenu({ show, signedIn, busy, reduced, logout }: Props) {
                               </p>
                             </details>
                           ))
-                        : (['How it works', 'Blog', 'Cookies'] as const).map((item) => (
+                        : (
+                            [
+                              'How it works',
+                              'Blog',
+                              'What’s new',
+                              'About',
+                              'Careers',
+                              'Cookies',
+                            ] as const
+                          ).map((item) => (
                             <button key={item} onClick={() => visit(item)}>
                               {item}
                             </button>
@@ -199,6 +208,11 @@ export function PhoneMenu({ show, signedIn, busy, reduced, logout }: Props) {
                 </section>
               );
             })}
+            <div className="phone-row">
+              <Link to="/pricing" onClick={() => close()}>
+                Pricing
+              </Link>
+            </div>
             {(['Community', 'Help', 'Security', 'Settings'] as const).map((label) => (
               <div className="phone-row" key={label}>
                 <button onClick={() => visit(label)}>{label}</button>

@@ -1,29 +1,14 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { all, one, run, transaction, audit } from './db.js';
-import { encrypt, vaultReady } from './vault.js';
-import { policy, put, policySchema, setting, credential, fail } from './policy.js';
-import { models } from './registry.js';
+import { policy, put, policySchema, fail } from './policy.js';
 import { subscriptions } from '../shared/subscriptions.js';
 import { stripePrice, stripeClient } from './billing.js';
 
 export const management = Router();
-const disabled = () => setting<string[]>('disabled', []);
 management.get('/management', (_req, res) => {
-  const hidden = disabled();
   res.set('Cache-Control', 'no-store').json({
     policy: policy(),
-    preferred: { chat: setting('preferred.chat', ''), agent: setting('preferred.agent', '') },
-    vault: vaultReady(),
-    models: models.map(({ id, provider, model, tier, key }) => ({
-      id,
-      model,
-      tier,
-      provider,
-      enabled: !hidden.includes(id),
-      configured: !!credential(key),
-      override: !!one('SELECT 1 FROM provider_secrets WHERE provider=?', key),
-    })),
     users: all(
       'SELECT id,name,email,role,credits,daily_limit,suspended,plan,stripe_customer IS NOT NULL AS billed FROM users ORDER BY created_at DESC',
     ),
@@ -36,7 +21,6 @@ management.get('/management', (_req, res) => {
   });
 });
 const change = z.discriminatedUnion('action', [
-  z.strictObject({ action: z.literal('route'), kind: z.enum(['chat', 'agent']), id: z.string() }),
   z.strictObject({ action: z.literal('system'), policy: policySchema }),
   z.strictObject({
     action: z.literal('account'),
@@ -50,12 +34,6 @@ const change = z.discriminatedUnion('action', [
     kind: z.enum(['project', 'chat']),
     id: z.string(),
     archived: z.boolean(),
-  }),
-  z.strictObject({ action: z.literal('model'), id: z.string(), enabled: z.boolean() }),
-  z.strictObject({
-    action: z.literal('credential'),
-    provider: z.string(),
-    secret: z.string().trim().min(8).max(4096).regex(/^\S+$/).nullable(),
   }),
 ]);
 management.post('/management', (req, res) => {
@@ -118,51 +96,6 @@ management.post('/management', (req, res) => {
         );
         if (!result.changes) fail('Item not found', 404);
         record(b.kind + (b.archived ? '.archive' : '.restore'), b.id);
-        break;
-      }
-      case 'route': {
-        if (
-          b.id &&
-          !models.some(
-            (m) =>
-              m.id === b.id &&
-              m.tier !== 'premium' &&
-              m.model &&
-              credential(m.key) &&
-              !disabled().includes(m.id),
-          )
-        )
-          fail('Select an available non-premium model');
-        put('preferred.' + b.kind, b.id);
-        record('route.' + b.kind, b.id || 'default');
-        break;
-      }
-      case 'model': {
-        if (!models.some((m) => m.id === b.id)) fail('Unknown model');
-        const ids = new Set(disabled());
-        if (b.enabled) ids.delete(b.id);
-        else {
-          ids.add(b.id);
-          for (const kind of ['chat', 'agent'])
-            if (setting<string>('preferred.' + kind, '') === b.id) put('preferred.' + kind, '');
-        }
-        put('disabled', [...ids]);
-        record('model.' + (b.enabled ? 'enable' : 'disable'), b.id);
-        break;
-      }
-      case 'credential': {
-        const key = models.find((m) => m.provider === b.provider)?.key;
-        if (!key) fail('Unsupported provider');
-        if (b.secret === null) run('DELETE FROM provider_secrets WHERE provider=?', key);
-        else {
-          if (!vaultReady()) fail('Credential vault is locked', 409);
-          run(
-            'INSERT INTO provider_secrets VALUES(?,?) ON CONFLICT(provider) DO UPDATE SET ciphertext=excluded.ciphertext',
-            key,
-            encrypt({ key, value: b.secret }),
-          );
-        }
-        record(b.secret ? 'credential.replace' : 'credential.remove', b.provider);
         break;
       }
     }
