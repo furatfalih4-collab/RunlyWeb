@@ -107,14 +107,13 @@ try {
   assert.equal(await page.locator('.cookie-choice,.cookie-notice').count(), 0);
   await button('Cookies').click();
   await page.getByText('Essential cookies', { exact: true }).waitFor();
-  await page.getByRole('dialog', { name: 'Cookie Policy' }).waitFor();
+  await page.waitForURL('/cookies');
   await page.getByText('runly_session').waitFor();
   await shot('sky-policy');
   assert.equal(await page.locator('dialog .consent-buttons').count(), 0);
   await button('Cookie settings').click();
   await page.getByLabel('Optional analytics and error reports').uncheck();
-  await button('Close dialog').click();
-  await page.locator('dialog').waitFor({ state: 'detached' });
+  await go('/', '.invitation');
   assert.ok(
     (await page.context().cookies()).some(
       (c) => c.name === 'runly_preferences_v1' && c.value === 'essential',
@@ -124,7 +123,7 @@ try {
     await button('Close dialog').click();
     await page.locator('dialog').waitFor({ state: 'detached' });
   };
-  assert.equal(await page.locator('a[href="/pricing"], .center-nav').count(), 0);
+  await page.locator('.center-nav a[href="/pricing"]').waitFor();
   assert.equal(await page.getByText('Opening workspace').count(), 0);
   for (const item of await page.locator('.sky-links button').all()) {
     await item.hover();
@@ -170,10 +169,10 @@ try {
   await button('60 min').click();
   await page.getByText('10:00 – 11:00').waitFor();
   await shot('sky-tour');
-  await closeDialog();
+  await page.goBack();
   await button('Settings').click();
   await page.getByLabel('Plain background').check();
-  await closeDialog();
+  await page.goBack();
   await page.reload();
   await page.waitForSelector('.night[data-plain="true"]');
   assert.equal(await page.locator('.sky').evaluate((el) => getComputedStyle(el).opacity), '0');
@@ -184,16 +183,18 @@ try {
   const animate = page.getByLabel('Moving clouds and stars');
   await animate.uncheck();
   const position = () => page.locator('.layer-2').evaluate((el) => getComputedStyle(el).transform);
+  await page.goBack();
   const frozen = await position();
   await page.waitForTimeout(220);
   assert.equal(await position(), frozen);
+  await button('Settings').click();
   await animate.check();
-  await closeDialog();
+  await page.goBack();
   await page.waitForTimeout(500);
   assert.notEqual(await position(), frozen);
   await button('Settings').click();
   await button('Night').click();
-  await closeDialog();
+  await page.goBack();
   const starPosition = () =>
     page.locator('.starlight').evaluate((el) => getComputedStyle(el).transform);
   const before = await starPosition();
@@ -206,7 +207,7 @@ try {
   assert.notEqual(await starPosition(), before);
   await button('Settings').click();
   await button('Light').click();
-  await closeDialog();
+  await page.goBack();
   await page.setViewportSize({ width: 768, height: 1024 });
   await fits();
   await shot('night-tablet');
@@ -224,7 +225,7 @@ try {
     await button(title).click();
     await page.locator('.policy-copy').waitFor();
     assert.equal(await page.locator('.policy-copy form').count(), 0);
-    await closeDialog();
+    await page.goBack();
   }
   await page.evaluate(() => localStorage.setItem('runly-theme', 'light'));
   const guest = await browser.newPage({ baseURL: origin, viewport: { width: 390, height: 844 } });
@@ -235,9 +236,8 @@ try {
   const size = await guest.locator('.cookie-notice').boundingBox();
   assert.ok(size.height < 175 && size.y + size.height < 844);
   await guest.locator('.cookie-notice').getByText('Details').click();
-  await guest.getByRole('dialog', { name: 'Cookie Policy' }).waitFor();
-  await guest.getByRole('button', { name: 'Close dialog' }).click();
-  await guest.locator('dialog').waitFor({ state: 'detached' });
+  await guest.waitForURL('/cookies');
+  await guest.goBack();
   await guest.getByText('Reject optional').click();
   await guest.reload();
   await guest.locator('.invitation').waitFor();
@@ -308,19 +308,17 @@ try {
   await button('Choose dawn').click();
   await page.getByLabel('Display name').fill('Nora B');
   await button('Save').click();
-  await page.locator('.queue-list').getByText('Nora B').waitFor();
+  await page.getByLabel('Display name').waitFor();
   await page.getByLabel('Compact rows').check();
   await page.getByLabel('Show join dates').uncheck();
   await page.setViewportSize({ width: 390, height: 478 });
-  const scroll = page.locator('.sheet-scroll');
-  await scroll.evaluate((el) => (el.scrollTop = el.scrollHeight));
-  assert.ok(
-    await scroll.evaluate((el) => el.scrollTop > 0 && el.closest('dialog').scrollTop === 0),
-  );
+  await page.locator('.sky-settings').scrollIntoViewIfNeeded();
+  await fits();
   await shot('scroll-fixed');
   await page.setViewportSize({ width: 390, height: 844 });
   await shot('settings-day');
-  await closeDialog();
+  await page.goBack();
+  await page.locator('.queue-list').getByText('Nora B').waitFor();
   for (const name of ['Liam', 'Ava']) {
     const c = await browser.newContext({ baseURL: origin });
     const r = await c.request.post('/api/auth/register', {
@@ -349,7 +347,7 @@ try {
   await shot('night-joined');
   await mobilePanel('Settings');
   await button('Night').click();
-  await closeDialog();
+  await page.goBack();
   await shot('sky-joined-dark');
   await button('Open menu').click();
   await shot('phone-dark');
@@ -357,7 +355,7 @@ try {
   await page.locator('.phone-menu').waitFor({ state: 'detached' });
   await mobilePanel('Settings');
   await button('Light').click();
-  await closeDialog();
+  await page.goBack();
   for (let i = 0; i < 8; i++) {
     const c = await browser.newContext({ baseURL: origin });
     const r = await c.request.post('/api/auth/register', {
@@ -398,7 +396,6 @@ try {
   await page.getByText('Your request was sent to the Runly administrators.').waitFor();
   await go('/', '.night-rank');
   for (const path of [
-    '/pricing',
     '/discover',
     '/automations',
     '/admin',
@@ -444,18 +441,18 @@ try {
     );
   }
   await button('Solutions').click();
-  await page.getByRole('button', { name: /Creators/ }).click();
-  await page.getByText(/portfolio for a ceramicist/).waitFor();
-  await page.keyboard.press('Escape');
+  await page.getByRole('link', { name: /Creators/ }).click();
+  await page.waitForURL('/solutions/creators');
+  assert.match(await page.getByLabel('Try this brief').inputValue(), /portfolio for a ceramicist/);
   await button('Resources').click();
   await shot('sky-resources');
-  await button('Blog').click();
+  await page.getByRole('link', { name: 'Blog', exact: true }).click();
   await button('Building').click();
   assert.equal(await page.locator('.post-grid button').count(), 2);
   await shot('sky-blog');
   await page.locator('.post-grid button').first().click();
   await button('All posts').click();
-  await closeDialog();
+  await page.goBack();
   await button('Security').click();
   await button('Report a security issue').click();
   await page.locator('summary').first().click();
@@ -463,11 +460,16 @@ try {
   await go('/pricing', '.plan-page');
   await button('Product').click();
   await shot('sky-menu');
-  const automationExample = page.getByRole('button', { name: /Automations/ });
+  const automationExample = page.getByRole('link', { name: /Automations/ });
+  await automationExample.hover();
+  assert.equal(await automationExample.getAttribute('data-preview'), 'true');
   await automationExample.click();
-  assert.equal(await automationExample.getAttribute('aria-pressed'), 'true');
-  await page.getByText(/Turn a weekly sales spreadsheet/).waitFor();
-  await page.keyboard.press('Escape');
+  await page.waitForURL('/product/automations');
+  assert.match(
+    await page.getByLabel('Try this brief').inputValue(),
+    /Turn a weekly sales spreadsheet/,
+  );
+  await page.goBack();
   for (const width of [761, 768, 820, 910, 1031, 1101, 1190, 1231]) {
     await page.setViewportSize({ width, height: 800 });
     const blog = await button('Security').boundingBox();
@@ -480,15 +482,17 @@ try {
   await shot('sky-pricing-mobile');
   await button('Open menu').click();
   await button('Product').click();
-  await page.locator('summary').filter({ hasText: 'Websites' }).click();
-  await page
-    .locator('details[open]')
-    .getByText(/Build a photography portfolio/)
-    .waitFor();
+  await page.locator('.phone-sub a').filter({ hasText: 'Websites' }).click();
+  await page.waitForURL('/product/websites');
+  assert.match(
+    await page.getByLabel('Try this brief').inputValue(),
+    /Build a photography portfolio/,
+  );
+  await button('Open menu').click();
   await button('Resources').click();
   await button('Blog').click();
   await page.locator('.post-grid').waitFor();
-  await closeDialog();
+  await page.goBack();
 
   await admin
     .locator('.queue-list li')

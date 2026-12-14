@@ -91,7 +91,7 @@ try {
     assert.ok(composer && dockBounds && composer.y + composer.height < dockBounds.y);
     await fits();
     await page.setViewportSize({ width: 425, height: 816 });
-    await button('Workspace menu').click();
+    await avatar.click();
     await page.getByRole('dialog').waitFor();
     await page.getByRole('link', { name: /Usage & billing/ }).click();
     await page.getByRole('heading', { name: 'Usage & billing' }).waitFor();
@@ -120,16 +120,9 @@ try {
     await openNav.click();
     await closeNav.click();
     assert.equal(await openNav.getAttribute('aria-expanded'), 'false');
-    await button('Switch to dark theme').click();
-    await button('Switch to light theme').waitFor();
     await page.setViewportSize({ width: 320, height: 568 });
-    const quickLinks = page.getByRole('navigation', { name: 'Quick links' });
-    for (const control of await quickLinks.locator('a, button').all()) {
-      const bounds = await control.boundingBox();
-      assert.ok(bounds && bounds.height >= 44 && bounds.x >= 0 && bounds.x + bounds.width <= 320);
-    }
+    assert.equal(await page.locator('.app-quick,.studio-switch,.side-brand .mark').count(), 0);
     await fits();
-    await button('Switch to light theme').click();
     await page.setViewportSize({ width: 425, height: 816 });
     await go('/workspace', '.phone-dock');
     await avatar.click();
@@ -138,7 +131,7 @@ try {
     await shot('phone-start');
     const dock = page.locator('.phone-dock');
     await dock.getByLabel('Projects').click();
-    await button('New project').click();
+    await page.locator('.projects-heading').getByRole('button', { name: 'New project' }).click();
     await page.getByRole('dialog').waitFor();
     await page.keyboard.press('Escape');
     await dock.getByLabel('Chats').click();
@@ -232,7 +225,6 @@ try {
     await button('Stop response').waitFor({ state: 'hidden' });
     await fits();
   } else if (process.argv.includes('--account')) {
-    await post('auth/local', {});
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await go('/', '.sky-prompt');
@@ -246,7 +238,48 @@ try {
     await page.waitForURL('**/docs');
     await page.getByLabel('Search documentation').fill('project');
     await shot('docs-new');
-    await page.keyboard.press('Escape');
+    for (const section of ['product', 'solutions']) {
+      await go('/' + section, '.guide-directory');
+      const routes = await page
+        .locator('.guide-directory a')
+        .evaluateAll((links) => links.map((a) => a.pathname));
+      assert.equal(routes.length, section === 'product' ? 6 : 3);
+      for (const route of routes) {
+        await go(route, '.feature-guide');
+        assert.ok(await page.getByLabel('Try this brief').inputValue());
+        assert.equal(await page.locator('dialog[open]').count(), 0);
+      }
+    }
+    assert.equal(await page.locator('.support-page > nav').count(), 0);
+    await post('auth/local', {});
+    await go('/', '.welcome-composer');
+    await page.waitForURL('**/workspace');
+    assert.equal(
+      await page.locator('.app-quick,.studio-switch,.side-brand .mark,.sky-prompt').count(),
+      0,
+    );
+
+    const standalone = await post('chats', { name: 'Weekly planner' });
+    await go('/chat/' + standalone.id, '.conversation-title');
+    await page.getByLabel('Conversation options').click();
+    await page.getByRole('link', { name: 'Conversation settings' }).click();
+    await page.getByLabel('Conversation name').fill('Studio newsletter');
+    await button('Save changes').click();
+    await page.locator('.conversation-title h1').getByText('Studio newsletter').waitFor();
+    await go('/feedback', '.feedback-submit');
+    await page.locator('.feedback-submit .field-trigger').click();
+    await page.getByRole('option', { name: 'Bug report', exact: true }).click();
+    await page.getByLabel('Title', { exact: true }).fill('Calendar issue');
+    await page.getByLabel('Details', { exact: true }).fill('December bookings do not appear');
+    await button('Post feedback').click();
+    await page.getByText('Your feedback is on the board.').waitFor();
+    await page.locator('.feedback-items').getByText('Bug report', { exact: true }).waitFor();
+    await page.getByLabel('Feedback type').click();
+    await page.getByRole('option', { name: 'Feature requests' }).click();
+    await page.locator('.feedback-items').waitFor({ state: 'detached' });
+    await page.getByLabel('Feedback type').click();
+    await page.getByRole('option', { name: 'Bug reports' }).click();
+    await page.getByRole('heading', { name: 'Calendar issue' }).waitFor();
     await go('/workspace', '.welcome-composer');
     await button('New project').click();
     await page.getByLabel('Project name', { exact: true }).fill('Calendar');
@@ -299,9 +332,10 @@ try {
       assert.ok(action.height <= 48, `Sign out is ${action.height}px tall`);
       await fits();
     }
-    await button('Terms of Service').click();
-    await page.getByRole('dialog', { name: 'Terms of Service' }).waitFor();
-    await page.keyboard.press('Escape');
+    await policies.getByRole('link', { name: 'Terms of Service' }).click();
+    await page.getByRole('heading', { name: 'Terms of Service' }).waitFor();
+    await page.goBack();
+    await signOut.waitFor();
     await page.setViewportSize({ width: 1280, height: 800 });
     await signOut.click();
     await page.waitForURL('**/login');
@@ -350,17 +384,26 @@ try {
     const folderPath = '/project/' + folder.id,
       chatPath = '/chat/' + chat.id;
     await go('/workspace', '.welcome-composer');
-    await button('Switch to dark theme').click();
-    await button('Switch to light theme').click();
+    await page.locator('.profile-menu summary').click();
+    await button('Dark appearance').click();
+    await page.locator('.profile-menu summary').click();
+    await button('Light appearance').click();
     await go(folderPath, '.project-row-link');
     await page.reload();
     await page.locator('.project-row-link').first().waitFor();
     assert.equal(await page.locator('html').getAttribute('data-theme'), 'light');
     await shot('audit-project');
-    await page.getByLabel('Project options', { exact: true }).click();
-    await button('Project settings').click();
-    await shot('audit-dialog');
-    await page.keyboard.press('Escape');
+    await page.locator('.project-tabs').getByText('Settings').click();
+    await page.waitForURL((url) => url.searchParams.get('view') === 'settings');
+    await page.reload();
+    await page.locator('.project-settings textarea[name=instructions]').fill('Use short headings');
+    await shot('audit-settings');
+    await button('Save changes').click();
+    await page.getByText('Project settings saved').waitFor();
+    assert.equal(
+      (await (await page.request.get('/api/projects/' + folder.id)).json()).instructions,
+      'Use short headings',
+    );
     await page.locator('.project-row-link').filter({ hasText: 'Launch research' }).click();
     await page.locator('.run-composer').waitFor();
     await page.getByLabel('Run mode').click();
@@ -490,6 +533,18 @@ try {
     await page.getByText('Draft for the workspace check', { exact: true }).waitFor();
     await page.getByRole('link', { name: 'Connectors', exact: true }).click();
     await page.locator('.connection-grid').waitFor();
+    const search = page.getByLabel('Search connectors');
+    await search.fill('youtube');
+    assert.deepEqual(await page.locator('.connection-card h2').allTextContents(), ['YouTube']);
+    await button('Social posts').click();
+    await button('Show all connectors').click();
+    await button('Photos & video').click();
+    assert.deepEqual(await page.locator('.connection-card h2').allTextContents(), [
+      'Instagram',
+      'YouTube',
+    ]);
+    await button('Enabled 0').click();
+    await page.getByText('No connected accounts yet.').waitFor();
     await go('/admin', '.operations-metrics');
     await shot('audit-admin');
     assert.equal(
@@ -524,6 +579,12 @@ try {
       }
     }
     for (const width of [390, 320, 820]) {
+      // Leave room for all requests in a viewport pass, including preview polling.
+      const response = await page.request.get('/api/session');
+      const limit = response.headers().ratelimit?.match(/r=(\d+);\s*t=(\d+)/);
+      if (limit && Number(limit[1]) < 90) {
+        await page.waitForTimeout((Number(limit[2]) + 1) * 1000);
+      }
       await page.setViewportSize({ width, height: 844 });
       await go('/workspace', '.welcome-composer');
       const context = page.getByLabel('Project context');
@@ -564,7 +625,7 @@ try {
             const b = el.getBoundingClientRect();
             return b.y + b.height / 2;
           });
-        assert.ok(Math.abs((await mid('.side-brand .brand')) - (await mid('.side-brand'))) < 2);
+        assert.ok(Math.abs((await mid('.side-brand .side-new')) - (await mid('.side-brand'))) < 2);
       }
       await go(folderPath, '.project-row-link');
       await fits();
