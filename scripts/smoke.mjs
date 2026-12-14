@@ -147,7 +147,21 @@ try {
           'Landing page overflow at ' + width + ' × ' + height,
         );
       }
-      assert.equal(await page.getByRole('link', { name: 'Pricing' }).count(), 0);
+      await page.getByRole('button', { name: 'Open menu' }).click();
+      await page
+        .getByRole('dialog', { name: 'Explore Runly' })
+        .getByRole('link', { name: 'Pricing', exact: true })
+        .click();
+      await page.waitForURL(origin + '/pricing');
+      const plans = page.locator('.plan-lineup article');
+      await plans.first().waitFor();
+      for (const plan of await plans.all()) {
+        const signIn = plan.getByRole('link', { name: 'Sign in to choose', exact: true });
+        assert.equal(await signIn.getAttribute('href'), '/login');
+        assert.equal(await plan.getByRole('button', { name: 'Subscribe' }).count(), 0);
+      }
+      await page.goBack();
+      await prompt.waitFor();
       const brief = 'Build a page for a bookshop';
       await prompt.fill(brief);
       await prompt.press('Shift+Enter');
@@ -184,9 +198,12 @@ try {
         );
       }
       console.log(
-        'Chromium verified the scrollable landing page, pricing restrictions, and prompt handoff through sign-in.',
+        'Chromium verified the landing page, public pricing, sign-in requirement, and prompt handoff.',
       );
       await page.setViewportSize({ width: 1366, height: 900 });
+      await page.goto(origin);
+      await page.waitForURL(origin + '/workspace');
+      await page.getByLabel('Account menu for Smoke Test').click();
       await page.getByRole('link', { name: 'Feedback', exact: true }).click();
       await page.getByLabel('Title', { exact: true }).fill('Export selected files');
       await page
@@ -220,8 +237,11 @@ try {
         return page.url();
       };
       const sourceProject = await createProject('Studio notes');
-      await page.getByLabel('Project options', { exact: true }).click();
-      await page.getByRole('button', { name: 'Project settings', exact: true }).click();
+      await page
+        .getByRole('navigation', { name: 'Project sections' })
+        .getByRole('button', { name: 'Settings', exact: true })
+        .click();
+      await page.waitForURL(sourceProject + '?view=settings');
       await page.getByLabel(/Project instructions/).fill('Answer with one concrete example.');
       await page.getByRole('button', { name: 'Save changes' }).click();
       await page.getByRole('status').filter({ hasText: 'Project settings saved' }).waitFor();
