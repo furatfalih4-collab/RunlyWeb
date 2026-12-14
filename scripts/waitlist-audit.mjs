@@ -466,11 +466,11 @@ try {
   await page.getByRole('button', { name: /Automations/ }).click();
   await page.getByText('Automations · Coming soon').waitFor();
   await page.keyboard.press('Escape');
-  for (const width of [761, 768, 820, 910, 1031, 1190]) {
+  for (const width of [761, 768, 820, 910, 1031, 1101, 1190, 1231]) {
     await page.setViewportSize({ width, height: 800 });
     const blog = await button('Security').boundingBox();
     const help = await button('Help').boundingBox();
-    assert.ok(blog.x + blog.width <= help.x, 'Nav collision at ' + width);
+    assert.ok(help.width > 0 && blog.x + blog.width <= help.x, 'Nav collision at ' + width);
   }
 
   await page.setViewportSize({ width: 390, height: 844 });

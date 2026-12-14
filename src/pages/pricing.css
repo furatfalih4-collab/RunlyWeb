@@ -73,11 +73,37 @@
     }
   }
 }
-@media (min-width: 761px) and (max-width: 1100px) {
+@media (min-width: 761px) and (max-width: 1230px) {
+  .night.discovery .night-bar {
+    width: calc(100% - 32px);
+  }
+  .night .night-bar nav {
+    flex: 1;
+    min-width: 0;
+    gap: 4px;
+  }
+  .night .night-bar .night-logo {
+    font-size: 22px;
+  }
+  .night .night-bar .help-trigger svg {
+    display: block;
+  }
+  .night .night-bar .help-trigger,
+  .night .night-bar .settings-trigger {
+    width: 36px;
+    display: grid;
+    place-items: center;
+  }
+  .night .night-bar .night-pill {
+    padding-inline: 12px;
+    font-size: 13px;
+  }
   .night .night-bar .center-nav {
     gap: 1px;
     font-size: 13px;
-    left: 46%;
+    position: static;
+    translate: none;
+    margin-inline: auto;
   }
   .night .night-bar .center-nav :is(button:not(.sky-menu button), .price-link) {
     padding-inline: 6px;
