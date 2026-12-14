@@ -563,23 +563,26 @@
     display: none;
   }
   .runly-app[data-phone='chats'] .hub-item {
-    display: flex;
-    align-items: center;
+    min-height: 72px;
+    padding: 0 8px 0 12px;
+    gap: 6px;
+    border-bottom: 1px solid var(--line);
+  }
+  .runly-app[data-phone='chats'] .hub-item:last-child {
+    border-bottom: 0;
   }
   .runly-app[data-phone='chats'] .hub-item > a {
-    flex: 1;
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    min-width: 0;
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-rows: auto auto;
+    gap: 4px 12px;
   }
-  .runly-app[data-phone='chats'] .hub-item > a > div:nth-child(2) {
-    min-width: 0;
+  .runly-app[data-phone='chats'] .hub-item-icon {
+    grid-row: 1 / 3;
+    width: 38px;
+    height: 38px;
   }
   .runly-app[data-phone='chats'] .hub-item time {
-    position: static;
-    display: block;
-    margin-top: 4px;
+    grid-column: 2;
   }
   .runly-app .phone-row-action {
     display: grid;

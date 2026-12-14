@@ -2,10 +2,6 @@
 .project-route .app-topbar {
   background: var(--bg);
 }
-.project-route .history-project summary:has([aria-current='page']) {
-  background: var(--app-selected);
-  color: var(--text);
-}
 .projects-page {
   width: min(100% - 64px, 832px);
   margin-inline: auto;
@@ -286,25 +282,65 @@
   outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
-.knowledge-upload {
+.runly-app .knowledge-upload {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px 12px;
+  max-width: 600px;
+  margin-block: 16px 24px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--bg);
+}
+.runly-app .knowledge-upload .knowledge-picker {
   display: flex;
-  align-items: end;
-  flex-wrap: wrap;
+  flex-direction: row;
+  align-items: center;
   gap: 8px;
-  margin-block: 16px;
+  min-width: 0;
+  min-height: 42px;
+  padding: 8px 12px;
+  border: 1px dashed var(--muted);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 14px;
+}
+.runly-app .knowledge-upload .knowledge-picker:hover {
+  background: var(--raised);
+}
+.knowledge-picker svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+.knowledge-picker span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.runly-app .knowledge-upload > .button {
+  align-self: center;
+  min-height: 42px;
 }
 .knowledge-upload small {
-  flex-basis: 100%;
-  color: var(--muted);
+  grid-column: 1 / -1;
+  color: var(--secondary);
   font-size: 12px;
-}
-.knowledge-upload input {
-  max-width: 100%;
-  padding: 8px;
 }
 .workspace.project-chat .project-chat-parent {
   color: var(--secondary);
   font-size: 12px;
+}
+@media (max-width: 400px) {
+  .runly-app .knowledge-upload {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .knowledge-upload small {
+    grid-row: 2;
+  }
 }
 @media (max-width: 580px) {
   .projects-page {

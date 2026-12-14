@@ -14,6 +14,9 @@
   flex: 1 1 auto;
   min-height: 0;
   overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line) transparent;
 }
 .runly-app .app-sidebar .side-footer {
   margin-top: auto;
@@ -47,8 +50,18 @@
   gap: 6px;
   padding-right: 4px;
 }
+.runly-app .app-sidebar .history-project > summary > .folder-chevron {
+  width: 12px;
+  height: 12px;
+  flex: none;
+  color: var(--muted);
+}
+.history-project[open] > summary > .folder-chevron {
+  transform: rotate(90deg);
+}
 .runly-app .history-project summary .folder-name {
   flex: 1;
+  min-width: 0;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -80,8 +93,21 @@
   rotate: none;
   transform: none;
 }
-.runly-app .app-sidebar .history-project[open] summary {
-  background: var(--hover);
+.runly-app .app-sidebar .history-project > summary[data-current='true'] {
+  background: var(--app-selected);
+  color: var(--text);
+}
+.runly-app .history-project > .folder-chats {
+  border-inline-start: 1px solid var(--line);
+  margin: 2px 0 6px 24px;
+  padding-inline-start: 5px;
+}
+.runly-app .history-project .history-chat {
+  border-radius: 7px;
+}
+.runly-app .history-project .history-chat[aria-current='page'] {
+  color: var(--text);
+  background: var(--app-selected);
 }
 .runly-app .app-sidebar .history-project[open] summary + div:empty {
   display: none;
@@ -391,28 +417,8 @@
   height: 15px;
   flex: none;
 }
-.runly-app .field-trigger:hover,
-.runly-app .knowledge-picker:hover {
+.runly-app .field-trigger:hover {
   background: var(--hover);
-}
-.runly-app .knowledge-upload .knowledge-picker {
-  display: flex;
-  align-items: center;
-  flex-direction: row;
-  gap: 9px;
-  padding: 11px 15px;
-  color: var(--text);
-  font-size: 14px;
-  cursor: pointer;
-  border-radius: 15px;
-  background: var(--surface);
-  border: 1px solid var(--line);
-  min-width: 0;
-}
-.knowledge-picker span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 .runly-app label:has(input[type='file']) input[type='file'] {
   position: absolute;

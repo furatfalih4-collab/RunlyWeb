@@ -301,6 +301,9 @@ function ProjectDetail({ id }: { id: string }) {
       void refresh();
     });
   const [filename, setFilename] = useState('');
+  useEffect(() => {
+    if (tab !== 'knowledge') setFilename('');
+  }, [tab]);
   async function upload(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = event.currentTarget;
@@ -558,21 +561,24 @@ function ProjectDetail({ id }: { id: string }) {
           {writable && (
             <form className="knowledge-upload" onSubmit={(event) => void upload(event)}>
               <label className="knowledge-picker">
-                <Plus />
+                <Plus aria-hidden="true" />
                 <span>{filename || 'Choose a knowledge file'}</span>
                 <input
                   type="file"
                   aria-label="Choose a knowledge file"
+                  aria-describedby="knowledge-formats"
                   onChange={(e) => setFilename(e.target.files?.[0]?.name || '')}
                   name="knowledge"
                   required
                   accept={knowledgeExtensions.map((ext) => '.' + ext).join(',')}
                 />
               </label>
-              <button className="button" disabled={busy}>
+              <button className="button primary" disabled={busy || !filename}>
                 Upload file
               </button>
-              <small>UTF-8 text, Markdown, CSV, or code. Up to 200 KB per file.</small>
+              <small id="knowledge-formats">
+                UTF-8 text, Markdown, CSV, or code. Up to 200 KB per file.
+              </small>
             </form>
           )}
           {files.length ? (

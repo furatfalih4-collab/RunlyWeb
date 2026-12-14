@@ -166,17 +166,6 @@
   letter-spacing: -0.052em;
   font-weight: 560;
 }
-.runly-app :is(.admin-nav, .project-tabs) {
-  gap: 6px;
-}
-.runly-app .admin-nav button {
-  border-radius: 22px;
-  padding: 9px 13px;
-}
-.runly-app .admin-nav button[aria-pressed='true'] {
-  background: var(--button);
-  color: var(--button-text);
-}
 .runly-app :is(.account-section, .plugin-card, .connection-card, .template, .feedback-form) {
   border-radius: 19px;
 }

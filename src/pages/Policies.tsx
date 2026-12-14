@@ -135,46 +135,56 @@ export function Help({ signedIn }: { signedIn: boolean }) {
   const [status, setStatus] = useState<'ready' | 'sending' | 'sent'>('ready');
   const [error, setError] = useState('');
   return (
-    <div className="policy-copy">
-      <div className="help-links">
+    <div className="policy-copy help-content">
+      <nav className="help-links" aria-label="Runly contact links">
         {emails.map((email) => (
           <a key={email} href={'mailto:' + email}>
             {email}
           </a>
         ))}
         <SocialLinks />
+      </nav>
+      <div className="help-grid">
+        <section className="help-panel" aria-labelledby="help-faq">
+          <h2 id="help-faq">Frequently asked questions</h2>
+          <Questions />
+        </section>
+        <section className="help-panel" aria-labelledby="help-contact">
+          <h2 id="help-contact">Contact Runly</h2>
+          {!signedIn ? (
+            <Link className="button primary" to="/login">
+              Sign in to submit a request
+            </Link>
+          ) : status === 'sent' ? (
+            <p role="status">Your request was sent to the Runly administrators.</p>
+          ) : (
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                const message = new FormData(e.currentTarget).get('message');
+                setError('');
+                setStatus('sending');
+                try {
+                  await post('/waitlist/requests', { category: 'Support', message });
+                  setStatus('sent');
+                } catch (e) {
+                  setStatus('ready');
+                  setError((e as Error).message);
+                }
+              }}
+            >
+              <label>
+                Your message
+                <textarea name="message" required maxLength={1500} rows={4} />
+              </label>
+              {error && <ErrorNotice message={error} />}
+              <button className="button primary" disabled={status === 'sending'}>
+                {status === 'sending' ? 'Sending…' : 'Submit request'}
+              </button>
+            </form>
+          )}
+        </section>
       </div>
-      <Questions />
-      {!signedIn ? (
-        <Link to="/login">Sign in to submit a request</Link>
-      ) : status === 'sent' ? (
-        <p role="status">Your request was sent to the Runly administrators.</p>
-      ) : (
-        <form
-          onSubmit={async (e) => {
-            e.preventDefault();
-            const message = new FormData(e.currentTarget).get('message');
-            setError('');
-            setStatus('sending');
-            try {
-              await post('/waitlist/requests', { category: 'Support', message });
-              setStatus('sent');
-            } catch (e) {
-              setStatus('ready');
-              setError((e as Error).message);
-            }
-          }}
-        >
-          <label>
-            Contact Runly
-            <textarea name="message" required maxLength={1500} rows={3} />
-          </label>
-          {error && <ErrorNotice message={error} />}
-          <button className="button primary" disabled={status === 'sending'}>
-            Submit request
-          </button>
-        </form>
-      )}
     </div>
   );
 }

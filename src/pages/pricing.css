@@ -7,6 +7,9 @@
   align-items: center;
   gap: 6px;
 }
+.night .sky-toggle[aria-expanded='true'] {
+  background: var(--raised);
+}
 .night .price-link {
   font-size: inherit;
   padding: 10px 12px;
@@ -28,6 +31,9 @@
   gap: 24px;
   padding: 20px;
 }
+.night .sky-columns-single {
+  grid-template-columns: minmax(0, 1fr);
+}
 .night .sky-columns :is(button, a) {
   display: block;
   line-height: 1.45;
@@ -39,6 +45,10 @@
 }
 .night .sky-columns strong {
   margin-bottom: 2px;
+}
+.night .sky-columns button[aria-pressed='true'] {
+  background: var(--raised);
+  box-shadow: inset 2px 0 var(--secondary);
 }
 .night .sky-detail {
   background: color-mix(in srgb, var(--sheet), #779bd2 13%);

@@ -192,7 +192,7 @@ export default function Hub({
           (c.name + ' ' + (c.description || '')).toLowerCase().includes(query.toLowerCase()),
         );
   return (
-    <div className="hub-page">
+    <div className={'hub-page' + (section === 'chats' ? ' chats-page' : '')}>
       {section === 'chats' && (
         <ListControls
           name="Chats"
@@ -205,11 +205,9 @@ export default function Hub({
       <header className="hub-heading">
         <div>
           <h1>{section === 'plugins' ? 'Plugins' : 'Chats'}</h1>
-          <p>
-            {section === 'plugins'
-              ? 'Choose the tools Runly can use. You stay in control of their permissions.'
-              : null}
-          </p>
+          {section === 'plugins' && (
+            <p>Choose the tools Runly can use. You stay in control of their permissions.</p>
+          )}
         </div>
         {section !== 'plugins' && (
           <button className="button primary" disabled={busy} onClick={() => void newChat()}>
@@ -223,6 +221,7 @@ export default function Hub({
         <label className="hub-search">
           <Search />
           <input
+            type="search"
             aria-label={'Search ' + section}
             placeholder={section === 'plugins' ? 'Search tools…' : 'Search by name…'}
             value={query}
@@ -230,10 +229,7 @@ export default function Hub({
           />
         </label>
         {section !== 'plugins' && (
-          <button
-            className={'button subtle' + (archived ? ' selected' : '')}
-            onClick={() => setArchived(!archived)}
-          >
+          <button className="button" aria-pressed={archived} onClick={() => setArchived(!archived)}>
             <Archive />
             {archived ? 'Show active' : 'Archived'}
           </button>
@@ -303,16 +299,16 @@ export default function Hub({
                 <div className="hub-item-icon">
                   <MessageSquare />
                 </div>
-                <div>
-                  <h2>{c.name}</h2>
-                  {!c.is_workspace && <p>{c.project_name}</p>}
-                  <time>
-                    {new Date(c.updated_at).toLocaleDateString(undefined, {
-                      month: 'short',
-                      day: 'numeric',
-                    })}
-                  </time>
+                <div className="chat-row-title">
+                  <h2 title={c.name}>{c.name}</h2>
+                  {!c.is_workspace && c.project_name !== c.name && <p>{c.project_name}</p>}
                 </div>
+                <time dateTime={new Date(c.updated_at).toISOString()}>
+                  {new Date(c.updated_at).toLocaleDateString(undefined, {
+                    month: 'short',
+                    day: 'numeric',
+                  })}
+                </time>
               </Link>
               <button
                 className="mobile-only phone-row-action"
@@ -625,7 +621,7 @@ function Connections({ schedule }: { schedule: boolean }) {
     }
   }
   return (
-    <div className="hub-page">
+    <div className="hub-page connections-page">
       <header className="hub-heading">
         <div>
           <h1>{schedule ? 'Automations' : 'Connectors'}</h1>
@@ -635,19 +631,26 @@ function Connections({ schedule }: { schedule: boolean }) {
               : 'Connect an account to schedule posts from Runly.'}
           </p>
         </div>
-        <button className="button primary" onClick={() => setDraft(true)}>
-          <Plus />
-          New content draft
-        </button>
+        {schedule ? (
+          <button className="button primary" onClick={() => setDraft(true)}>
+            <Plus />
+            New content draft
+          </button>
+        ) : (
+          <Link className="button" to="/automations">
+            Open automations
+          </Link>
+        )}
       </header>
       {error && <ErrorNotice message={error} />}
       {schedule ? (
-        <Link className="text-button" to="/connect">
+        <Link className="button connected-accounts-link" to="/connect">
+          <Link2 />
           Manage connected accounts
         </Link>
       ) : (
         <div className="connection-notice">
-          <Shield />
+          <Link2 />
           <p>
             Authorization happens on the account’s official website. Runly stores access tokens on
             the server. You can disconnect at any time.
@@ -706,76 +709,87 @@ function Connections({ schedule }: { schedule: boolean }) {
                         </button>
                       </div>
                     ))}
-                    <button
-                      className="button"
-                      disabled={!p.available || busy}
-                      onClick={() =>
-                        void act(async () => {
-                          const r = await post('/connections/' + p.id + '/authorize');
-                          window.location.assign(r.url);
-                        })
-                      }
-                    >
-                      {p.available ? (
-                        <>
-                          <ExternalLink />
-                          {accounts.length ? 'Reconnect' : 'Connect ' + p.name}
-                        </>
-                      ) : (
-                        'Not available on this instance'
-                      )}
-                    </button>
+                    {p.available ? (
+                      <button
+                        className="button"
+                        disabled={busy}
+                        onClick={() =>
+                          void act(async () => {
+                            const r = await post('/connections/' + p.id + '/authorize');
+                            window.location.assign(r.url);
+                          })
+                        }
+                      >
+                        <ExternalLink />
+                        {accounts.length ? 'Reconnect' : 'Connect ' + p.name}
+                      </button>
+                    ) : (
+                      <span className="connection-unavailable">Unavailable on this instance</span>
+                    )}
                   </article>
                 );
               })}
             </div>
           )}
-          <div className="section-heading">
-            <div>
-              <h2>{schedule ? 'Drafts and scheduled posts' : 'Content desk'}</h2>
-              <p>Publishing always needs your approval.</p>
+          <section className="content-desk" aria-labelledby="content-desk-title">
+            <div className="section-heading">
+              <div>
+                <h2 id="content-desk-title">
+                  {schedule ? 'Drafts and scheduled posts' : 'Content desk'}
+                </h2>
+                <p>Publishing always needs your approval.</p>
+              </div>
+              {!schedule && (
+                <button className="button primary" onClick={() => setDraft(true)}>
+                  <Plus />
+                  New content draft
+                </button>
+              )}
             </div>
-          </div>
-          {data.posts.length ? (
-            <div className="content-posts">
-              {data.posts.map((p: any) => (
-                <article key={p.id}>
-                  <div>
-                    <Status status={p.status} />
-                    <time>{new Date(p.scheduled_at || p.created_at).toLocaleString()}</time>
-                  </div>
-                  <p>{p.content}</p>
-                  {p.error && <ErrorNotice message={p.error} />}
-                  <div className="content-actions">
-                    {p.status === 'draft' && p.connection_id && (
+            {data.posts.length ? (
+              <div className="content-posts">
+                {data.posts.map((p: any) => (
+                  <article key={p.id}>
+                    <div>
+                      <Status status={p.status} />
+                      <time>{new Date(p.scheduled_at || p.created_at).toLocaleString()}</time>
+                    </div>
+                    <p>{p.content}</p>
+                    {p.error && <ErrorNotice message={p.error} />}
+                    <div className="content-actions">
+                      {p.status === 'draft' && p.connection_id && (
+                        <button
+                          className="button primary"
+                          disabled={busy}
+                          onClick={() => {
+                            if (window.confirm('Publish this post to the connected account now?'))
+                              void act(() => post('/content/' + p.id + '/publish'));
+                          }}
+                        >
+                          Publish now
+                        </button>
+                      )}
                       <button
-                        className="button primary"
-                        disabled={busy}
-                        onClick={() => {
-                          if (window.confirm('Publish this post to the connected account now?'))
-                            void act(() => post('/content/' + p.id + '/publish'));
-                        }}
+                        className="button subtle"
+                        disabled={busy || p.status === 'publishing'}
+                        onClick={() =>
+                          void act(() => api('/content/' + p.id, { method: 'DELETE' }))
+                        }
                       >
-                        Publish now
+                        <Trash2 />
+                        {p.status === 'scheduled' ? 'Cancel scheduled post' : 'Remove'}
                       </button>
-                    )}
-                    <button
-                      className="button subtle"
-                      disabled={busy || p.status === 'publishing'}
-                      onClick={() => void act(() => api('/content/' + p.id, { method: 'DELETE' }))}
-                    >
-                      <Trash2 />
-                      {p.status === 'scheduled' ? 'Cancel scheduled post' : 'Remove'}
-                    </button>
-                  </div>
-                </article>
-              ))}
-            </div>
-          ) : (
-            <Empty title="No posts yet">
-              Save a draft yourself, or enable Content desk in Plugins and ask Runly to prepare one.
-            </Empty>
-          )}
+                    </div>
+                  </article>
+                ))}
+              </div>
+            ) : (
+              <Empty title="No posts yet">
+                Save a draft yourself, or enable Content desk in Plugins and ask Runly to prepare
+                one.
+              </Empty>
+            )}
+          </section>
         </>
       )}
       {draft && (
@@ -835,7 +849,4 @@ function Connections({ schedule }: { schedule: boolean }) {
       )}
     </div>
   );
-}
-function Shield() {
-  return <Link2 />;
 }

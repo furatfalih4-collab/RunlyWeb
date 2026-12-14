@@ -390,7 +390,7 @@ try {
   await mobilePanel('Help');
   assert.equal(
     await page.locator('.support-page textarea').evaluate((el) => getComputedStyle(el).resize),
-    'none',
+    'vertical',
   );
   await page.locator('.support-page textarea').fill('How do I change my name?');
   await checkButton(button('Submit request'));
@@ -463,8 +463,10 @@ try {
   await go('/pricing', '.plan-page');
   await button('Product').click();
   await shot('sky-menu');
-  await page.getByRole('button', { name: /Automations/ }).click();
-  await page.getByText('Automations · Coming soon').waitFor();
+  const automationExample = page.getByRole('button', { name: /Automations/ });
+  await automationExample.click();
+  assert.equal(await automationExample.getAttribute('aria-pressed'), 'true');
+  await page.getByText(/Turn a weekly sales spreadsheet/).waitFor();
   await page.keyboard.press('Escape');
   for (const width of [761, 768, 820, 910, 1031, 1101, 1190, 1231]) {
     await page.setViewportSize({ width, height: 800 });
@@ -479,8 +481,10 @@ try {
   await button('Open menu').click();
   await button('Product').click();
   await page.locator('summary').filter({ hasText: 'Websites' }).click();
-  await page.locator('details[open]').getByText('Coming soon', { exact: true }).waitFor();
-  await page.getByText(/Build a photography portfolio/).waitFor();
+  await page
+    .locator('details[open]')
+    .getByText(/Build a photography portfolio/)
+    .waitFor();
   await button('Resources').click();
   await button('Blog').click();
   await page.locator('.post-grid').waitFor();

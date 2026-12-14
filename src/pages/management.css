@@ -3,19 +3,26 @@
   gap: 4px;
   flex-wrap: wrap;
   margin: 0 0 28px;
-  padding-bottom: 12px;
-  border-bottom: 1px solid var(--line);
+  padding: 6px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--bg);
 }
 .admin-nav button {
-  border-radius: 8px;
+  min-height: 40px;
+  border-radius: 10px;
   font-size: 13px;
   padding: 9px 12px;
   color: var(--secondary);
 }
-.admin-nav button:hover,
-.admin-nav button[aria-pressed='true'] {
+.admin-nav button[aria-pressed='false']:hover {
   color: var(--text);
-  background: var(--raised);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.admin-nav button[aria-pressed='true'] {
+  background: var(--button);
+  color: var(--button-text);
 }
 .admin-section h2 {
   font-size: 20px;
@@ -89,10 +96,41 @@
 .operations-page {
   container-type: inline-size;
 }
+.operations-page
+  :is(
+    .operations-metrics article,
+    .operations-grid > section,
+    .operations-alert-panel,
+    .admin-section
+  ) {
+  padding: clamp(14px, 2cqw, 22px);
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--surface);
+}
+.operations-page .operations-metrics {
+  gap: 12px;
+  margin: 0 0 16px;
+  padding: 0;
+  border: 0;
+}
+.operations-page .operations-grid {
+  grid-template-columns: minmax(0, 1.6fr) minmax(220px, 1fr);
+  gap: 16px;
+  margin-bottom: 16px;
+}
+.operations-alert-panel h2 {
+  margin: 0 0 12px;
+  font-size: 15px;
+}
+.operations-alert-panel .inline-empty {
+  border: 0;
+  padding: 0;
+}
 @container (max-width:740px) {
   .operations-page .operations-metrics {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 24px;
   }
   .operations-page .operations-grid {
     grid-template-columns: minmax(0, 1fr);
@@ -130,14 +168,6 @@
 }
 .operations-page .operations-metrics article > div {
   font-size: 13px;
-}
-
-.operations-page .operations-grid {
-  grid-template-columns: minmax(0, 1.6fr) minmax(220px, 1fr);
-}
-.traffic {
-  min-width: 0;
-  padding: 22px 0;
 }
 .traffic header,
 .chart-dates,
@@ -214,17 +244,17 @@
   background: #d58a57;
   width: 100%;
 }
-.daily-bars span {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  translate: -50% -50%;
+.traffic-empty {
+  display: grid;
+  place-items: center;
+  min-height: 140px;
+  margin-top: 20px;
+  padding: 16px;
+  border-radius: 10px;
   color: var(--secondary);
-  background: var(--bg);
+  background: var(--raised);
   font-size: 13px;
-  padding: 5px;
   text-align: center;
-  pointer-events: none;
 }
 .inbox-actions button {
   width: 100%;
@@ -239,9 +269,4 @@
 .operations-page select[aria-label='Filter workflows'] {
   width: auto;
   margin-bottom: 14px;
-}
-@media (max-width: 965px) {
-  .operations-page .operations-grid {
-    grid-template-columns: 1fr;
-  }
 }

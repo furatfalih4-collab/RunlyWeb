@@ -188,18 +188,10 @@ export function PhoneMenu({ avatar, access, show, signedIn, busy, reduced, logou
                         <div>
                           {label !== 'Resources'
                             ? (label === 'Product' ? examples : solutions).map(
-                                ([title, , text], i) => (
+                                ([title, , text]) => (
                                   <details key={title}>
-                                    <summary>
-                                      <span className="product-number">
-                                        {String(i + 1).padStart(2, '0')}
-                                      </span>
-                                      {title}
-                                    </summary>
-                                    <p>
-                                      <strong>Coming soon</strong>
-                                      {text}
-                                    </p>
+                                    <summary>{title}</summary>
+                                    <p>{text}</p>
                                   </details>
                                 ),
                               )

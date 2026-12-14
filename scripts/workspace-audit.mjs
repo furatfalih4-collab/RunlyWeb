@@ -251,6 +251,23 @@ try {
     await button('New project').click();
     await page.getByLabel('Project name', { exact: true }).fill('Calendar');
     await button('Create project').click();
+    await page.getByLabel('Manage Calendar', { exact: true }).click();
+    await page.getByRole('button', { name: /^Knowledge/ }).click();
+    const picker = page.getByLabel('Choose a knowledge file');
+    const upload = button('Upload file');
+    assert.ok(await upload.isDisabled());
+    assert.equal(await picker.evaluate((el) => getComputedStyle(el).opacity), '0');
+    await picker.setInputFiles({
+      name: 'calendar.md',
+      mimeType: 'text/markdown',
+      buffer: Buffer.from('# Calendar'),
+    });
+    await upload.click();
+    await page.getByRole('link', { name: /calendar\.md/ }).waitFor();
+    assert.ok(await upload.isDisabled());
+    await page.getByRole('button', { name: 'Remove calendar.md' }).click();
+    await page.getByText('No knowledge files yet').waitFor();
+    await page.keyboard.press('Escape');
     await button('New chat in Calendar').click();
     await page.locator('.run-composer').waitFor();
     await button('Run mode').click();
@@ -483,7 +500,8 @@ try {
       0,
     );
     await button('30 days').click();
-    assert.equal(await page.locator('.daily-bars button').count(), 30);
+    await page.getByText('No workflows submitted in the last 30 days').waitFor();
+    assert.equal(await page.locator('.daily-bars button').count(), 0);
     await button('Workflows').click();
     await page.getByLabel('Filter workflows').click();
     await page.getByRole('option', { name: 'failed' }).click();

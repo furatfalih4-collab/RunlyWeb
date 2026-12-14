@@ -210,7 +210,7 @@ export default function Waitlist({
       <main>
         {scene === 'docs' || scene === 'help' ? (
           <div className="support-page">
-            <nav>
+            <nav aria-label="Support navigation">
               {access && (
                 <Link aria-current={scene === 'docs' ? 'page' : undefined} to="/docs">
                   Documentation

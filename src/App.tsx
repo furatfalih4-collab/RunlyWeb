@@ -18,6 +18,7 @@ import {
   MoreHorizontal,
   BookOpen,
   CircleHelp,
+  ChevronRight,
   Clapperboard,
   LayoutTemplate,
   Search,
@@ -672,13 +673,16 @@ function Shell({ children }: { children: ReactNode }) {
                 undefined
               }
             >
-              <summary>
+              <summary data-current={location.pathname === '/project/' + p.id}>
+                <ChevronRight className="folder-chevron" aria-hidden="true" />
                 {!p.icon || p.icon === 'folder' ? (
                   <b aria-hidden="true">{p.name.slice(0, 1).toUpperCase()}</b>
                 ) : (
                   <ProjectIcon name={p.icon} />
                 )}
-                <span className="folder-name">{p.name}</span>
+                <span className="folder-name" title={p.name}>
+                  {p.name}
+                </span>
                 {p.role !== 'viewer' && (
                   <button
                     disabled={!!adding}
@@ -703,7 +707,7 @@ function Shell({ children }: { children: ReactNode }) {
                   <MoreHorizontal />
                 </Link>
               </summary>
-              <div>
+              <div className="folder-chats">
                 {chats
                   .filter((c) => c.project_id === p.id)
                   .slice(0, 8)
@@ -844,11 +848,11 @@ function Shell({ children }: { children: ReactNode }) {
                 {(
                   {
                     '/workspace': '',
-                    '/chats': 'Chats',
+                    '/chats': '',
                     '/projects': 'Projects',
                     '/plugins': 'Plugins',
-                    '/connect': 'Connectors',
-                    '/automations': 'Automations',
+                    '/connect': '',
+                    '/automations': '',
                     '/feedback': 'Feedback',
                     '/settings': 'Settings',
                     '/usage': 'Usage & billing',

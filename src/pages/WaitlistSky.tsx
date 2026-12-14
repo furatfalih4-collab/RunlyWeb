@@ -179,6 +179,7 @@ export type Guide =
   | 'Cookies';
 export function SkyMenu({ show, access }: { access: boolean; show: (panel: Guide) => void }) {
   const timer = useRef<number>(undefined);
+  const openedByHover = useRef(false);
   const cancel = () => clearTimeout(timer.current);
   useEffect(() => () => clearTimeout(timer.current), []);
   const [open, setOpen] = useState(''),
@@ -221,6 +222,12 @@ export function SkyMenu({ show, access }: { access: boolean; show: (panel: Guide
   const ideas = open === 'Solutions',
     rows = ideas ? solutions : examples;
   const current = rows[index] ?? rows[0];
+  const groups = ideas
+    ? [{ heading: 'Who it’s for', start: 0, entries: rows }]
+    : [
+        { heading: 'Build with Runly', start: 0, entries: rows.slice(0, 3) },
+        { heading: 'Inside the workspace', start: 3, entries: rows.slice(3) },
+      ];
   return (
     <>
       {access && (
@@ -234,6 +241,7 @@ export function SkyMenu({ show, access }: { access: boolean; show: (panel: Guide
                 cancel();
                 toggle.current = e.currentTarget.querySelector('button');
                 if (open !== label) {
+                  openedByHover.current = true;
                   select(0);
                   setOpen(label);
                 }
@@ -241,8 +249,16 @@ export function SkyMenu({ show, access }: { access: boolean; show: (panel: Guide
               onPointerLeave={(e) => {
                 if (e.pointerType === 'mouse') {
                   cancel();
-                  timer.current = window.setTimeout(() => setOpen(''), 180);
+                  const navigation = e.currentTarget;
+                  timer.current = window.setTimeout(() => {
+                    if (!navigation.contains(document.activeElement))
+                      setOpen((value) => (value === label ? '' : value));
+                  }, 180);
                 }
+              }}
+              onBlur={(e) => {
+                if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget))
+                  setOpen((value) => (value === label ? '' : value));
               }}
             >
               <button
@@ -252,13 +268,11 @@ export function SkyMenu({ show, access }: { access: boolean; show: (panel: Guide
                 aria-controls={open === label ? 'sky-menu' : undefined}
                 onClick={(e) => {
                   toggle.current = e.currentTarget;
-                  select(0);
                   cancel();
-                  setOpen(
-                    open === label && (!e.detail || !matchMedia('(hover:hover)').matches)
-                      ? ''
-                      : label,
-                  );
+                  const close = open === label && (!e.detail || !openedByHover.current);
+                  if (open !== label) select(0);
+                  openedByHover.current = false;
+                  setOpen(close ? '' : label);
                 }}
               >
                 <span>{label}</span>
@@ -298,35 +312,30 @@ export function SkyMenu({ show, access }: { access: boolean; show: (panel: Guide
                     </>
                   ) : (
                     <>
-                      <div className="sky-columns">
-                        {(ideas
-                          ? ['Who it’s for', '']
-                          : ['Build with Runly', 'Inside the workspace']
-                        ).map((heading, i) => (
-                          <section key={i}>
-                            <h2>{heading || ' '}</h2>
-                            {rows.map(
-                              ([title, summary], j) =>
-                                (ideas ? +(j === 2) : Math.floor(j / 3)) === i && (
-                                  <button
-                                    key={title}
-                                    onPointerEnter={(e) => {
-                                      if (e.pointerType === 'mouse') select(j);
-                                    }}
-                                    onFocus={() => select(j)}
-                                    onClick={() => select(j)}
-                                  >
-                                    <strong>{title}</strong>
-                                    {summary}
-                                  </button>
-                                ),
-                            )}
+                      <div className={'sky-columns' + (ideas ? ' sky-columns-single' : '')}>
+                        {groups.map(({ heading, start, entries }) => (
+                          <section key={heading}>
+                            <h2>{heading}</h2>
+                            {entries.map(([title, summary], offset) => (
+                              <button
+                                key={title}
+                                aria-pressed={index === start + offset}
+                                onPointerEnter={(e) => {
+                                  if (e.pointerType === 'mouse') select(start + offset);
+                                }}
+                                onFocus={() => select(start + offset)}
+                                onClick={() => select(start + offset)}
+                              >
+                                <strong>{title}</strong>
+                                {summary}
+                              </button>
+                            ))}
                           </section>
                         ))}
                       </div>
                       <div className="sky-detail">
-                        <p key={index} role="status">
-                          <strong>{ideas ? 'Try this idea' : current[0] + ' · Coming soon'}</strong>
+                        <p role="status">
+                          <strong>{ideas ? 'Try this idea' : 'Example'}</strong>
                           {current[2]}
                         </p>
                         <button onClick={() => go('How it works')}>How it works</button>
