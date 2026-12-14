@@ -218,7 +218,21 @@ try {
     await button('Open local workspace').click();
     await page.locator('.welcome-composer').waitFor();
     await go('/settings', '.account-section');
-    await page.locator('.account-section').getByRole('button', { name: 'Sign out' }).click();
+    const policies = page.getByRole('navigation', { name: 'Help and policies' });
+    const signOut = page.locator('.account-section').getByRole('button', { name: 'Sign out' });
+    for (const width of [1280, 360]) {
+      await page.setViewportSize({ width, height: 800 });
+      const links = await policies.boundingBox();
+      const action = await signOut.boundingBox();
+      assert.ok(links && action && action.y >= links.y + links.height);
+      assert.ok(action.height <= 48, `Sign out is ${action.height}px tall`);
+      await fits();
+    }
+    await button('Terms of Service').click();
+    await page.getByRole('dialog', { name: 'Terms of Service' }).waitFor();
+    await page.keyboard.press('Escape');
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await signOut.click();
     await page.waitForURL('**/login');
     await go('/signup', 'input[name=name]');
     await page.locator('input[name=name]').fill('Test member');

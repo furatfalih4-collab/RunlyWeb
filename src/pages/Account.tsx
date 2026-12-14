@@ -204,12 +204,12 @@ export function Settings() {
             Show my display name on the member waitlist
           </label>
         )}
-        <nav className="account-policies">
+        <nav className="account-policies" aria-label="Help and policies">
           <Link className="button" to="/help">
             Help center
           </Link>
           {(Object.keys(policyTitles) as (keyof typeof policyTitles)[]).map((k) => (
-            <button className="button" key={k} onClick={() => setPolicy(k)}>
+            <button className="button" key={k} aria-haspopup="dialog" onClick={() => setPolicy(k)}>
               {policyTitles[k]}
             </button>
           ))}

@@ -1094,7 +1094,7 @@ export function SignOut({ compact = false }: { compact?: boolean }) {
   return (
     <button
       className={compact ? 'icon-button' : 'button'}
-      title="Sign out"
+      title={compact ? 'Sign out' : undefined}
       aria-label="Sign out"
       disabled={busy}
       onClick={async () => {
