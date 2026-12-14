@@ -665,7 +665,7 @@ function Conversation({ chatId }: { chatId?: string }) {
                     : 'Message Runly'
               }
               value={prompt}
-              maxLength={media && mediaKind === 'video' ? 1000 : 16000}
+              maxLength={mediaKind === 'video' || mode === 'video' ? 1000 : 16000}
               onChange={(e) => writePrompt(e.target.value)}
               readOnly={busy}
               disabled={!writable}
@@ -714,7 +714,9 @@ function Conversation({ chatId }: { chatId?: string }) {
                 {!media && (
                   <>
                     <Choice label="Run mode" value={mode} options={modes} change={setMode} />
-                    {config.models.length > 1 && <ModelChoice value={model} change={setModel} />}
+                    {config.models.length > 1 && ['agent', 'chat'].includes(mode) && (
+                      <ModelChoice value={model} change={setModel} />
+                    )}
                   </>
                 )}
                 <Dictation

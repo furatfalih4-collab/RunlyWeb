@@ -451,3 +451,32 @@
     gap: 15px;
   }
 }
+.night .support-page .policy-copy form button.primary {
+  padding: 12px 21px;
+  border-radius: 24px;
+  font-weight: 550;
+}
+.night .guide-reader article a {
+  display: inline-block;
+  color: var(--text);
+  margin-top: 22px;
+  font-size: 15px;
+  font-weight: 550;
+}
+.guide-reader article p + p {
+  margin-top: 15px;
+}
+.night :is(.night-pill, .phone-primary):has(.sky-avatar) {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding-left: 9px;
+}
+.night :is(.night-pill, .phone-primary) .sky-avatar {
+  width: 25px;
+  flex: none;
+}
+.runly-app .sky-avatar[data-avatar] svg {
+  width: 100%;
+  height: 100%;
+}

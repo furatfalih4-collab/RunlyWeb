@@ -16,6 +16,8 @@ import {
   Plus,
   SquarePen,
   MoreHorizontal,
+  BookOpen,
+  CircleHelp,
   Clapperboard,
   LayoutTemplate,
   Search,
@@ -763,8 +765,14 @@ function Shell({ children }: { children: ReactNode }) {
             </summary>
             <div className="profile-popover">
               <div className="profile-email">{user.email}</div>
-              <Link to="/docs">Documentation</Link>
-              <Link to="/help">Help center</Link>
+              <Link to="/docs">
+                <BookOpen />
+                Documentation
+              </Link>
+              <Link to="/help">
+                <CircleHelp />
+                Help center
+              </Link>
               <Link to="/settings">
                 <Settings2 />
                 Settings

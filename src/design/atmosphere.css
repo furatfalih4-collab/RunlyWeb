@@ -314,7 +314,7 @@
   width: 24px;
   height: 24px;
 }
-.app-sidebar .profile-menu summary :is(div:nth-child(2), svg) {
+.app-sidebar .profile-menu summary > :is(div:nth-child(2), svg) {
   display: none;
 }
 .app-sidebar .profile-popover {

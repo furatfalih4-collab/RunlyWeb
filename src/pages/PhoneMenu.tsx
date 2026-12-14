@@ -1,3 +1,5 @@
+import { SkyAvatar } from './SkyAvatar';
+import type { AvatarId } from '../../shared/avatars';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ChevronRight } from 'lucide-react';
@@ -20,6 +22,7 @@ export function usePhoneMenu() {
 }
 
 type Props = {
+  avatar?: AvatarId | null;
   access: boolean;
   show: (panel: Guide) => void;
   signedIn: boolean;
@@ -36,7 +39,7 @@ function Lines() {
   );
 }
 
-export function PhoneMenu({ access, show, signedIn, busy, reduced, logout }: Props) {
+export function PhoneMenu({ avatar, access, show, signedIn, busy, reduced, logout }: Props) {
   const [open, setOpen] = useState(false);
   const [section, expand] = useState<string>();
   const dialog = useRef<HTMLDialogElement>(null);
@@ -98,7 +101,7 @@ export function PhoneMenu({ access, show, signedIn, busy, reduced, logout }: Pro
     if (access)
       return (
         <Link className="phone-primary" to="/workspace" onClick={() => close()}>
-          Workspace
+          {avatar && <SkyAvatar avatar={avatar} />}Workspace
         </Link>
       );
     if (signedIn)

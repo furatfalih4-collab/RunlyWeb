@@ -48,7 +48,14 @@ const guides = [
   ],
   [
     'Start a conversation',
-    'Choose Chat to talk through a decision. Choose Build when you want Runly to work on files. Enter sends a message. Shift and Enter add a line.',
+    'Auto chooses Chat, Build, Image or Video from the wording of your request. Choose a mode yourself if you already know which output you want.',
+    'For a first draft, try “Build a class schedule with a date picker.” To talk it through first, choose Chat and ask which details a student needs before booking.',
+    'Enter sends your message. Shift and Enter add a line.',
+  ],
+  [
+    'Choose a profile picture',
+    'Open Settings from your account menu and choose one of the illustrations under Profile picture. Select Save profile. Your picture follows your account from the waitlist to the workspace.',
+    'If your name is private on the waitlist, other members see your alias and a private avatar. You can still see your own picture in your account.',
   ],
   [
     'Organize a project',
@@ -92,8 +99,11 @@ export function Documentation() {
       </nav>
       {active ? (
         <article>
-          <h3>{active[0]}</h3>
-          <p>{active[1]}</p>
+          <h2>{active[0]}</h2>
+          {active.slice(1).map((text) => (
+            <p key={text}>{text}</p>
+          ))}
+          <Link to="/help">Get help with this topic →</Link>
         </article>
       ) : (
         <p>No guides match this search.</p>

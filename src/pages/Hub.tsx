@@ -546,12 +546,7 @@ function NewComposer({ projects }: { projects: any[] }) {
                 onChange={(e) => setAttachment(e.target.files?.[0] || null)}
               />
             </label>
-            <Choice
-              label="Conversation mode"
-              value={mode}
-              change={setMode}
-              options={[...modes, ['image', 'Image'], ['video', 'Video']]}
-            />
+            <Choice label="Conversation mode" value={mode} change={setMode} options={modes} />
             {config.models.length > 1 && ['agent', 'chat'].includes(mode) && (
               <ModelChoice value={model} change={setModel} />
             )}

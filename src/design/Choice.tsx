@@ -148,4 +148,6 @@ export const modes: [string, string, string?][] = [
   ['auto', 'Auto', 'Choose Chat, Build, Image or Video from your prompt'],
   ['agent', 'Build', 'Create or edit files'],
   ['chat', 'Chat', 'Talk through an idea'],
+  ['image', 'Image', 'Generate a still image'],
+  ['video', 'Video', 'Generate a short clip'],
 ];

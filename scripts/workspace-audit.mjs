@@ -200,6 +200,7 @@ try {
     await button('New chat in Calendar').click();
     await page.locator('.run-composer').waitFor();
     await button('Run mode').click();
+    await page.getByRole('option', { name: 'Auto', exact: true }).waitFor();
     await shot('mode-new');
     await page.keyboard.press('Escape');
     assert.equal(await page.locator('.phone-dock').count(), 0);
@@ -233,7 +234,9 @@ try {
     await button('Save profile').click();
     await page.getByText('Profile saved').waitFor();
     await page.reload();
-    await page.locator('.profile-menu [data-avatar=evergreen]').waitFor();
+    await button('Expand navigation').click();
+    await page.locator('.profile-menu [data-avatar=evergreen] svg').waitFor();
+    await shot('avatar-saved');
     assert.equal(await button('evergreen').getAttribute('aria-pressed'), 'true');
     await page.getByLabel('Current password', { exact: true }).fill('a strong test password');
     await page.getByLabel('New password', { exact: true }).fill('a different strong password');

@@ -1,3 +1,4 @@
+import { SkyAvatar } from './SkyAvatar';
 import { gsap } from 'gsap';
 import { HolidayBar, HolidayGift } from './Holiday';
 import { Blog, Tour, Security } from './WaitlistGuide';
@@ -169,6 +170,7 @@ export default function Waitlist({
         </Link>
         {phone ? (
           <PhoneMenu
+            avatar={user?.avatar}
             access={access}
             key={pathname}
             show={show}
@@ -182,6 +184,7 @@ export default function Waitlist({
             <SkyMenu access={access} show={show} />
             {access ? (
               <Link className="night-pill" to="/workspace">
+                {user?.avatar && <SkyAvatar avatar={user.avatar} />}
                 Workspace
               </Link>
             ) : user ? (
