@@ -292,8 +292,9 @@
   .runly-app .context-choice svg:last-child {
     display: none;
   }
-  .runly-app .app-sidebar .side-brand button {
-    display: none;
+  .runly-app .app-sidebar .profile-popover {
+    min-width: 0;
+    max-width: 100%;
   }
 }
 @keyframes soft-open {

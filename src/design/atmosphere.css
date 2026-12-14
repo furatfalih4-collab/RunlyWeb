@@ -98,7 +98,20 @@
 .runly-app .app-quick {
   display: flex;
   align-items: center;
-  gap: 18px;
+  gap: 6px;
+  flex-shrink: 0;
+  color: var(--text);
+}
+.app-quick a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding-inline: 6px;
+}
+.app-quick .theme-button {
+  width: 44px;
+  height: 44px;
+  color: inherit;
 }
 .app-quick a:hover {
   text-decoration: underline;
@@ -246,7 +259,7 @@
     gap: 6px;
   }
   .runly-app .app-quick {
-    gap: 11px;
+    gap: 0;
   }
   .app-topbar > div {
     min-width: 0;
@@ -256,7 +269,9 @@
     overflow: hidden;
     text-overflow: ellipsis;
   }
-  .runly-app .app-sidebar {
+  :root .runly-app[data-theme] .app-sidebar {
+    background: var(--sidebar);
+    padding-top: max(8px, env(safe-area-inset-top));
     transition: transform 0.26s var(--ease);
   }
   .runly-app .starter-prompts button {
@@ -333,18 +348,9 @@
   isolation: isolate;
   width: 100%;
   text-align: left;
-  margin-top: 14px;
+  margin-top: 8px;
   min-height: 56px;
-  padding: 10px 12px;
-}
-.app-sidebar .side-feedback:before {
-  content: '';
-  position: absolute;
-  border: 1px solid var(--line);
-  border-bottom: 0;
-  inset: -7px 6px auto;
-  height: 6px;
-  border-radius: 12px 12px 0 0;
+  padding: 10px 66px 10px 12px;
 }
 .app-sidebar .side-feedback:after {
   content: '';
