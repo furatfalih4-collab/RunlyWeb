@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { all, one, run, transaction, audit } from './db.js';
 import { policy, put, policySchema, fail } from './policy.js';
-import { subscriptions } from '../shared/subscriptions.js';
+import { subscriptions, intervals } from '../shared/subscriptions.js';
 import { stripePrice, stripeClient } from './billing.js';
 
 export const management = Router();
@@ -105,15 +105,18 @@ management.post('/management', (req, res) => {
 async function subscription(id: string) {
   const user = one('SELECT stripe_customer,plan FROM users WHERE id=?', id);
   const customer = user?.stripe_customer;
-  const price = stripePrice(subscriptions.find((p) => p.id === user?.plan)?.id ?? 'studio');
-  if (!customer || !price) fail('No linked subscription', 409);
-  const active = await stripeClient().subscriptions.list({
-    customer,
-    price,
-    status: 'all',
-    limit: 100,
-  });
-  const matches = active.data.filter((s) => ['active', 'trialing', 'past_due'].includes(s.status));
+  const plan = subscriptions.find((p) => p.id === user?.plan)?.id ?? 'studio';
+  const prices = intervals.map((i) => stripePrice(plan, i)).filter((v): v is string => !!v);
+  if (!customer || !prices.length) fail('No linked subscription', 409);
+  const stripe = stripeClient();
+  const lists = await Promise.all(
+    prices.map((price) =>
+      stripe.subscriptions.list({ customer, price, status: 'all', limit: 100 }),
+    ),
+  );
+  const matches = lists
+    .flatMap((result) => result.data)
+    .filter((s) => ['active', 'trialing', 'past_due'].includes(s.status));
   if (matches.length !== 1) fail('A single active subscription is required', 409);
   return matches[0];
 }

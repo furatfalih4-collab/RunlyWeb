@@ -1,6 +1,7 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import request from 'supertest';
+import { rate, subscriptions, intervals } from '../shared/subscriptions.js';
 import Stripe from 'stripe';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -445,6 +446,73 @@ test('daily generation cap prevents reservations without taking credits', () => 
   delete process.env.OPENAI_API_KEY;
   delete process.env.DAILY_CREDIT_LIMIT;
 });
+test('monthly, quarterly and annual USD totals are exact', async () => {
+  assert.deepEqual(
+    subscriptions.map((p) => intervals.map((i) => rate(p.dollars, i).total)),
+    [
+      [3000, 8100, 28800],
+      [6000, 16200, 57600],
+      [10000, 27000, 96000],
+    ],
+  );
+  await owner
+    .post('/api/billing/checkout')
+    .send({ plan: 'starter', interval: 'unknown' })
+    .expect(400);
+});
+test('publication snapshots stay private, enforce membership and expire on a project move', async () => {
+  const create = async (name: string) =>
+    (await owner.post('/api/projects').send({ name, kind: 'app' }).expect(201)).body;
+  const source = await create('Publication test'),
+    target = await create('Destination');
+  const chat = (
+    await owner.post('/api/chats').send({ projectId: source.id, name: 'Publish' }).expect(201)
+  ).body;
+  const root = '/api/chats/' + chat.id;
+  const endpoint = root + '/publication';
+  const save = (content: string) =>
+    owner
+      .put(root + '/files')
+      .send({ path: 'index.html', content })
+      .expect(200);
+  await save('<h1>First</h1>');
+  await owner.put(endpoint).send({ path: 'config.txt' }).expect(400);
+  await owner.put(endpoint).send({ path: 'missing.html' }).expect(404);
+  const release = (await owner.put(endpoint).send({ path: 'index.html' }).expect(200)).body;
+  const url = '/api/published/' + release.id;
+  await save('<h1>Second</h1>');
+  await request(app).get(url).expect(401);
+  await other.get(url).expect(404);
+  await other.get(endpoint).expect(404);
+  await other.get(root + '/snapshot').expect(404);
+  const snapshot = (await owner.get(root + '/snapshot').expect(200)).body;
+  assert.equal(snapshot.chat.id, chat.id);
+  assert.equal(snapshot.files[0].content, '<h1>Second</h1>');
+  const members = '/api/projects/' + source.id + '/members';
+  await owner.post(members).send({ email: 'other@example.test', role: 'viewer' }).expect(200);
+  await other
+    .get(url)
+    .expect('Content-Security-Policy', /sandbox/)
+    .expect(200, '<h1>First</h1>');
+  await other.put(endpoint).send({ path: 'index.html' }).expect(403);
+  await owner.post(members).send({ email: 'other@example.test', role: 'editor' }).expect(200);
+  await other.delete(endpoint).expect(403);
+  await other.put(endpoint).send({ path: 'index.html' }).expect(403);
+  assert.equal((await owner.get(endpoint)).body.views, 1);
+  await owner.put(endpoint).send({ path: 'index.html' }).expect(200);
+  assert.equal((await owner.get(endpoint)).body.views, 0);
+  await owner.get(url).expect(200, '<h1>Second</h1>');
+  await owner
+    .delete(members + '/' + one('SELECT id FROM users WHERE email=?', 'other@example.test')!.id)
+    .expect(200);
+  await other.get(url).expect(404);
+  await owner
+    .post(root + '/move')
+    .send({ projectId: target.id })
+    .expect(200);
+  await owner.get(url).expect(404);
+  for (const p of [source, target]) await owner.delete('/api/projects/' + p.id).expect(200);
+});
 test('signed Stripe invoice is applied once and cancellation removes premium access', async () => {
   process.env.STRIPE_SECRET_KEY = 'sk_test_not_a_real_key';
   process.env.STRIPE_WEBHOOK_SECRET = 'whsec_test_only';
@@ -494,6 +562,27 @@ test('signed Stripe invoice is applied once and cancellation removes premium acc
     paid.data.object.lines.data[0].pricing.price_details.price = 'price_' + plan;
     assert.equal((await send(paid)).status, 200);
     assert.equal(one('SELECT plan FROM users WHERE id=?', user.id)!.plan, plan);
+    delete process.env[key];
+  }
+  for (const [cycle, months, amount] of [
+    ['QUARTERLY', 3, 16200],
+    ['ANNUAL', 12, 57600],
+  ] as const) {
+    const key = 'STRIPE_STUDIO_' + cycle + '_PRICE_ID';
+    process.env[key] = 'price_' + cycle;
+    const prior = one('SELECT credits FROM users WHERE id=?', user.id)!.credits;
+    const paid = structuredClone(invoice);
+    paid.id += cycle;
+    paid.data.object.id += cycle;
+    paid.data.object.amount_paid = amount;
+    paid.data.object.lines.data[0].pricing.price_details.price = 'price_' + cycle;
+    assert.equal((await send(paid)).status, 200);
+    paid.id += '_retry';
+    assert.equal((await send(paid)).status, 200);
+    assert.equal(
+      one('SELECT credits FROM users WHERE id=?', user.id)!.credits,
+      prior + months * 5000,
+    );
     delete process.env[key];
   }
   assert.equal(

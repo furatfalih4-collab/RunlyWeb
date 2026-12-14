@@ -1,3 +1,4 @@
+import { Field } from '../design/Field';
 import { useEffect, useState, type FormEvent } from 'react';
 import { api, post } from '../api';
 import { useApp } from '../App';
@@ -144,30 +145,32 @@ export default function Feedback() {
           <div className="feedback-filters">
             <label>
               Category
-              <select
+              <Field
+                label="Feedback type"
                 value={category}
-                onChange={(event) => {
-                  setCategory(event.target.value);
+                onChange={(next) => {
+                  setCategory(next);
                   reload();
                 }}
               >
                 <option value="">All feedback</option>
                 <option value="bug">Bug reports</option>
                 <option value="feature">Feature requests</option>
-              </select>
+              </Field>
             </label>
             <label>
               Sort by
-              <select
+              <Field
+                label="Sort feedback"
                 value={sort}
-                onChange={(event) => {
-                  setSort(event.target.value);
+                onChange={(next) => {
+                  setSort(next);
                   reload();
                 }}
               >
                 <option value="top">Most votes</option>
                 <option value="recent">Newest</option>
-              </select>
+              </Field>
             </label>
           </div>
           {boardError && (
@@ -246,10 +249,10 @@ export default function Feedback() {
           <form onSubmit={(event) => void submit(event)}>
             <label>
               Type
-              <select name="category" defaultValue="feature">
+              <Field label="Category" name="category" defaultValue="feature">
                 <option value="feature">Feature request</option>
                 <option value="bug">Bug report</option>
-              </select>
+              </Field>
             </label>
             <label>
               Title <input name="title" required minLength={3} maxLength={120} />

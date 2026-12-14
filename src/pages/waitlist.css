@@ -240,7 +240,7 @@
 }
 
 .sky-toggle[aria-expanded='true'] svg {
-  transform: rotate(180deg);
+  transform: translateY(1px);
 }
 .sky-toggle svg {
   transition: transform 0.24s var(--ease);
@@ -300,7 +300,7 @@
   font-size: 14px;
   font-weight: 400;
 }
-.sky-columns button[aria-pressed='true'] {
+.night .sky-columns button:is(:hover, :focus-visible) {
   background: var(--hover);
 }
 .sky-columns strong {

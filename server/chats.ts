@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { all, one, run, id, transaction, audit, databaseSql } from './db.js';
+import { filesFor } from './files.js';
 import { access } from './auth.js';
 import { enqueue } from './jobs.js';
 import { track } from './telemetry.js';
@@ -164,6 +165,7 @@ chatRouter.post('/chats/:id/move', (req, res) => {
       status: 409,
     });
   transaction(() => {
+    run('DELETE FROM publications WHERE chat_id=?', chat.id);
     run('UPDATE chats SET project_id=? WHERE id=?', target.id, chat.id);
     run('UPDATE messages SET project_id=? WHERE chat_id=?', target.id, chat.id);
     run('UPDATE jobs SET project_id=? WHERE chat_id=?', target.id, chat.id);
@@ -186,13 +188,28 @@ chatRouter.delete('/chats/:id', (req, res) => {
   audit(req.user.id, 'chat.delete', c.id);
   res.json({ ok: true });
 });
+const messagesFor = (id: string) =>
+  all('SELECT * FROM messages WHERE chat_id=? ORDER BY created_at,rowid', id);
+const jobsFor = (id: string) =>
+  all('SELECT * FROM jobs WHERE chat_id=? ORDER BY created_at DESC LIMIT 100', id);
+chatRouter.get('/chats/:id/snapshot', (req, res) => {
+  const chat = chatAccess(req.params.id, req.user.id);
+  const project = access(chat.project_id, req.user.id);
+  res.set('Cache-Control', 'no-store').json({
+    chat,
+    project,
+    files: filesFor(project.id, chat.id).list(),
+    messages: messagesFor(chat.id),
+    jobs: jobsFor(chat.id),
+  });
+});
 chatRouter.get('/chats/:id/messages', (req, res) => {
   const c = chatAccess(String(req.params.id), req.user.id);
-  res.json(all('SELECT * FROM messages WHERE chat_id=? ORDER BY created_at,rowid', c.id));
+  res.json(messagesFor(c.id));
 });
 chatRouter.get('/chats/:id/jobs', (req, res) => {
   const c = chatAccess(String(req.params.id), req.user.id);
-  res.json(all('SELECT * FROM jobs WHERE chat_id=? ORDER BY created_at DESC LIMIT 100', c.id));
+  res.json(jobsFor(c.id));
 });
 chatRouter.post('/chats/:id/jobs', (req, res) => {
   const c = chatAccess(String(req.params.id), req.user.id, true);

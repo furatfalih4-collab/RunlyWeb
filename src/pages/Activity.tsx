@@ -1,3 +1,4 @@
+import { Field } from '../design/Field';
 import { useEffect, useState } from 'react';
 import { Terminal, FileCode2, Check, Clock, CircleAlert, Square } from 'lucide-react';
 
@@ -74,17 +75,13 @@ export function Activity({
         <span>{activity.length} events</span>
       </summary>
       <div className="activity-body">
-        <select
-          aria-label="Inspect workflow"
-          value={selected}
-          onChange={(e) => setSelected(e.target.value)}
-        >
+        <Field label="Inspect workflow" value={selected} onChange={(next) => setSelected(next)}>
           {jobs.map((j) => (
             <option value={j.id} key={j.id}>
               {j.kind} · {new Date(j.created_at).toLocaleString()} · {j.status}
             </option>
           ))}
-        </select>
+        </Field>
         {error && <p role="alert">{error}</p>}
         {activity.map((e) => {
           const p = JSON.parse(e.payload);

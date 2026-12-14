@@ -1,3 +1,4 @@
+import { avatars } from '../shared/avatars.js';
 import { eligibleOwner, unlockOwner } from './auth.js';
 import { socialAuth } from './social-auth.js';
 import { policyVersion, preferenceCookie } from '../shared/access.js';
@@ -40,8 +41,9 @@ import { providerStatuses, availableModels, plans, operationCredits } from './re
 import { enqueue, cancelJob, mediaPath } from './jobs.js';
 import { templates } from './templates.js';
 import { approvedSkills, toolRegistry } from './agent.js';
-import { subscriptions } from '../shared/subscriptions.js';
+import { subscriptions, intervals, rate } from '../shared/subscriptions.js';
 import { webhook, stripeClient, stripePrice } from './billing.js';
+import { publications } from './publications.js';
 import { chatAccess, chatRouter, defaultChat } from './chats.js';
 import { pluginRouter } from './plugins.js';
 import { connectionRouter } from './connections.js';
@@ -226,9 +228,20 @@ app.post(
 app.post('/api/auth/login', authLimit, async (req, res) => {
   if (waitingRoom() && process.env.NODE_ENV === 'production' && !supabaseEnabled())
     fail('Sign-in requires Supabase authentication.', 503);
-  const body = z.object({ email, password: z.string().max(128) }).parse(req.body);
+  const body = z
+    .object({
+      email,
+      password: z.string().max(128),
+      acceptedPolicies: z.literal(policyVersion).optional(),
+    })
+    .parse(req.body);
   if (supabaseEnabled()) {
-    const result = await supabaseLogin(res, body.email, body.password);
+    const result = await supabaseLogin(
+      res,
+      body.email,
+      body.password,
+      body.acceptedPolicies === policyVersion,
+    );
     res
       .status('verificationRequired' in result ? 202 : 200)
       .set('Cache-Control', 'no-store')
@@ -255,6 +268,12 @@ app.get('/api/session', async (req, res) => {
   }
   const user = sessionUser(req);
   if (user && waitingRoom() && user.role !== 'admin') enroll(user.id);
+  if (user)
+    user.avatar =
+      one(
+        'SELECT COALESCE(w.avatar,u.profile_avatar) AS avatar FROM users u LEFT JOIN waitlist w ON w.user_id=u.id WHERE u.id=?',
+        user.id,
+      )?.avatar ?? null;
   const waiting = user ? needsAccess(user) : false;
   res.json({
     user,
@@ -387,8 +406,18 @@ app.patch('/api/me/telemetry', (req, res) => {
 });
 app.get('/api/me', (req, res) => res.json({ user: req.user, localMode }));
 app.patch('/api/me', (req, res) => {
-  const body = z.object({ name: z.string().trim().min(1).max(80) }).parse(req.body);
-  run('UPDATE users SET name=? WHERE id=?', body.name, req.user.id);
+  const body = z
+    .object({ avatar: z.enum(avatars).optional(), name: z.string().trim().min(1).max(80) })
+    .parse(req.body);
+  transaction(() => {
+    run(
+      'UPDATE users SET name=?,profile_avatar=COALESCE(?,profile_avatar) WHERE id=?',
+      body.name,
+      body.avatar ?? null,
+      req.user.id,
+    );
+    if (body.avatar) run('UPDATE waitlist SET avatar=? WHERE user_id=?', body.avatar, req.user.id);
+  });
   res.json(publicUser(one('SELECT * FROM users WHERE id=?', req.user.id)));
 });
 app.post('/api/me/password', async (req, res) => {
@@ -429,7 +458,10 @@ app.get('/api/config', (req, res) => {
     operationCredits,
     skills: approvedSkills,
     tools: toolRegistry.map((t) => ({ name: t.name, description: t.description })),
-    checkoutPlans: subscriptions.filter((p) => stripePrice(p.id)).map((p) => p.id),
+    checkoutPlans: subscriptions.map((p) => ({
+      ...p,
+      available: intervals.filter((i) => !!stripePrice(p.id, i)),
+    })),
     billing: providerStatuses().find((p) => p.id === 'stripe')!.configured,
     plan: plans[req.user.plan as keyof typeof plans],
   });
@@ -652,30 +684,7 @@ app.put('/api/chats/:id/files', (req, res) => {
   run('UPDATE chats SET updated_at=? WHERE id=?', Date.now(), chat.id);
   res.json({ ok: true });
 });
-app.get('/api/chats/:id/preview', (req, res) => {
-  const chat = chatAccess(String(req.params.id), req.user.id);
-  const path = z
-    .string()
-    .min(1)
-    .max(200)
-    .regex(/\.html$/i)
-    .optional()
-    .parse(req.query.path);
-  const file = path
-    ? one('SELECT content FROM chat_files WHERE chat_id=? AND path=?', chat.id, path)
-    : one(
-        "SELECT content FROM chat_files WHERE chat_id=? AND lower(path) LIKE '%.html' ORDER BY path='index.html' DESC,path LIMIT 1",
-        chat.id,
-      );
-  if (!file) throw Object.assign(new Error('No HTML preview is available'), { status: 404 });
-  res.set({
-    'Content-Security-Policy':
-      "sandbox allow-scripts allow-forms; default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; font-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'",
-    'Cache-Control': 'no-store',
-    'X-Content-Type-Options': 'nosniff',
-  });
-  res.type('html').send(file.content);
-});
+app.use('/api', publications);
 app.put('/api/projects/:id/files', (req, res) => {
   const p = access(String(req.params.id), req.user.id, true);
   const b = z.object({ path: z.string(), content: z.string().max(200000) }).parse(req.body);
@@ -804,7 +813,8 @@ app.get('/api/jobs/:id/events', (req, res) => {
   res.flushHeaders();
   const send = () => {
     try {
-      if (sessionUser(req)?.id !== req.user.id) throw Error('Session expired');
+      const user = sessionUser(req);
+      if (!user || user.id !== req.user.id || needsAccess(user)) throw Error('Session expired');
       access(job.project_id, req.user.id);
     } catch {
       res.end();
@@ -889,6 +899,11 @@ app.delete('/api/projects/:id/members/:userId', (req, res) => {
 app.get('/api/usage', (req, res) =>
   res.json({
     balance: req.user.credits,
+    periodAllowance:
+      one(
+        "SELECT amount FROM ledger WHERE user_id=? AND reason='Subscription credits' AND reference LIKE 'invoice:%' ORDER BY created_at DESC LIMIT 1",
+        req.user.id,
+      )?.amount ?? null,
     plan: req.user.plan,
     ledger: all(
       'SELECT amount,reason,created_at FROM ledger WHERE user_id=? ORDER BY created_at DESC LIMIT 100',
@@ -903,7 +918,9 @@ app.get('/api/usage', (req, res) =>
 app.post('/api/billing/checkout', async (req, res) => {
   const tier = subscriptions.find((p) => p.id === req.body?.plan);
   if (!tier) fail('Choose a subscription plan.');
-  const priceId = stripePrice(tier.id);
+  const interval = z.enum(intervals).default('monthly').parse(req.body?.interval);
+  const amount = rate(tier.dollars, interval);
+  const priceId = stripePrice(tier.id, interval);
   if (!priceId || !process.env.STRIPE_WEBHOOK_SECRET)
     throw Object.assign(new Error('Subscriptions are not configured yet'), { status: 503 });
   if (req.user.id === 'local')
@@ -917,12 +934,12 @@ app.post('/api/billing/checkout', async (req, res) => {
   if (
     !price.active ||
     price.currency !== 'usd' ||
-    price.unit_amount !== tier.dollars * 100 ||
-    price.recurring?.interval !== 'month' ||
-    price.recurring.interval_count !== 1 ||
+    price.unit_amount !== amount.total ||
+    price.recurring?.interval !== (interval === 'annual' ? 'year' : 'month') ||
+    price.recurring.interval_count !== (interval === 'quarterly' ? 3 : 1) ||
     price.recurring.usage_type !== 'licensed'
   )
-    fail('This monthly plan is unavailable. Check the billing configuration.', 503);
+    fail('This billing period is unavailable for the selected plan.', 503);
   let user = one('SELECT * FROM users WHERE id=?', req.user.id)!;
   if (!user.stripe_customer) {
     const customer = await stripe.customers.create(

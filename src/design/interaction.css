@@ -250,16 +250,10 @@
   .workspace-menu > div {
     transform-origin: top right;
   }
-  .artifact-panel,
-  .file-tree button:last-child,
-  .code-editor,
-  .preview-panel,
   .activity-body {
     animation: reveal-pane var(--motion-normal) var(--settle);
   }
-  .message:last-of-type,
   .activity-event,
-  .live-answer,
   .status.completed,
   .history-project[open] > :not(summary) {
     --travel: 4px;

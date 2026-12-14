@@ -1,3 +1,4 @@
+import { Field } from '../design/Field';
 import { Traffic } from './Traffic';
 import { BetaControl } from './WaitlistRoster';
 import { Management } from './Management';
@@ -336,17 +337,13 @@ export default function Operations() {
             <>
               <div className="section-heading">
                 <h2>Workflow history</h2>
-                <select
-                  aria-label="Filter workflows"
-                  value={filter}
-                  onChange={(e) => setFilter(e.target.value)}
-                >
+                <Field label="Filter workflows" value={filter} onChange={(next) => setFilter(next)}>
                   {Array.from(
                     new Set<string>(['All', 'failed', ...data.jobs.map((job: any) => job.status)]),
                   ).map((value) => (
                     <option key={value}>{value}</option>
                   ))}
-                </select>
+                </Field>
               </div>
               <div className="data-table-wrap">
                 <table className="operations-table">

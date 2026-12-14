@@ -2,6 +2,7 @@ export type ProjectKind = 'app' | 'image' | 'video' | 'document' | 'automation';
 export const projectIcons = ['folder', 'book', 'briefcase', 'code', 'compass', 'layers'] as const;
 export type ProjectIconName = (typeof projectIcons)[number];
 export type User = {
+  avatar?: import('./avatars').AvatarId | null;
   id: string;
   name: string;
   email: string;

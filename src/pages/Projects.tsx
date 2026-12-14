@@ -1,3 +1,5 @@
+import { Field } from '../design/Field';
+import { ListControls } from '../design/PhoneWorkspace';
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { Archive, FileText, MessageSquare, MoreHorizontal, Pin, Plus, Search } from 'lucide-react';
@@ -20,7 +22,7 @@ const projectUrl = (id: string) => '/project/' + id;
 const update = (url: string, values: object) =>
   api(url, { method: 'PATCH', body: JSON.stringify(values) });
 
-function ProjectForm({
+export function ProjectForm({
   project,
   save,
   close,
@@ -109,6 +111,8 @@ function ProjectIndex() {
   const navigate = useNavigate();
   const { refresh, revision } = useApp();
   const [projects, setProjects] = useState<Project[]>([]);
+  const [term, setTerm] = useState('');
+  const visible = projects.filter((p) => p.name.toLowerCase().includes(term.trim().toLowerCase()));
   const [archive, setArchive] = useState(false);
   const [create, setCreate] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -127,6 +131,16 @@ function ProjectIndex() {
   }, [archive, revision]);
   return (
     <section className="projects-page">
+      <ListControls
+        name="Projects"
+        query={term}
+        search={setTerm}
+        archived={archive}
+        filter={(v) => {
+          setLoading(true);
+          setArchive(v);
+        }}
+      />
       <header className="projects-heading">
         <div>
           <h1>Projects</h1>
@@ -156,9 +170,9 @@ function ProjectIndex() {
       {error && <ErrorNotice message={error} />}
       {loading ? (
         <Loading />
-      ) : projects.length ? (
+      ) : visible.length ? (
         <ul className="project-rows">
-          {projects.map((project) => (
+          {visible.map((project) => (
             <li key={project.id}>
               <Link to={projectUrl(project.id)} className="project-row-link">
                 <span className="project-row-icon">
@@ -180,8 +194,14 @@ function ProjectIndex() {
         !error && (
           <div className="project-empty">
             <ProjectIcon />
-            <h2>{archive ? 'No archived projects' : 'Give related conversations a home'}</h2>
-            {!archive && (
+            <h2>
+              {term
+                ? 'No matching projects'
+                : archive
+                  ? 'No archived projects'
+                  : 'Give related conversations a home'}
+            </h2>
+            {!archive && !term && (
               <p>Create a project, then add instructions or reference files as you work.</p>
             )}
           </div>
@@ -280,6 +300,7 @@ function ProjectDetail({ id }: { id: string }) {
       navigate('/chat/' + chat.id);
       void refresh();
     });
+  const [filename, setFilename] = useState('');
   async function upload(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = event.currentTarget;
@@ -296,6 +317,7 @@ function ProjectDetail({ id }: { id: string }) {
       const added = await post<ProjectKnowledge>(base + '/knowledge', { name: file.name, content });
       setFiles((rows) => [...rows, added].sort((a, b) => a.name.localeCompare(b.name)));
       form.reset();
+      setFilename('');
       notify('Knowledge file added');
     });
   }
@@ -535,10 +557,13 @@ function ProjectDetail({ id }: { id: string }) {
           </p>
           {writable && (
             <form className="knowledge-upload" onSubmit={(event) => void upload(event)}>
-              <label>
-                Choose a knowledge file
+              <label className="knowledge-picker">
+                <Plus />
+                <span>{filename || 'Choose a knowledge file'}</span>
                 <input
                   type="file"
+                  aria-label="Choose a knowledge file"
+                  onChange={(e) => setFilename(e.target.files?.[0]?.name || '')}
                   name="knowledge"
                   required
                   accept={knowledgeExtensions.map((ext) => '.' + ext).join(',')}
@@ -666,7 +691,7 @@ function ProjectDetail({ id }: { id: string }) {
                 <>
                   <label>
                     Destination project
-                    <select required name="destination" defaultValue="">
+                    <Field label="Destination project" required name="destination" defaultValue="">
                       <option value="" disabled>
                         Choose a project
                       </option>
@@ -675,7 +700,7 @@ function ProjectDetail({ id }: { id: string }) {
                           {project.name}
                         </option>
                       ))}
-                    </select>
+                    </Field>
                   </label>
                   <p className="project-note">
                     Chat history and past runs move with the conversation. Shared files stay in this
@@ -719,5 +744,24 @@ function ProjectDetail({ id }: { id: string }) {
 
 export default function Projects() {
   const { id } = useParams();
-  return id ? <ProjectDetail key={id} id={id} /> : <ProjectIndex />;
+  const navigate = useNavigate();
+  const contents = id ? <ProjectDetail key={id} id={id} /> : <ProjectIndex />;
+  const [phone, setPhone] = useState(() => matchMedia('(max-width:760px)').matches);
+  useEffect(() => {
+    const q = matchMedia('(max-width:760px)');
+    const change = () => setPhone(q.matches);
+    q.addEventListener('change', change);
+    return () => q.removeEventListener('change', change);
+  }, []);
+  return phone ? (
+    contents
+  ) : (
+    <Modal
+      wide
+      title={id ? 'Project' : 'Manage projects'}
+      close={() => navigate('/workspace', { replace: true })}
+    >
+      {contents}
+    </Modal>
+  );
 }

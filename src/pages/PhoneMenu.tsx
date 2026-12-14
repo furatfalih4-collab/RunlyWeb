@@ -20,6 +20,7 @@ export function usePhoneMenu() {
 }
 
 type Props = {
+  access: boolean;
   show: (panel: Guide) => void;
   signedIn: boolean;
   busy: boolean;
@@ -35,7 +36,7 @@ function Lines() {
   );
 }
 
-export function PhoneMenu({ show, signedIn, busy, reduced, logout }: Props) {
+export function PhoneMenu({ access, show, signedIn, busy, reduced, logout }: Props) {
   const [open, setOpen] = useState(false);
   const [section, expand] = useState<string>();
   const dialog = useRef<HTMLDialogElement>(null);
@@ -94,6 +95,12 @@ export function PhoneMenu({ show, signedIn, busy, reduced, logout }: Props) {
   }
   const visit = (panel: Guide) => close(() => show(panel));
   function actions(bottom = false) {
+    if (access)
+      return (
+        <Link className="phone-primary" to="/workspace" onClick={() => close()}>
+          Workspace
+        </Link>
+      );
     if (signedIn)
       return (
         <>
@@ -160,60 +167,70 @@ export function PhoneMenu({ show, signedIn, busy, reduced, logout }: Props) {
             </div>
           </div>
           <div className="phone-scroll">
-            {['Product', 'Solutions', 'Resources'].map((label) => {
-              const expanded = section === label;
-              return (
-                <section className="phone-row" key={label}>
-                  <button
-                    onClick={() => expand(expanded ? undefined : label)}
-                    aria-controls={'sub-' + label}
-                    aria-expanded={expanded}
-                  >
-                    {label}
-                    <ChevronRight />
-                  </button>
-                  <div className="phone-sub" id={'sub-' + label} inert={!expanded}>
-                    <div>
-                      {label !== 'Resources'
-                        ? (label === 'Product' ? examples : solutions).map(([title, , text], i) => (
-                            <details key={title}>
-                              <summary>
-                                <span className="product-number">
-                                  {String(i + 1).padStart(2, '0')}
-                                </span>
-                                {title}
-                              </summary>
-                              <p>
-                                <strong>Coming soon</strong>
-                                {text}
-                              </p>
-                            </details>
-                          ))
-                        : (
-                            [
-                              'How it works',
-                              'Blog',
-                              'What’s new',
-                              'About',
-                              'Careers',
-                              'Cookies',
-                            ] as const
-                          ).map((item) => (
-                            <button key={item} onClick={() => visit(item)}>
-                              {item}
-                            </button>
-                          ))}
-                    </div>
-                  </div>
-                </section>
-              );
-            })}
-            <div className="phone-row">
-              <Link to="/pricing" onClick={() => close()}>
-                Pricing
-              </Link>
-            </div>
-            {(['Community', 'Help', 'Security', 'Settings'] as const).map((label) => (
+            {access && (
+              <>
+                {['Product', 'Solutions', 'Resources'].map((label) => {
+                  const expanded = section === label;
+                  return (
+                    <section className="phone-row" key={label}>
+                      <button
+                        onClick={() => expand(expanded ? undefined : label)}
+                        aria-controls={'sub-' + label}
+                        aria-expanded={expanded}
+                      >
+                        {label}
+                        <ChevronRight />
+                      </button>
+                      <div className="phone-sub" id={'sub-' + label} inert={!expanded}>
+                        <div>
+                          {label !== 'Resources'
+                            ? (label === 'Product' ? examples : solutions).map(
+                                ([title, , text], i) => (
+                                  <details key={title}>
+                                    <summary>
+                                      <span className="product-number">
+                                        {String(i + 1).padStart(2, '0')}
+                                      </span>
+                                      {title}
+                                    </summary>
+                                    <p>
+                                      <strong>Coming soon</strong>
+                                      {text}
+                                    </p>
+                                  </details>
+                                ),
+                              )
+                            : (
+                                [
+                                  'How it works',
+                                  'Documentation',
+                                  'Blog',
+                                  'What’s new',
+                                  'About',
+                                  'Careers',
+                                  'Cookies',
+                                ] as const
+                              ).map((item) => (
+                                <button key={item} onClick={() => visit(item)}>
+                                  {item}
+                                </button>
+                              ))}
+                        </div>
+                      </div>
+                    </section>
+                  );
+                })}
+                <div className="phone-row">
+                  <Link to="/pricing" onClick={() => close()}>
+                    Pricing
+                  </Link>
+                </div>
+              </>
+            )}
+            {(access
+              ? (['Community', 'Help', 'Security', 'Settings'] as const)
+              : (['Help', 'Settings', 'Cookies'] as const)
+            ).map((label) => (
               <div className="phone-row" key={label}>
                 <button onClick={() => visit(label)}>{label}</button>
               </div>

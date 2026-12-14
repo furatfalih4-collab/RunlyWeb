@@ -1,6 +1,17 @@
-import { subscriptions, type Tier } from '../shared/subscriptions.js';
-export function stripePrice(tier: Tier) {
-  return process.env['STRIPE_' + tier.toUpperCase() + '_PRICE_ID'];
+import {
+  subscriptions,
+  intervals,
+  rate,
+  type Interval,
+  type Tier,
+} from '../shared/subscriptions.js';
+export function stripePrice(tier: Tier, interval: Interval = 'monthly') {
+  return process.env[
+    'STRIPE_' +
+      tier.toUpperCase() +
+      (interval === 'monthly' ? '' : '_' + interval.toUpperCase()) +
+      '_PRICE_ID'
+  ];
 }
 import Stripe from 'stripe';
 import type { Request, Response } from 'express';
@@ -43,19 +54,27 @@ export async function webhook(req: Request, res: Response) {
     }
     if (event.type === 'invoice.paid' && data.amount_paid > 0) {
       const user = one('SELECT * FROM users WHERE stripe_customer=?', String(data.customer));
-      const tier = subscriptions.find((plan) => {
-        const price = stripePrice(plan.id);
-        return (
-          price &&
-          data.lines?.data?.some(
-            (line: any) => (line.pricing?.price_details?.price || line.price?.id) === price,
-          )
+      const line = data.lines?.data?.filter(
+        (line: any) =>
+          !line.proration &&
+          !line.parent?.subscription_item_details?.proration &&
+          (line.amount === undefined || line.amount > 0),
+      );
+      const purchased = subscriptions
+        .flatMap((plan) =>
+          intervals.map((interval) => ({ plan, interval, price: stripePrice(plan.id, interval) })),
+        )
+        .filter(
+          ({ price }) =>
+            price &&
+            line?.some((l: any) => (l.pricing?.price_details?.price || l.price?.id) === price),
         );
-      })?.id;
+      const tier = purchased.length === 1 ? purchased[0].plan.id : undefined;
       if (user && tier && !one('SELECT id FROM ledger WHERE reference=?', 'invoice:' + data.id)) {
         grantCredits(
           user.id,
-          plans[tier].monthlyCredits,
+          plans[tier].monthlyCredits *
+            rate(purchased[0].plan.dollars, purchased[0].interval).months,
           'Subscription credits',
           'invoice:' + data.id,
         );

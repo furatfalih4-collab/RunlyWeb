@@ -69,13 +69,145 @@ try {
       break;
     await page.waitForTimeout(100);
   }
-  if (process.argv.includes('--account')) {
+  if (process.argv.includes('--phone')) {
+    await post('auth/local', {});
+    const chat = await post('chats', { name: 'Studio journal' });
+    const base = '/api/chats/' + chat.id;
+    await page.setViewportSize({ width: 425, height: 816 });
+    await go('/workspace', '.phone-dock');
+    await button('Workspace menu').click();
+    await page.getByRole('dialog').waitFor();
+    await page.keyboard.press('Escape');
+    await button('Account menu').click();
+    await page.locator('.phone-sheet').getByText('Dark appearance').click();
+    await page.keyboard.press('Escape');
+    await shot('phone-start');
+    const dock = page.locator('.phone-dock');
+    await dock.getByLabel('Projects').click();
+    await button('New project').click();
+    await page.getByRole('dialog').waitFor();
+    await page.keyboard.press('Escape');
+    await dock.getByLabel('Chats').click();
+    await button('Find Chats').click();
+    await page.getByRole('searchbox').fill('journal');
+    const row = page.locator('.hub-item a').first();
+    await row.click();
+    const input = page.getByLabel('Message Runly');
+    await input.fill('Draft one');
+    await input.press('Shift+Enter');
+    await input.pressSequentially('Second line');
+    const saved = page.waitForResponse(
+      (r) => r.url().endsWith(base) && r.request().method() === 'PATCH',
+    );
+    await page.getByLabel('Close conversation').click();
+    assert.ok((await saved).ok());
+    await row.click();
+    await input.waitFor();
+    assert.equal(await input.inputValue(), 'Draft one\nSecond line');
+    await page.getByLabel('Conversation options').click();
+    await button('Share project').waitFor();
+    await page.keyboard.press('Escape');
+    await input.fill('Keep the navigation short');
+    // Deterministic event fixture. No model or paid account is contacted.
+    let state = 'idle';
+    const streamId = 'test-stream';
+    await page.route('**' + base + '/jobs', (route) => {
+      state = 'running';
+      return route.fulfill({ status: 202, json: { id: streamId } });
+    });
+    await page.route('**' + base + '/snapshot', async (route) => {
+      const data = await (await route.fetch()).json();
+      if (state !== 'idle') {
+        data.chat.draft = '';
+        data.messages = [
+          {
+            id: 'first',
+            created_at: Date.now(),
+            role: 'user',
+            content: 'Keep the navigation short',
+          },
+        ];
+        data.jobs = [{ id: streamId, status: state, kind: 'chat', created_at: Date.now() }];
+      }
+      return route.fulfill({ json: data });
+    });
+    await page.addInitScript(() => {
+      const Real = window.EventSource;
+      window.EventSource = class extends EventTarget {
+        constructor(url) {
+          super();
+          if (!url.includes('test-stream')) return new Real(url);
+          window.emitDelta = (text, id) =>
+            this.onmessage?.({
+              data: JSON.stringify({ id, type: 'delta', payload: JSON.stringify({ text }) }),
+            });
+        }
+        close() {}
+      };
+    });
+    await page.reload();
+    await input.fill('Keep the navigation short');
+    await button('Send message').click();
+    await button('Stop response').waitFor();
+    await page.waitForFunction(() => window.emitDelta);
+    await page.evaluate(() => {
+      window.emitDelta('First paragraph.', 1);
+      window.emitDelta('duplicate', 1);
+    });
+    await page.getByText('First paragraph.', { exact: true }).waitFor();
+    await shot('phone-stream');
+    await page.evaluate(() => {
+      for (let i = 2; i < 150; i++) window.emitDelta('More text in the response.\n', i);
+    });
+    const scroll = page.locator('.conversation-scroll');
+    await page.waitForFunction(
+      () => document.querySelector('.conversation-scroll').scrollTop > 800,
+    );
+    await scroll.evaluate((e) => {
+      e.scrollTop = 0;
+    });
+    await page.waitForTimeout(80);
+    await page.evaluate(() => window.emitDelta('Last paragraph.', 150));
+    await page.getByText(/Last paragraph/).waitFor();
+    assert.equal(await scroll.evaluate((e) => e.scrollTop), 0);
+    await page.route('**/api/jobs/test-stream/cancel', (route) => {
+      state = 'cancelled';
+      return route.fulfill({ json: { ok: true } });
+    });
+    await button('Stop response').click();
+    await button('Stop response').waitFor({ state: 'hidden' });
+    await fits();
+  } else if (process.argv.includes('--account')) {
     await post('auth/local', {});
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.emulateMedia({ reducedMotion: 'reduce' });
+    await go('/', '.sky-prompt');
+    await shot('landing-new');
+    await page.locator('.example-stage').scrollIntoViewIfNeeded();
+    await shot('walk-new');
+    await button('Use this brief').click();
+    assert.match(await page.getByLabel('Describe your idea').inputValue(), /pottery/);
+    await page.locator('.night-bar').getByText('Resources').hover();
+    await page.locator('.sky-menu').getByText('Documentation').click();
+    await page.waitForURL('**/docs');
+    await page.getByLabel('Search documentation').fill('project');
+    await shot('docs-new');
+    await page.keyboard.press('Escape');
     await go('/workspace', '.welcome-composer');
+    await button('New project').click();
+    await page.getByLabel('Project name', { exact: true }).fill('Calendar');
+    await button('Create project').click();
+    await button('New chat in Calendar').click();
+    await page.locator('.run-composer').waitFor();
+    await button('Run mode').click();
+    await shot('mode-new');
+    await page.keyboard.press('Escape');
+    assert.equal(await page.locator('.phone-dock').count(), 0);
     await button('Collapse navigation').click();
+    await button('Expand navigation').hover();
+    await page.locator('.app-sidebar').waitFor();
     await page.locator('.profile-menu summary').click();
+    await shot('drawer-new');
     await button('Sign out').click();
     await page.waitForURL('**/login');
     assert.equal((await (await page.request.get('/api/session')).json()).user, null);
@@ -91,13 +223,18 @@ try {
     await page.locator('input[name=name]').fill('Test member');
     await page.locator('input[name=email]').fill('member@example.test');
     await page.locator('input[name=password]').fill('a strong test password');
+    await page.locator('#policy-agreement').check();
     await page.locator('.auth-submit').click();
     await page.locator('.welcome-composer').waitFor();
     assert.equal(await page.locator('.side-admin').count(), 0);
     await go('/settings', '.account-section');
     await page.getByLabel('Display name').fill('Updated member');
+    await button('evergreen').click();
     await button('Save profile').click();
     await page.getByText('Profile saved').waitFor();
+    await page.reload();
+    await page.locator('.profile-menu [data-avatar=evergreen]').waitFor();
+    assert.equal(await button('evergreen').getAttribute('aria-pressed'), 'true');
     await page.getByLabel('Current password', { exact: true }).fill('a strong test password');
     await page.getByLabel('New password', { exact: true }).fill('a different strong password');
     await button('Update password').click();
@@ -124,8 +261,10 @@ try {
     });
     const folderPath = '/project/' + folder.id,
       chatPath = '/chat/' + chat.id;
-    await go(folderPath, '.project-row-link');
+    await go('/workspace', '.welcome-composer');
+    await button('Switch to dark theme').click();
     await button('Switch to light theme').click();
+    await go(folderPath, '.project-row-link');
     await page.reload();
     await page.locator('.project-row-link').first().waitFor();
     assert.equal(await page.locator('html').getAttribute('data-theme'), 'light');
@@ -136,7 +275,8 @@ try {
     await page.keyboard.press('Escape');
     await page.locator('.project-row-link').filter({ hasText: 'Launch research' }).click();
     await page.locator('.run-composer').waitFor();
-    await page.getByLabel('Run mode').selectOption('agent');
+    await page.getByLabel('Run mode').click();
+    await page.getByRole('option', { name: 'Build', exact: true }).click();
     assert.equal(
       await page
         .locator('.artifact-panel,.preview-toolbar,[aria-label="Show workspace panel"]')
@@ -144,6 +284,11 @@ try {
       0,
     );
     await shot('audit-chat');
+    assert.equal(await page.locator('.runly-app .sky .cloud-layer').count(), 4);
+    await go('/chat/' + template.chatId, '.preview-toolbar');
+    await page.frameLocator('iframe').locator('h1').waitFor();
+    await shot('audit-studio-day');
+    await go(chatPath, '.run-composer');
     const prompt = page.getByLabel('Message Runly');
     async function composer() {
       const size = () =>
@@ -152,12 +297,17 @@ try {
           e.scrollHeight,
           e.closest('form,.run-composer').offsetHeight,
         ]);
-      const send = button('Send message');
+      const send = page.locator('.composer-send');
       assert.ok(await send.isDisabled());
       await prompt.fill('One');
       assert.ok(await send.isEnabled());
       const small = await size();
-      assert.ok(small[0] <= 26 && small[2] <= 96, small.join(','));
+      assert.ok(
+        small[0] <= 26 &&
+          small[2] <=
+            (page.viewportSize().width < 761 && page.url().endsWith('/workspace') ? 130 : 96),
+        small.join(','),
+      );
       await prompt.press('Shift+Enter');
       await prompt.pressSequentially('Two');
       assert.equal((await size())[0], 48);
@@ -175,10 +325,15 @@ try {
     await go('/chat/' + template.chatId, '.preview-toolbar');
     await page.frameLocator('iframe').locator('h1').waitFor();
     await shot('audit-build');
+    assert.equal(await page.locator('.runly-app .stars').count(), 1);
+    await button('Share project').click();
+    await page.getByText('Project access', { exact: true }).waitFor();
+    await page.keyboard.press('Escape');
     await button('Collapse navigation').click();
     await page.setViewportSize({ width: 1600, height: 930 });
     await shot('audit-studio-wide');
     await button('Expand navigation').click();
+    await page.locator('.runly-app:not(.tucked)').waitFor();
     await page.setViewportSize({ width: 1280, height: 800 });
     const preview = '/api/chats/' + template.chatId + '/preview';
     assert.equal((await page.request.get(preview + '?path=missing.html')).status(), 404);
@@ -191,7 +346,9 @@ try {
       ).ok(),
     );
     await page.reload();
-    await page.getByLabel('Preview page').selectOption('about.html');
+    await page.getByLabel('Preview page').click();
+    await page.getByLabel('Search pages').fill('about');
+    await button('/about.html').click();
     await page.frameLocator('iframe').getByText('About our studio').waitFor();
     await button('Refresh preview').click();
     await page.frameLocator('iframe').getByText('About our studio').waitFor();
@@ -200,17 +357,44 @@ try {
         'path=about.html',
       ),
     );
-    await page.getByLabel('Preview device size').selectOption('mobile');
+    await page.getByLabel('Preview device size').click();
+    await page.getByRole('option', { name: 'Mobile', exact: true }).click();
     await button('Code').click();
     await page.locator('.code-editor').waitFor();
     assert.equal(await page.locator('.code-editor').inputValue(), '<h1>About our studio</h1>');
     await button('Files').click();
-    await page.locator('.file-tree').waitFor();
+    await page.getByLabel('Search files').fill('about');
+    await button('Favorite about.html').click();
+    await page.locator('.saved-files').click();
+    assert.equal(await page.locator('.library-items > div').count(), 1);
+    await button('List').click();
+    await shot('audit-library');
+    await page.locator('.library-items button').first().click();
+    await page.locator('.code-editor').waitFor();
+    await page.locator('.code-editor').fill('<h1>Studio team</h1>');
+    await button('Save').click();
+    await page.getByText('File saved', { exact: true }).waitFor();
+    await button('Close view').click();
+    await page.frameLocator('iframe').getByText('Studio team').waitFor();
+    await button('Publish to project').click();
+    await button('Publish').click();
+    await page.getByLabel('Published link').waitFor();
+    const url = await page.getByLabel('Published link').inputValue();
+    assert.equal(await (await page.request.get(url)).text(), '<h1>Studio team</h1>');
+    await button('Done').click();
+    await button('More').click();
+    await page.locator('.studio-release strong').filter({ hasText: /^1$/ }).waitFor();
+    await button('Unpublish').click();
+    await page.getByText('Publish a page to track opens').waitFor();
+    assert.equal((await page.request.get(url)).status(), 404);
+    await button('Runs').click();
+    await page.locator('.run-history').waitFor();
     await button('Preview').click();
     await button('Refresh preview').click();
     await page.locator('.project-chat-parent').click();
     await page.locator('.projects-page').waitFor();
     assert.equal(await page.locator('iframe,.artifact-panel').count(), 0);
+    await page.keyboard.press('Escape');
     await page.getByRole('link', { name: 'Automations', exact: true }).click();
     await button('New content draft').click();
     await page.locator('textarea[name=content]').fill('Draft for the workspace check');
@@ -230,7 +414,8 @@ try {
     await button('30 days').click();
     assert.equal(await page.locator('.daily-bars button').count(), 30);
     await button('Workflows').click();
-    await page.getByLabel('Filter workflows').selectOption('failed');
+    await page.getByLabel('Filter workflows').click();
+    await page.getByRole('option', { name: 'failed' }).click();
     await button('Usage').click();
     await page.getByText('Model performance', { exact: true }).waitFor();
     for (const label of ['Accounts & billing', 'Projects & chats', 'System', 'Activity log']) {
@@ -249,15 +434,16 @@ try {
         await shot('audit-system');
       }
     }
-    for (const width of [820, 390, 320]) {
+    for (const width of [390, 320, 820]) {
       await page.setViewportSize({ width, height: 844 });
       await go('/workspace', '.welcome-composer');
       const context = page.getByLabel('Project context');
-      assert.equal(await context.inputValue(), '');
-      await context.selectOption(folder.id);
-      assert.equal(await context.inputValue(), folder.id);
+      await context.click();
+      await page.getByRole('option', { name: 'Studio notes', exact: true }).click();
+      assert.match(await context.textContent(), /Studio notes/);
       await fits();
-      await context.selectOption('');
+      await context.click();
+      await page.getByRole('option', { name: 'No project' }).click();
       await composer();
       await fits();
       await shot('audit-home-' + width);
@@ -265,7 +451,9 @@ try {
       await composer();
       await fits();
       await shot('audit-chat-' + width);
-      await go('/chat/' + template.chatId, '.preview-toolbar');
+      await go('/chat/' + template.chatId, '.workspace');
+      if (width < 761) await button('Show workspace panel').click();
+      await page.locator('.preview-toolbar').waitFor();
       await fits();
       await shot('audit-preview-' + width);
       assert.ok(
@@ -279,19 +467,20 @@ try {
       await button('Show workspace panel').click();
       await page.locator('iframe').waitFor();
       if (width < 761) {
-        await button('Open navigation').click();
-        await page.waitForTimeout(300);
+        await page.getByLabel('Close conversation').click();
+        await page.locator('.project-back').waitFor();
+      } else {
+        const mid = (selector) =>
+          page.locator(selector).evaluate((el) => {
+            const b = el.getBoundingClientRect();
+            return b.y + b.height / 2;
+          });
+        assert.ok(Math.abs((await mid('.side-brand .brand')) - (await mid('.side-brand'))) < 2);
       }
-      const mid = (selector) =>
-        page.locator(selector).evaluate((el) => {
-          const b = el.getBoundingClientRect();
-          return b.y + b.height / 2;
-        });
-      assert.ok(Math.abs((await mid('.side-brand .brand')) - (await mid('.side-brand'))) < 2);
-      if (width < 761) await page.keyboard.press('Escape');
       await go(folderPath, '.project-row-link');
       await fits();
       await shot('audit-project-' + width);
+      if (width === 820) continue;
       await go('/admin', '.operations-metrics');
       await fits();
       await shot('audit-admin-' + width);

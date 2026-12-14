@@ -1,0 +1,421 @@
+/* Sky surfaces share Runly's day / night preference. */
+:root[data-theme='light'] {
+  --bg: #f6f9fe;
+  --sidebar: #f6faff;
+  --surface: #fff;
+  --raised: #ecf3fc;
+  --line: #cad6e6;
+  --soft-line: #172e5118;
+  --hover: #284c7e12;
+  --text: #101d32;
+  --secondary: #354a66;
+  --muted: #51647b;
+  --app-selected: #ddeafa;
+  --button: #0b1019;
+  --button-text: white;
+  --focus: #28599d;
+  --error: #982d30;
+  --good: #146740;
+}
+:root:not([data-theme='light']) {
+  --bg: #0b101a;
+  --sidebar: #0d1420;
+  --surface: #131c29;
+  --raised: #1a2535;
+  --hover: #ffffff0e;
+  --line: #ffffff24;
+  --soft-line: #ffffff15;
+  --text: #f8fafe;
+  --secondary: #c3cede;
+  --muted: #a1aec2;
+  --app-selected: #25344a;
+  --button: #f4f7fc;
+  --button-text: #101826;
+  --focus: #b1d4ff;
+}
+.runly-app,
+.marketing {
+  position: relative;
+  isolation: isolate;
+}
+.runly-app > .sky,
+.marketing > .sky {
+  position: fixed;
+  opacity: 0.94;
+  z-index: -1;
+  transition: opacity 0.5s var(--ease);
+}
+.runly-app[data-home='true'] > .sky,
+.marketing > .sky {
+  opacity: 0.94;
+}
+.runly-app[data-theme='dark'] > .sky,
+.marketing[data-theme='dark'] > .sky {
+  opacity: 0.85;
+}
+[data-theme='dark'] > .sky .daylight {
+  opacity: 0;
+}
+.runly-app > .sky .starlight {
+  opacity: 0.65;
+}
+.runly-app[data-theme='light'] > .sky .starlight,
+.marketing[data-theme='light'] > .sky .starlight {
+  display: none;
+}
+.runly-app[data-theme='dark'] {
+  --studio: transparent;
+  --canvas: #131b28;
+  --control: #17212f;
+  --pill: #253143;
+  --edge: #ffffff24;
+}
+:root[data-theme='light'] .runly-app {
+  --studio: transparent;
+  --canvas: #f4f9ff;
+  --control: #fff;
+  --pill: #f3f6fa;
+  --edge: #cbd8e9;
+}
+:root .runly-app .app-sidebar,
+:root:not([data-theme='light']) .runly-app .app-sidebar {
+  background: color-mix(in srgb, var(--sidebar) 94%, transparent);
+  box-shadow: 1px 0 0 var(--soft-line);
+  --hover: #7a96b91f;
+  --raised: var(--app-selected);
+}
+.runly-app :is(.side-new, .side-nav a, .history-chat, .history-project summary, .studio-switch) {
+  border-radius: 12px;
+}
+.runly-app .app-main,
+.runly-app .app-topbar {
+  background: transparent;
+}
+.runly-app .app-topbar {
+  height: 60px;
+  font-weight: 520;
+}
+.runly-app .app-quick {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+.app-quick a:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.runly-app .app-content > .new-chat-page {
+  min-height: calc(100dvh - 60px);
+}
+.new-chat-center > .mark {
+  display: block;
+  width: 52px;
+  height: 52px;
+  margin: 0 auto 25px;
+}
+.runly-app .new-chat-center h1 {
+  margin-bottom: 32px;
+  font-size: clamp(30px, 4vw, 52px);
+  font-weight: 550;
+  letter-spacing: -0.055em;
+  line-height: 1.12;
+  text-wrap: balance;
+}
+
+.runly-app .starter-prompts button {
+  background: var(--surface);
+  padding: 10px 15px;
+  border-radius: 25px;
+  color: var(--text);
+  box-shadow: 0 4px 10px #2336570b;
+}
+.runly-app .new-chat-center .prompt-frame,
+.runly-app .conversation .prompt-frame {
+  box-shadow:
+    0 10px 28px #152b4d0e,
+    0 2px 6px #10264809;
+  border-color: var(--edge);
+}
+.runly-app .workspace .artifact-panel {
+  box-shadow: 0 6px 24px #17294d0c;
+}
+.runly-app .button {
+  border-radius: 24px;
+  font-weight: 520;
+}
+.runly-app :is(.modal, .profile-popover, .project-menu > div, .workspace-menu > div) {
+  border-radius: 21px;
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow-dialog);
+}
+.runly-app :is(.hub-heading, .projects-heading, .page-heading) h1 {
+  letter-spacing: -0.052em;
+  font-weight: 560;
+}
+.runly-app :is(.admin-nav, .project-tabs) {
+  gap: 6px;
+}
+.runly-app .admin-nav button {
+  border-radius: 22px;
+  padding: 9px 13px;
+}
+.runly-app .admin-nav button[aria-pressed='true'] {
+  background: var(--button);
+  color: var(--button-text);
+}
+.runly-app :is(.account-section, .plugin-card, .connection-card, .template, .feedback-form) {
+  border-radius: 19px;
+}
+.runly-app :is(.admin-list li, .hub-item, .project-rows li) {
+  transition: background-color 0.19s var(--ease);
+}
+.runly-app :is(.admin-list li, .hub-item, .project-rows li):hover {
+  background: var(--hover);
+}
+.beta-control .queue-list small {
+  display: block;
+  color: var(--secondary);
+  font-size: 12px;
+}
+.beta-control > header {
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 13px;
+}
+.beta-control .queue-list {
+  margin-top: 18px;
+}
+.beta-control .queue-list > ol {
+  max-height: 50dvh;
+}
+.beta-control .queue-list li {
+  grid-template-columns: minmax(3ch, auto) auto minmax(0, 1fr) auto;
+}
+.beta-control .queue-list li button {
+  font-size: 13px;
+  min-height: 34px;
+  padding: 6px 14px;
+}
+.runly-app[data-theme='light'] .side-feedback {
+  background: var(--surface);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .runly-app .app-content > :is(.page, .hub-page, .projects-page, .workspace, .new-chat-page) {
+    animation: none;
+  }
+  .runly-app .app-sidebar,
+  .runly-app .app-main,
+  .runly-app .app-topbar,
+  .runly-app .prompt-frame,
+  .runly-app .artifact-panel {
+    transition:
+      background-color 0.24s var(--ease),
+      color 0.18s var(--ease),
+      border-color 0.22s var(--ease);
+  }
+  .runly-app .starter-prompts button {
+    transition:
+      transform 0.24s var(--ease),
+      box-shadow 0.24s var(--ease);
+  }
+  .runly-app .starter-prompts button:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 6px 18px #1a2e521a;
+  }
+  .runly-app .new-chat-center > .mark {
+    animation: mark-reveal 0.7s var(--ease);
+  }
+  @keyframes mark-reveal {
+    from {
+      clip-path: inset(0 0 100% 0);
+    }
+    to {
+      clip-path: inset(0);
+    }
+  }
+}
+.runly-app[data-reduce='true'] * {
+  animation-duration: 0.001ms !important;
+  transition-duration: 0.001ms !important;
+  animation-iteration-count: 1 !important;
+}
+@media (max-width: 760px) {
+  .runly-app .app-topbar {
+    padding-inline: 12px;
+    gap: 6px;
+  }
+  .runly-app .app-quick {
+    gap: 11px;
+  }
+  .app-topbar > div {
+    min-width: 0;
+  }
+  .app-topbar > div span {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .runly-app .app-sidebar {
+    transition: transform 0.26s var(--ease);
+  }
+  .runly-app .starter-prompts button {
+    padding: 8px 11px;
+  }
+
+  .new-chat-center > .mark {
+    margin-bottom: 15px;
+    width: 36px;
+    height: 36px;
+  }
+}
+
+.runly-app .app-sidebar {
+  padding: 8px 9px 6px;
+}
+.app-sidebar .side-brand {
+  padding: 0 3px;
+  margin-bottom: 5px;
+}
+.app-sidebar .side-brand .brand {
+  border-radius: 50%;
+  background: var(--hover);
+  padding: 4px;
+}
+.app-sidebar .side-brand .brand .mark {
+  width: 21px;
+  height: 21px;
+}
+.app-sidebar .side-label {
+  font-size: 13px;
+  font-weight: 470;
+  color: var(--muted);
+}
+.app-sidebar .side-history {
+  margin-top: 14px;
+}
+.app-sidebar .history-project summary > svg:last-child {
+  opacity: 0;
+}
+.history-project:is(:focus-within, :hover) summary > svg:last-child {
+  opacity: 1;
+}
+.app-sidebar .history-project summary:has(a[aria-current]) {
+  background: var(--app-selected);
+}
+.app-sidebar .side-footer {
+  position: relative;
+  margin-top: 6px;
+}
+.app-sidebar .profile-menu summary {
+  width: fit-content;
+}
+.app-sidebar .profile-menu summary .avatar {
+  width: 24px;
+  height: 24px;
+}
+.app-sidebar .profile-menu summary :is(div:nth-child(2), svg) {
+  display: none;
+}
+.app-sidebar .profile-popover {
+  max-height: calc(100dvh - 90px);
+  overflow: auto;
+  bottom: 48px;
+}
+.side-footer .feedback-link {
+  position: absolute;
+  right: 4px;
+  bottom: 5px;
+  z-index: 1;
+}
+.app-sidebar .side-feedback {
+  position: relative;
+  isolation: isolate;
+  width: 100%;
+  text-align: left;
+  margin-top: 14px;
+  min-height: 56px;
+  padding: 10px 12px;
+}
+.app-sidebar .side-feedback:before {
+  content: '';
+  position: absolute;
+  border: 1px solid var(--line);
+  border-bottom: 0;
+  inset: -7px 6px auto;
+  height: 6px;
+  border-radius: 12px 12px 0 0;
+}
+.app-sidebar .side-feedback:after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0 0 0 auto;
+  width: 58px;
+  background: linear-gradient(50deg, #b394ed, #ee569d 60%, #ff804c);
+  border-radius: 12px;
+  mask:
+    radial-gradient(ellipse 72% 39% at 94% 0, #000 98%, transparent),
+    radial-gradient(ellipse 98% 40% at 100% 48%, #000 98%, transparent),
+    radial-gradient(ellipse 75% 40% at 97% 95%, #000 98%, transparent);
+  transition: width 0.32s var(--ease);
+}
+.app-sidebar .side-feedback:hover:after {
+  width: 65px;
+}
+.app-sidebar .side-feedback span {
+  font-size: 11.5px;
+}
+.runly-app .app-sidebar .side-feedback .mark {
+  margin-right: 2px;
+  width: 20px;
+  height: 20px;
+  filter: brightness(0);
+  transition: transform 0.32s var(--ease);
+}
+.app-sidebar .side-feedback:hover .mark {
+  transform: rotate(-10deg);
+}
+@media (min-width: 761px) {
+  .compact .app-sidebar .side-feedback {
+    display: none;
+  }
+  .compact .side-footer .feedback-link {
+    position: static;
+    margin: auto;
+  }
+}
+@media (hover: none) {
+  .app-sidebar .history-project summary > svg:last-child {
+    opacity: 1;
+  }
+}
+.runly-app .workspace .build-result {
+  background: color-mix(in srgb, var(--control) 78%, transparent);
+}
+.runly-app .workspace .preview-tips {
+  background: color-mix(in srgb, var(--canvas) 85%, transparent);
+}
+
+/* Keep both cloud banks in the exposed area beside the preview. */
+@media (min-width: 1014px) {
+  .conversation-route:has(.artifact-panel) > .sky .layer-0 {
+    left: 4%;
+    bottom: 18%;
+    width: clamp(280px, 33vw, 60vh);
+  }
+  .conversation-route:has(.artifact-panel) > .sky .layer-1 {
+    right: 29%;
+    bottom: 24%;
+    width: clamp(300px, 32vw, 60vh);
+  }
+  .conversation-route:has(.artifact-panel) > .sky .layer-2 {
+    left: 30%;
+    bottom: 13%;
+  }
+  .conversation-route:has(.artifact-panel) > .sky .layer-3 {
+    right: 49%;
+    bottom: 51%;
+    width: 9vw;
+  }
+}

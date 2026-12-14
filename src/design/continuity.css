@@ -1,0 +1,481 @@
+.runly-app {
+  --glide: cubic-bezier(0.22, 0.72, 0.2, 1);
+}
+.runly-app .app-sidebar {
+  height: 100dvh;
+  max-height: 100dvh;
+  box-sizing: border-box;
+  padding-bottom: max(12px, env(safe-area-inset-bottom));
+}
+.runly-app .app-sidebar > * {
+  flex: none;
+}
+.runly-app .app-sidebar .side-history {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+}
+.runly-app .app-sidebar .side-footer {
+  margin-top: auto;
+}
+.runly-app .app-sidebar .profile-popover {
+  bottom: 48px;
+  left: 0;
+  width: 236px;
+  max-height: calc(100dvh - 100px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.runly-app .studio-switch {
+  display: flex;
+  align-items: center;
+  text-align: left;
+  cursor: pointer;
+  color: var(--text);
+}
+.runly-app .app-sidebar .folder-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-right: 6px;
+}
+.app-sidebar .folder-heading a:hover {
+  text-decoration: underline;
+}
+.runly-app .app-sidebar .history-project summary {
+  display: flex;
+  gap: 6px;
+  padding-right: 4px;
+}
+.runly-app .history-project summary .folder-name {
+  flex: 1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 14px;
+}
+.runly-app
+  .app-sidebar
+  :is(.folder-heading button, .history-project summary button, .history-project summary a) {
+  display: grid;
+  place-items: center;
+  flex: none;
+  border-radius: 8px;
+  color: var(--secondary);
+  width: 26px;
+  height: 26px;
+  padding: 0;
+}
+.runly-app
+  .app-sidebar
+  :is(.folder-heading button, .history-project summary button, .history-project summary a):hover {
+  background: var(--hover);
+}
+.runly-app
+  .app-sidebar
+  :is(.folder-heading button, .history-project summary button, .history-project summary a)
+  svg {
+  width: 16px;
+  height: 16px;
+  rotate: none;
+  transform: none;
+}
+.runly-app .app-sidebar .history-project[open] summary {
+  background: var(--hover);
+}
+.runly-app .app-sidebar .history-project[open] summary + div:empty {
+  display: none;
+}
+.runly-app .workspace :is(.workbench, .conversation, .conversation-scroll, .project-header),
+.runly-app .app-content > .workspace {
+  background: transparent;
+}
+.runly-app .app-content .workspace .message.user {
+  background: color-mix(in srgb, var(--surface) 48%, var(--app-selected));
+  border-color: var(--soft-line);
+}
+.workspace iframe[title='Project preview'] {
+  opacity: 0;
+}
+.workspace iframe[data-loaded='yes'] {
+  opacity: 1;
+  transition: opacity 0.15s;
+}
+.runly-app :is(.run-controls, .welcome-composer-tools) button.choice-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 0 10px;
+  min-width: 0;
+  height: 34px;
+  width: auto;
+  font-size: 14px;
+  color: var(--text);
+  background: var(--pill);
+  border: 1px solid var(--edge);
+  border-radius: 18px;
+  box-shadow: none;
+  white-space: nowrap;
+}
+.runly-app :is(.run-controls, .welcome-composer-tools) button.choice-button svg {
+  width: 14px;
+  height: 14px;
+}
+.runly-app .context-choice span {
+  max-width: 9em;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.runly-app .choice-button[aria-expanded='true'] {
+  background: var(--app-selected);
+}
+.choice-list {
+  position: fixed;
+  z-index: 500;
+  min-width: min(210px, 90vw);
+  max-width: min(310px, 95vw);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 6px;
+  border-radius: 17px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow:
+    0 8px 36px #07163420,
+    0 2px 6px #0716340d;
+}
+.choice-list button {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 10px 12px;
+  border-radius: 11px;
+  font-weight: 500;
+  font-size: 14px;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.choice-list button small {
+  display: block;
+  color: var(--muted);
+  margin-top: 3px;
+  font-weight: 400;
+  font-size: 12px;
+}
+.choice-list button:focus-visible,
+.choice-list button:hover,
+.choice-list button[aria-selected='true'] {
+  background: var(--hover);
+}
+.choice-list button:focus-visible {
+  outline: 1px solid var(--line);
+  outline-offset: -1px;
+}
+.choice-list svg {
+  flex: none;
+}
+.runly-app .modal:has(> .projects-page) {
+  width: min(790px, 94vw);
+  max-width: 94vw;
+  padding: 20px 24px 28px;
+  border-radius: 26px;
+  max-height: 90dvh;
+  overflow: auto;
+}
+.runly-app .modal > .projects-page {
+  max-width: none;
+  width: auto;
+  margin: 0;
+  padding: 0;
+}
+.runly-app .modal:has(> .projects-page) > header {
+  margin-bottom: 8px;
+}
+.runly-app .modal:has(> .projects-page) > header h2 {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--muted);
+}
+.project-underlay {
+  height: calc(100dvh - 60px);
+  display: grid;
+  align-content: center;
+}
+@media (min-width: 761px) {
+  .runly-app :is(.phone-mast, .phone-dock, .phone-list-title, .mobile-only, .phone-tools) {
+    display: none !important;
+  }
+  .runly-app {
+    grid-template-columns: 252px minmax(0, 1fr);
+  }
+  .runly-app .app-sidebar {
+    width: 252px;
+    position: fixed;
+    left: 0;
+    top: 0;
+  }
+  .runly-app.tucked {
+    grid-template-columns: 0px minmax(0, 1fr);
+  }
+  .runly-app.tucked .app-sidebar {
+    position: fixed;
+    left: 0;
+    top: 0;
+    transform: translateX(calc(-100% - 10px));
+    visibility: hidden;
+  }
+  .runly-app .app-main {
+    grid-column: 2;
+  }
+  .runly-app.tucked.drawer-open .app-sidebar {
+    transform: none;
+    visibility: visible;
+  }
+  .runly-app.tucked.floating .app-sidebar {
+    top: 52px;
+    left: 8px;
+    height: calc(100dvh - 62px);
+    border-radius: 22px;
+    box-shadow:
+      0 8px 36px #05102230,
+      0 0 0 1px var(--line);
+    background: var(--sidebar);
+    padding-top: 6px;
+  }
+  .runly-app.tucked.floating .side-brand {
+    display: none;
+  }
+  .runly-app.tucked .open-drawer {
+    position: fixed;
+    left: 10px;
+    top: 10px;
+    z-index: 40;
+    background: var(--hover);
+    border-radius: 50%;
+    width: 34px;
+    height: 34px;
+  }
+
+  .runly-app.tucked :is(.app-topbar, .conversation-toolbar) {
+    padding-left: 54px;
+  }
+  .runly-app .app-sidebar .side-brand {
+    min-height: 34px;
+  }
+  .runly-app .app-sidebar .side-feedback {
+    margin-bottom: 4px;
+  }
+  .runly-app .app-content:has(.project-underlay) {
+    overflow: hidden;
+  }
+}
+@media (max-height: 630px) {
+  .runly-app .app-sidebar .side-feedback {
+    display: none;
+  }
+}
+@media (max-width: 760px) {
+  .project-underlay {
+    display: none;
+  }
+  .runly-app :is(.run-controls, .welcome-composer-tools) button.choice-button {
+    height: 36px;
+    background: transparent;
+    border: 0;
+    padding: 0 6px;
+  }
+  .runly-app .context-choice span,
+  .runly-app .context-choice svg:last-child {
+    display: none;
+  }
+  .runly-app .app-sidebar .side-brand button {
+    display: none;
+  }
+}
+@keyframes soft-open {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  :root
+    .runly-app[data-reduce='false']
+    :is(
+      dialog.modal[open],
+      details[open] > .profile-popover,
+      .workspace-menu[open] > div,
+      .project-menu[open] > div
+    ),
+  :root .choice-list[data-still='false'],
+  :root .night[data-reduce='false'] :is(.modal[open], .sky-menu) {
+    animation: soft-open 0.17s cubic-bezier(0.22, 0.72, 0.2, 1);
+    transform: none;
+  }
+  @media (min-width: 761px) {
+    :root .runly-app[data-reduce='false'] {
+      transition: grid-template-columns 0.22s var(--glide);
+    }
+    :root .runly-app[data-reduce='false'] .app-sidebar {
+      transition:
+        transform 0.22s var(--glide),
+        visibility 0.22s;
+    }
+    :root .runly-app[data-reduce='false'].drawer-open .app-sidebar {
+      transition-delay: 0s;
+    }
+  }
+}
+
+.runly-app .device-control svg:last-child {
+  display: none;
+}
+.runly-app .editor-toolbar .choice-button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  overflow-wrap: anywhere;
+  min-width: 0;
+  text-align: left;
+}
+.runly-app .editor-toolbar .choice-button svg {
+  flex: none;
+}
+.runly-app .context-choice:has(span) {
+  color: var(--focus);
+  background: var(--app-selected);
+  border: 1px solid var(--line);
+}
+@media (max-width: 760px) {
+  .runly-app .context-choice:has(span) {
+    background: var(--app-selected);
+    color: var(--focus);
+    box-shadow: 0 0 0 1px var(--focus) inset;
+  }
+}
+.choice-list:popover-open {
+  margin: 0;
+  inset: auto;
+  position: fixed;
+}
+.runly-app .field-choice {
+  display: inline-flex;
+  min-width: 0;
+  position: relative;
+}
+.runly-app .field-trigger {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 9px 13px;
+  min-height: 38px;
+  font-size: 14px;
+  border-radius: 13px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  color: var(--text);
+}
+.field-trigger svg {
+  width: 15px;
+  height: 15px;
+  flex: none;
+}
+.runly-app .field-trigger:hover,
+.runly-app .knowledge-picker:hover {
+  background: var(--hover);
+}
+.runly-app .knowledge-upload .knowledge-picker {
+  display: flex;
+  align-items: center;
+  flex-direction: row;
+  gap: 9px;
+  padding: 11px 15px;
+  color: var(--text);
+  font-size: 14px;
+  cursor: pointer;
+  border-radius: 15px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  min-width: 0;
+}
+.knowledge-picker span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.runly-app label:has(input[type='file']) input[type='file'] {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.runly-app label:has(input[type='file']) {
+  position: relative;
+  overflow: hidden;
+  cursor: pointer;
+}
+.runly-app label:has(input[type='file']:focus-visible) {
+  outline: 2px solid currentColor;
+  outline-offset: 3px;
+}
+.runly-app
+  :is(.studio-switch b, .profile-menu .avatar, .phone-mast button, .phone-mast b)
+  .sky-avatar {
+  width: 100%;
+  height: 100%;
+  max-width: 38px;
+  max-height: 38px;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border-radius: inherit;
+}
+.runly-app .profile-pictures {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  border: none;
+  padding: 0;
+  min-width: 0;
+}
+.profile-pictures legend {
+  margin-bottom: 10px;
+  font-size: 14px;
+}
+.profile-pictures button {
+  padding: 3px;
+  border: 2px solid transparent;
+  border-radius: 50%;
+  background: none;
+}
+.profile-pictures button[aria-pressed='true'] {
+  border-color: currentColor;
+}
+.profile-pictures button:hover {
+  background: var(--hover);
+}
+.profile-pictures .sky-avatar {
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 50%;
+  width: 40px;
+  height: 40px;
+}
+.inline-output :is(img, video) {
+  max-width: 100%;
+  max-height: 54vh;
+  border-radius: 16px;
+}

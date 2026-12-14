@@ -46,6 +46,8 @@ export function openSqlite() {
       db.exec(`ALTER TABLE ${table} ADD COLUMN ${name} ${definition}`);
   }
   column('users', 'verified_admin', 'INTEGER NOT NULL DEFAULT 0');
+  column('users', 'profile_avatar', 'TEXT');
+  column('waitlist', 'approved_at', 'INTEGER');
   column('waitlist', 'avatar', "TEXT NOT NULL DEFAULT 'orbit'");
   column('projects', 'is_workspace', 'INTEGER NOT NULL DEFAULT 0');
   column('projects', 'icon', "TEXT NOT NULL DEFAULT 'folder'");
@@ -65,6 +67,7 @@ export function openSqlite() {
   CREATE TABLE IF NOT EXISTS chats(id TEXT PRIMARY KEY,project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,owner_id TEXT NOT NULL REFERENCES users(id),name TEXT NOT NULL,archived INTEGER NOT NULL DEFAULT 0,created_at INTEGER NOT NULL,updated_at INTEGER NOT NULL);
   CREATE TABLE IF NOT EXISTS platform_settings(name TEXT PRIMARY KEY,value TEXT NOT NULL);
   CREATE TABLE IF NOT EXISTS migrations(name TEXT PRIMARY KEY);CREATE TABLE IF NOT EXISTS chat_files(chat_id TEXT REFERENCES chats(id) ON DELETE CASCADE,path TEXT,content TEXT NOT NULL,updated_at INTEGER NOT NULL,PRIMARY KEY(chat_id,path));
+  CREATE TABLE IF NOT EXISTS publications(chat_id TEXT PRIMARY KEY REFERENCES chats(id) ON DELETE CASCADE,id TEXT NOT NULL UNIQUE,path TEXT NOT NULL,content TEXT NOT NULL,published_at BIGINT NOT NULL,views BIGINT NOT NULL);
   CREATE INDEX IF NOT EXISTS chats_project ON chats(project_id,updated_at);
   CREATE TABLE IF NOT EXISTS project_knowledge(
    project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,

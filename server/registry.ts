@@ -75,9 +75,9 @@ export const models: ModelSpec[] = [
 ];
 export const plans = {
   free: { name: 'Personal', monthlyCredits: 0, premium: false },
-  starter: { name: 'Starter', monthlyCredits: 2500, premium: false },
-  studio: { name: 'Studio', monthlyCredits: 5000, premium: true },
-  pro: { name: 'Pro', monthlyCredits: 8500, premium: true },
+  starter: { name: 'Plus', monthlyCredits: 2500, premium: false },
+  studio: { name: 'Pro', monthlyCredits: 5000, premium: true },
+  pro: { name: 'Max', monthlyCredits: 8500, premium: true },
   local: { name: 'Local workspace', monthlyCredits: 0, premium: true },
 };
 export const operationCredits = { chat: 10, agent: 120, image: 30, video: 180 };
@@ -166,10 +166,10 @@ export function providerStatuses() {
       name: 'Stripe',
       configured:
         !!process.env.STRIPE_SECRET_KEY &&
-        !!(
-          process.env.STRIPE_STUDIO_PRICE_ID ||
-          process.env.STRIPE_STARTER_PRICE_ID ||
-          process.env.STRIPE_PRO_PRICE_ID
+        Object.keys(process.env).some(
+          (k) =>
+            /^STRIPE_(STARTER|STUDIO|PRO)(_QUARTERLY|_ANNUAL)?_PRICE_ID$/.test(k) &&
+            !!process.env[k],
         ) &&
         !!process.env.STRIPE_WEBHOOK_SECRET,
       capabilities: ['Subscriptions'],

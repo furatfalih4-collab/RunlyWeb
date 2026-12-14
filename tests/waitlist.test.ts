@@ -116,16 +116,31 @@ test('stable positions, private roster, restricted workspace, audited beta trans
   assert.equal(inbox[0].email, account('Nora').email);
   await admin.post('/api/admin/waitlist/resolve').send({ id: inbox[0].id }).expect(200);
   assert.deepEqual((await admin.get('/api/admin/waitlist/requests')).body, []);
-  const release = (open: boolean) =>
-    admin.post('/api/admin/waitlist/release').send({ open }).expect(200);
-  await release(true);
-  assert.equal((await roster()).open, true);
+  const access = (approved: boolean) =>
+    admin.post('/api/admin/waitlist/access').send({ position: 1, approved }).expect(200);
+  await admin.post('/api/admin/waitlist/release').send({ open: true }).expect(404);
+  await first.post('/api/admin/waitlist/access').send({ position: 1, approved: true }).expect(403);
+  await first.get('/api/config').expect(403);
+  run('UPDATE waitlist SET admitted_at=1 WHERE position=1');
   await first.get('/api/projects').expect(403);
+  await access(true);
+  assert.equal((await roster()).open, false);
+  assert.equal((await first.get('/api/waitlist')).body.open, true);
+  assert.equal((await roster()).members[0].email, undefined);
   await first.post('/api/waitlist/enter').send({}).expect(200);
   await first.get('/api/projects').expect(200);
-  await first.post('/api/admin/waitlist/release').send({ open: false }).expect(403);
+  await first.post('/api/auth/logout').send({}).expect(200);
+  await first.post('/api/auth/login').send({ email: 'nora@example.test', password }).expect(200);
+  const returning = (await first.get('/api/session')).body;
+  assert.equal(returning.user.avatar, 'luna');
+  assert.equal(returning.user.id, firstSession.user.id);
+  assert.equal(returning.waiting, false);
+  await first.get('/api/config').expect(200);
+  await first.post('/api/admin/waitlist/access').send({ position: 2, approved: true }).expect(403);
   await second.get('/api/projects').expect(403);
-  await release(false);
+  await second.post('/api/waitlist/enter').send({}).expect(403);
+  await access(false);
+  await first.get('/api/config').expect(403);
   await first.get('/api/projects').expect(403);
   assert.equal((await first.get('/api/waitlist')).body.position, 1);
   assert.equal(one("SELECT COUNT(*) n FROM audit WHERE action LIKE 'admin.beta.%'")!.n, 2);

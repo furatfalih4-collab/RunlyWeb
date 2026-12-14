@@ -115,7 +115,7 @@
 }
 @keyframes unfold {
   from {
-    transform: perspective(80px) rotateX(-60deg);
+    transform: translateY(2px);
   }
 }
 @keyframes sway {

@@ -1,3 +1,4 @@
+import { Choice } from './design/Choice';
 import { Mic, Square } from 'lucide-react';
 import { useEffect, useState, useLayoutEffect, useRef, type ComponentProps } from 'react';
 import { useApp } from './App';
@@ -8,27 +9,7 @@ export function Prompt({ ref: external, ...props }: ComponentProps<'textarea'>) 
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
-    const box = el.parentElement;
-    if (!box) return;
-    let height = box.offsetHeight;
-    const resize = new ResizeObserver(() => {
-      const delta = box.offsetHeight - height;
-      height = box.offsetHeight;
-      if (!delta || matchMedia('(prefers-reduced-motion:reduce)').matches) return;
-      // Keep the input and caret stationary. Ease only the frame as line count changes.
-      const frame = box.querySelector<HTMLElement>('.prompt-frame');
-      if (!frame) return;
-      frame.getAnimations().forEach((animation) => animation.cancel());
-      frame.animate(
-        [
-          { transform: 'scaleY(' + Math.max(0.82, Math.min(1.18, 1 - delta / height)) + ')' },
-          { transform: 'scaleY(1)' },
-        ],
-        { duration: 160, easing: getComputedStyle(box).getPropertyValue('--ease').trim() },
-      );
-    });
-    resize.observe(box);
-    if (CSS.supports('field-sizing', 'content')) return () => resize.disconnect();
+    if (CSS.supports('field-sizing', 'content')) return;
     let width = el.clientWidth;
     const fit = () => {
       el.style.height = 'auto';
@@ -43,7 +24,6 @@ export function Prompt({ ref: external, ...props }: ComponentProps<'textarea'>) 
     fit();
     observer.observe(el);
     return () => {
-      resize.disconnect();
       observer.disconnect();
     };
   }, [ref]);
@@ -64,14 +44,18 @@ export function Prompt({ ref: external, ...props }: ComponentProps<'textarea'>) 
 export function ModelChoice({ value, change }: { value: string; change: (s: string) => void }) {
   const { config } = useApp();
   return (
-    <select aria-label="Model" value={value} onChange={(e) => change(e.target.value)}>
-      <option value="auto">Auto</option>
-      {config.models.map((m: { id: string }) => (
-        <option key={m.id} value={m.id}>
-          {m.id.charAt(0).toUpperCase() + m.id.slice(1)}
-        </option>
-      ))}
-    </select>
+    <Choice
+      label="Model"
+      value={value}
+      change={change}
+      options={[
+        ['auto', 'Auto'],
+        ...config.models.map((m: { id: string }): [string, string] => [
+          m.id,
+          m.id.charAt(0).toUpperCase() + m.id.slice(1),
+        ]),
+      ]}
+    />
   );
 }
 

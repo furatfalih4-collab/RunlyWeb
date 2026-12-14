@@ -205,7 +205,12 @@ function enqueueRun(
       Number(analyticsContext.getStore() === true),
       jobId,
     );
-    run('UPDATE chats SET updated_at=? WHERE id=?', now, chatId);
+    run(
+      "UPDATE chats SET updated_at=?,draft=CASE WHEN trim(draft)=? THEN '' ELSE draft END WHERE id=?",
+      now,
+      prompt.trim(),
+      chatId,
+    );
     run(
       'INSERT INTO ledger VALUES(?,?,?,?,?,?)',
       id(),

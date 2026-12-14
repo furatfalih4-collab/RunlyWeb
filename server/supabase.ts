@@ -158,7 +158,7 @@ export async function save(
       const userId = id();
       if (waitingRoom() && !grant && !social && pending?.policy_version !== policyVersion)
         throw Object.assign(
-          new Error('Please join the waitlist and accept the current policies.'),
+          new Error('Please accept the current policies to finish setting up your Runly account.'),
           { status: 403 },
         );
       signup = !!pending || !!social;
@@ -202,13 +202,22 @@ export async function save(
   if (signup) track('signup_completed', user.id, { verified: true, authBackend: 'supabase' });
   return publicUser(user);
 }
-export async function supabaseLogin(res: Response, email: string, password: string) {
+export async function supabaseLogin(
+  res: Response,
+  email: string,
+  password: string,
+  accepted = false,
+) {
   if (!vaultReady()) authFailure('Sign-in is not configured.', 503);
   const r = await client().auth.signInWithPassword({ email, password });
   if (r.error?.code === 'email_not_confirmed') return pendingConfirmation(email);
   if (r.error) authProblem(r.error, 'sign-in');
   if (!r.data.session) authFailure('We couldn’t verify the sign-in. Please try again.', 503);
-  return save(res, r.data.session);
+  return save(
+    res,
+    r.data.session,
+    accepted ? { provider: 'email', acceptedAt: Date.now() } : undefined,
+  );
 }
 export async function supabaseSignup(
   res: Response,

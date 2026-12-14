@@ -1,9 +1,16 @@
+import { detectMode } from '../../shared/intent';
+import { Field } from '../design/Field';
+import { Choice, modes } from '../design/Choice';
+import { FileLibrary, PublishDialog, MoreTools } from './StudioPanels';
+import { HistoryMessage, useChatScroll, useDraft } from './ChatHistory';
 import { PreviewTools, PreviewTips } from './PreviewTools';
 import { Dictation, Prompt, ModelChoice } from '../Composer';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate, useParams, Link } from 'react-router-dom';
 import {
   ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   History,
   PanelRight,
   Menu,
@@ -27,7 +34,7 @@ import { zipSync, strToU8 } from 'fflate';
 
 import { api, post } from '../api';
 import { useApp } from '../App';
-import { Empty, ErrorNotice, Loading, Mark, Modal, Select, Status } from '../components';
+import { Empty, ErrorNotice, Loading, Modal, Select, Status } from '../components';
 import type { Project, ProjectFile, Message, Job, RunEvent } from '../../shared/types';
 import { Activity } from './Activity';
 const activeStates = ['queued', 'running', 'waiting'];
@@ -63,46 +70,71 @@ function Conversation({ chatId }: { chatId?: string }) {
   const [draft, setDraft] = useState('');
   const [saving, setSaving] = useState(false);
   const [newFile, setNewFile] = useState(false);
+  const [publishing, setPublishing] = useState(false);
   const [settings, setSettings] = useState(false);
   const [sharing, setSharing] = useState(false);
   const [deleteConfirm, setDeleteConfirm] = useState(false);
-  const chatBottom = useRef<HTMLDivElement>(null),
-    follow = useRef(true);
+  const { end: chatBottom, follow } = useChatScroll(!!project);
+  const drafts = useDraft(chatId, notify);
+  function writePrompt(value: string) {
+    setPrompt(value);
+    drafts.schedule(value);
+  }
+  const currentPath = useRef('');
+  useEffect(() => {
+    currentPath.current = selected;
+  }, [selected]);
   const [model, setModel] = useState(location.state?.model || 'auto');
-  const load = useCallback(async () => {
-    const c = await api('/chats/' + chatId);
-    setChat(c);
-    setProjectId(c.project_id);
-    const id = c.project_id;
-    const [p, f, m, j] = await Promise.all([
-      api<Project>('/projects/' + id),
-      api<ProjectFile[]>('/chats/' + chatId + '/files'),
-      api<Message[]>('/chats/' + chatId + '/messages'),
-      api<Job[]>('/chats/' + chatId + '/jobs'),
-    ]);
-    setProject(p);
-    setFiles(f);
-    setMessages(m);
-    setJobs(j);
-    return { p, f, m, j, c };
-  }, [chatId]);
+  const load = useCallback(
+    async (signal?: AbortSignal) => {
+      const {
+        chat: c,
+        project: p,
+        files: f,
+        messages: m,
+        jobs: j,
+      } = await api<{
+        chat: any;
+        project: Project;
+        files: ProjectFile[];
+        messages: Message[];
+        jobs: Job[];
+      }>('/chats/' + chatId + '/snapshot', { signal });
+      setChat(c);
+      setProjectId(c.project_id);
+      setProject(p);
+      setFiles(f);
+      setMessages(m);
+      setJobs(j);
+      return { p, f, m, j, c };
+    },
+    [chatId],
+  );
   useEffect(() => {
     setProject(null);
     setEvents([]);
     setSelected('');
     setDraft('');
     setError(location.state?.startError || '');
-    load()
+    const initial = new AbortController();
+    load(initial.signal)
       .then(({ f, c, j }) => {
         const building =
           location.state?.startMode === 'agent' ||
           j[0]?.kind === 'agent' ||
           (!j.length && f.some((file) => /\.html$/i.test(file.path)));
-        setMode(building ? 'agent' : 'chat');
+        setMode(
+          location.state?.startMode === 'auto' || (!j.length && !f.length)
+            ? 'auto'
+            : building
+              ? 'agent'
+              : 'chat',
+        );
         setShowPreview(
           j.some((job) => activeStates.includes(job.status))
             ? j.some((job) => job.kind === 'agent') && matchMedia('(min-width:1014px)').matches
-            : f.length > 0 || ['image', 'video'].includes(c.kind),
+            : (f.length > 0 && matchMedia('(min-width:761px)').matches) ||
+                ['image', 'video'].includes(c.kind),
         );
         setPrompt(c.draft || location.state?.draft || '');
         if (f.length) {
@@ -110,29 +142,31 @@ function Conversation({ chatId }: { chatId?: string }) {
           setDraft(f[0].content);
         }
       })
-      .catch((e) => setError(e.message));
+      .catch((e) => {
+        if (!initial.signal.aborted) setError(e.message);
+      });
+    return () => initial.abort();
   }, [load]);
-  useEffect(() => {
-    if (!project || project.role === 'viewer') return;
-    const timer = setTimeout(() => {
-      api('/chats/' + chatId, { method: 'PATCH', body: JSON.stringify({ draft: prompt }) }).catch(
-        () => {},
-      );
-    }, 650);
-    return () => clearTimeout(timer);
-  }, [prompt, chatId, project?.id]);
+
   const active = jobs.find((j) => activeStates.includes(j.status));
   const [liveText, setLiveText] = useState('');
   useEffect(() => {
     if (!active) return;
     setEvents([]);
+    let lastId = -1;
+    let reading = true;
+    let fileTimer: ReturnType<typeof setTimeout> | undefined;
+    let filesRequest = 0;
     let buffer = '',
       frame = 0;
     setLiveText('');
     const source = new EventSource('/api/jobs/' + active.id + '/events');
     source.onmessage = (event) => {
+      if (!reading) return;
       setError('');
       const data = JSON.parse(event.data) as RunEvent;
+      if (data.id <= lastId) return;
+      lastId = data.id;
       if (data.type === 'delta') {
         buffer += JSON.parse(data.payload).text;
         if (!frame)
@@ -143,49 +177,51 @@ function Conversation({ chatId }: { chatId?: string }) {
         return;
       }
       if (data.type === 'file') {
-        api<ProjectFile[]>('/chats/' + chatId + '/files')
-          .then(setFiles)
-          .catch(() => {});
+        clearTimeout(fileTimer);
+        const sequence = ++filesRequest;
+        fileTimer = setTimeout(() => {
+          void api<ProjectFile[]>('/chats/' + chatId + '/files')
+            .then((f) => {
+              if (reading && sequence === filesRequest) setFiles(f);
+            })
+            .catch(() => {});
+        }, 100);
       }
-      setEvents((old) => (old.some((e) => e.id === data.id) ? old : [...old, data]));
+      setEvents((old) => [...old, data]);
     };
     source.addEventListener('end', () => {
+      reading = false;
+      clearTimeout(fileTimer);
       source.close();
       void load()
         .then(({ f }) => {
-          setSelected((current) => {
-            const file = f.find((file) => file.path === current) || f[0];
-            if (file) {
-              setDraft(file.content);
-              return file.path;
-            }
-            return current;
-          });
+          const file = f.find((x) => x.path === currentPath.current) || f[0];
+          setSelected(file?.path || '');
+          setDraft(file?.content || '');
         })
         .catch((e) => setError(e.message));
-      void refresh();
+      void refresh().catch((e) => setError(e.message));
     });
     source.onerror = () => {
       setError('Connection interrupted. Reconnecting to the active workflow…');
     };
     return () => {
+      reading = false;
+      clearTimeout(fileTimer);
       cancelAnimationFrame(frame);
       source.close();
     };
   }, [active?.id, load, refresh]);
-  useEffect(() => {
-    const pane = chatBottom.current?.parentElement;
-    if (pane && follow.current) pane.scrollTop = pane.scrollHeight;
-  }, [liveText, messages.length]);
+
   const mediaKind = ['image', 'video'].includes(chat?.kind)
     ? chat.kind
     : chat?.is_workspace
       ? project?.kind
       : undefined;
   const media = mediaKind === 'image' || mediaKind === 'video';
-  const hasOutput =
-    files.length > 0 || media || active?.kind === 'agent' || (tab === 'runs' && jobs.length > 0);
+  const hasOutput = files.length > 0 || media || active?.kind === 'agent' || jobs.length > 0;
   const showPreview = hasOutput && panelOpen;
+  const step = events.findLast((e) => e.type === 'step');
   const successful = jobs.filter(
     (j) => j.status === 'completed' && ['image', 'video'].includes(j.kind),
   );
@@ -193,12 +229,22 @@ function Conversation({ chatId }: { chatId?: string }) {
   const dirty = !!selected && files.find((f) => f.path === selected)?.content !== draft;
   async function submit() {
     if (!writable || !prompt.trim() || busy || active) return;
+    if (dirty) {
+      setError('Save your file before sending another message.');
+      setTab('code');
+      setShowPreview(true);
+      return;
+    }
     follow.current = true;
     setBusy(true);
     setError('');
     try {
-      await api('/chats/' + chatId, { method: 'PATCH', body: JSON.stringify({ draft: prompt }) });
-      const kind = media ? mediaKind : mode;
+      await drafts.flush();
+      const kind = media
+        ? mediaKind
+        : mode === 'auto'
+          ? detectMode(prompt, files.length > 0)
+          : mode;
       await post('/chats/' + chatId + '/jobs', {
         kind,
         prompt,
@@ -214,9 +260,9 @@ function Conversation({ chatId }: { chatId?: string }) {
         setShowPreview((studio.current?.clientWidth ?? 0) > 760);
       }
       setPrompt('');
-      await api('/chats/' + chatId, { method: 'PATCH', body: JSON.stringify({ draft: '' }) });
+
       await load();
-      await refresh();
+      void refresh().catch((e) => setError(e.message));
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -232,6 +278,7 @@ function Conversation({ chatId }: { chatId?: string }) {
         body: JSON.stringify({ path: selected, content: draft }),
       });
       setFiles(await api('/chats/' + chatId + '/files'));
+      setError('');
       notify('File saved');
     } catch (e) {
       setError((e as Error).message);
@@ -240,9 +287,11 @@ function Conversation({ chatId }: { chatId?: string }) {
     }
   }
   function chooseFile(file: ProjectFile) {
+    if (file.path === selected) return true;
     if (dirty && !window.confirm('Discard unsaved edits to this file?')) return;
     setSelected(file.path);
     setDraft(file.content);
+    return true;
   }
   function download() {
     const zip = zipSync(Object.fromEntries(files.map((f) => [f.path, strToU8(f.content)])));
@@ -289,6 +338,13 @@ function Conversation({ chatId }: { chatId?: string }) {
           >
             <Menu />
           </button>
+          <Link
+            className="phone-close mobile-only"
+            aria-label="Close conversation"
+            to={chat?.is_workspace ? '/chats' : '/project/' + id}
+          >
+            <X />
+          </Link>
           <div className="conversation-title">
             {!chat?.is_workspace && chat?.name === project.name ? (
               <h1>
@@ -313,18 +369,44 @@ function Conversation({ chatId }: { chatId?: string }) {
               aria-label="Conversation options"
               title="Conversation options"
             >
+              <span className="mobile-only">{chat?.name || project.name}</span>
               <ChevronDown />
             </summary>
             <div>
+              {!chat?.is_workspace && (
+                <Link className="mobile-only" to={'/project/' + id}>
+                  {project.name}
+                </Link>
+              )}{' '}
+              {jobs.length > 0 && !media && (
+                <button
+                  className="mobile-only"
+                  onClick={() => {
+                    setTab('runs');
+                    setShowPreview(true);
+                  }}
+                >
+                  <History />
+                  Run history
+                </button>
+              )}
               <button onClick={() => setSharing(true)}>
                 <Users />
                 Share project
               </button>
               {files.length > 0 && (
-                <button onClick={download}>
-                  <Download />
-                  Export source files
-                </button>
+                <>
+                  {!media && (
+                    <button onClick={() => setPublishing(true)}>
+                      <FileText />
+                      Publish to project
+                    </button>
+                  )}
+                  <button onClick={download}>
+                    <Download />
+                    Export source files
+                  </button>
+                </>
               )}
               {!chat?.is_workspace ? (
                 <Link to={'/project/' + id + '?view=knowledge'}>
@@ -360,9 +442,17 @@ function Conversation({ chatId }: { chatId?: string }) {
                 className="icon-button"
                 aria-label={showPreview ? 'Hide workspace panel' : 'Show workspace panel'}
                 title={showPreview ? 'Hide workspace panel' : 'Show workspace panel'}
-                onClick={() => setShowPreview(!showPreview)}
+                onClick={() => {
+                  if (!showPreview && tab === 'runs' && files.length) setTab('preview');
+                  setShowPreview(!showPreview);
+                }}
               >
                 <PanelRight />
+                {showPreview ? (
+                  <ChevronLeft className="mobile-only" />
+                ) : (
+                  <ChevronRight className="mobile-only" />
+                )}
                 <span>{showPreview ? 'Chat' : 'Preview'}</span>
               </button>
             )}
@@ -383,8 +473,7 @@ function Conversation({ chatId }: { chatId?: string }) {
             resize={setDevice}
             refresh={() => setPreviewVersion((v) => v + 1)}
             invite={() => setSharing(true)}
-            create={writable ? () => setNewFile(true) : undefined}
-            download={files.length ? download : undefined}
+            publish={() => setPublishing(true)}
             media={media}
           />
         )}
@@ -403,24 +492,10 @@ function Conversation({ chatId }: { chatId?: string }) {
               : 'conversation'
           }
         >
-          <div
-            className="conversation-scroll"
-            onScroll={({ currentTarget: el }) => {
-              follow.current = el.scrollHeight - el.scrollTop - el.clientHeight < 60;
-            }}
-          >
-            {!messages.length && !media && (
+          <div className="conversation-scroll">
+            {!messages.length && !media && !files.length && (
               <div className="project-intro">
-                <h2>
-                  {files.length
-                    ? 'What would you like to change?'
-                    : mode === 'agent'
-                      ? 'What should we build?'
-                      : 'What are we working on?'}
-                </h2>
-                {files.length > 0 && mode !== 'agent' && (
-                  <p>Switch to Build to edit the files in this conversation.</p>
-                )}
+                <h2>{mode === 'agent' ? 'What should we build?' : 'What are we working on?'}</h2>
               </div>
             )}
             {media && (
@@ -492,34 +567,29 @@ function Conversation({ chatId }: { chatId?: string }) {
               </div>
             )}
             {messages.map((m) => (
-              <article className={'message ' + m.role} key={m.id}>
-                <div className="sr-only">
-                  {m.role === 'assistant' ? (
-                    <>
-                      <Mark />
-                      Runly
-                    </>
-                  ) : (
-                    'You'
-                  )}
-                </div>
-                <div className="markdown">
-                  <ReactMarkdown remarkPlugins={[remarkGfm]}>{m.content}</ReactMarkdown>
-                </div>
-              </article>
+              <HistoryMessage key={m.id} item={m} />
             ))}
             {active && (
               <article className="message assistant">
-                <div className="message-label">
-                  <Mark />
-                  Runly <Status status={active.status} />
-                </div>
                 {liveText && <div className="markdown live-answer">{liveText}</div>}
-                <p className="stream-stage">
-                  {events.filter((e) => e.type === 'step').length
-                    ? JSON.parse(events.filter((e) => e.type === 'step').at(-1)!.payload).label
-                    : 'Waiting for the worker to begin'}
-                </p>
+                {!media && (
+                  <button
+                    className="stream-stage"
+                    title="Inspect this run"
+                    onClick={() => {
+                      setTab('runs');
+                      setShowPreview(true);
+                    }}
+                  >
+                    {step
+                      ? JSON.parse(step.payload).label
+                      : active.status === 'queued'
+                        ? 'Queued'
+                        : active.status === 'waiting'
+                          ? 'Waiting for the result'
+                          : 'Running'}
+                  </button>
+                )}
               </article>
             )}
             {!active && jobs[0]?.status === 'failed' && (
@@ -565,10 +635,25 @@ function Conversation({ chatId }: { chatId?: string }) {
                 </div>
               </div>
             )}
-            {jobs.length > 0 && <Activity key={chatId} jobs={jobs} liveEvents={events} />}
+            {!media &&
+              successful.map((j) => (
+                <figure className="inline-output" key={j.id}>
+                  {j.kind === 'image' ? (
+                    <img src={'/api/media/' + j.id} alt={j.prompt} />
+                  ) : (
+                    <video controls src={'/api/media/' + j.id} />
+                  )}
+                  <figcaption>
+                    <a href={'/api/media/' + j.id} download>
+                      Download {j.kind}
+                    </a>
+                  </figcaption>
+                </figure>
+              ))}
+            {media && jobs.length > 0 && <Activity key={chatId} jobs={jobs} liveEvents={events} />}
             <div ref={chatBottom} />
           </div>
-          <div className="run-composer">
+          <div className="run-composer" data-empty={!prompt.trim() && !active}>
             {error && <ErrorNotice message={error} />}
             <Prompt
               aria-label="Message Runly"
@@ -581,7 +666,8 @@ function Conversation({ chatId }: { chatId?: string }) {
               }
               value={prompt}
               maxLength={media && mediaKind === 'video' ? 1000 : 16000}
-              onChange={(e) => setPrompt(e.target.value)}
+              onChange={(e) => writePrompt(e.target.value)}
+              readOnly={busy}
               disabled={!writable}
               onKeyDown={(e) => {
                 if (!e.nativeEvent.isComposing && !e.shiftKey && e.key === 'Enter') {
@@ -627,24 +713,15 @@ function Conversation({ chatId }: { chatId?: string }) {
                 </label>
                 {!media && (
                   <>
-                    <Select
-                      label="Run mode"
-                      value={mode}
-                      onChange={(v) => {
-                        setMode(v);
-                      }}
-                    >
-                      <option value="agent">Build</option>
-                      <option value="chat">Discuss</option>
-                    </Select>
-                    <ModelChoice value={model} change={setModel} />
+                    <Choice label="Run mode" value={mode} options={modes} change={setMode} />
+                    {config.models.length > 1 && <ModelChoice value={model} change={setModel} />}
                   </>
                 )}
                 <Dictation
                   disabled={busy || !!active || !writable}
                   append={(s) =>
-                    setPrompt((old) =>
-                      [old, s]
+                    writePrompt(
+                      [prompt, s]
                         .filter(Boolean)
                         .join(' ')
                         .slice(0, mediaKind === 'video' ? 1000 : 16000),
@@ -690,9 +767,6 @@ function Conversation({ chatId }: { chatId?: string }) {
                 Allow commands in an isolated sandbox
               </label>
             )}
-          </div>
-          <div className="run-cost">
-            <Link to="/usage">Usage & billing</Link>
           </div>
         </section>
         {showPreview && (
@@ -792,6 +866,7 @@ function Conversation({ chatId }: { chatId?: string }) {
                     <iframe
                       key={previewUrl + '#' + htmlFile.updated_at + '-' + previewVersion}
                       title="Project preview"
+                      onLoad={(e) => (e.currentTarget.dataset.loaded = 'yes')}
                       sandbox="allow-scripts allow-forms"
                       src={previewUrl + '&v=' + htmlFile.updated_at}
                     />
@@ -806,33 +881,38 @@ function Conversation({ chatId }: { chatId?: string }) {
                   <PreviewTips />
                 )}
               </div>
-            ) : tab === 'files' || tab === 'code' ? (
-              <div
-                className={
-                  tab === 'code' && selected ? 'file-workspace source-only' : 'file-workspace'
-                }
-              >
-                <div className="file-tree">
-                  {files.map((f) => (
-                    <button
-                      className={selected === f.path ? 'selected' : ''}
-                      key={f.path}
-                      onClick={() => chooseFile(f)}
-                    >
-                      <FileText />
-                      <span>{f.path}</span>
-                    </button>
-                  ))}
-                  {!files.length && <p>No files yet</p>}
-                </div>
+            ) : tab === 'files' ? (
+              <FileLibrary
+                chatId={chatId!}
+                files={files}
+                create={writable && !active && !dirty ? () => setNewFile(true) : undefined}
+                download={download}
+                open={(file) => {
+                  if (chooseFile(file)) setTab('code');
+                }}
+              />
+            ) : tab === 'more' ? (
+              <MoreTools
+                chatId={chatId!}
+                page={htmlFile?.path}
+                owner={project.role === 'owner'}
+                blocked={!!active || dirty || !writable}
+                runs={() => setTab('runs')}
+                close={() => setTab('preview')}
+              />
+            ) : tab === 'code' ? (
+              <div className="file-workspace source-only">
                 <div className="file-editor">
                   {selected ? (
                     <>
                       <div className="editor-toolbar">
-                        <span>
-                          {selected}
-                          {dirty ? ' · Unsaved' : ''}
-                        </span>
+                        <Choice
+                          label="Source file"
+                          value={selected}
+                          options={files.map((f) => [f.path, f.path])}
+                          change={(path) => chooseFile(files.find((f) => f.path === path)!)}
+                        />
+                        {dirty && <small>Unsaved</small>}
                         <button
                           className="button small"
                           disabled={!writable || !dirty || saving || !!active}
@@ -861,10 +941,13 @@ function Conversation({ chatId }: { chatId?: string }) {
                     <Empty
                       title="A place for the source"
                       action={
-                        <button className="button" onClick={() => setNewFile(true)}>
-                          <Plus />
-                          New file
-                        </button>
+                        writable &&
+                        !active && (
+                          <button className="button" onClick={() => setNewFile(true)}>
+                            <Plus />
+                            New file
+                          </button>
+                        )
                       }
                     >
                       Add a file yourself, or ask Runly to create one.
@@ -886,6 +969,15 @@ function Conversation({ chatId }: { chatId?: string }) {
           </section>
         )}
       </div>
+      {publishing && (
+        <PublishDialog
+          chatId={chatId!}
+          page={htmlFile?.path}
+          owner={project.role === 'owner'}
+          blocked={!!active || dirty || !writable}
+          close={() => setPublishing(false)}
+        />
+      )}
       {newFile && (
         <Modal title="New project file" close={() => setNewFile(false)}>
           <form
@@ -901,7 +993,7 @@ function Conversation({ chatId }: { chatId?: string }) {
                 await load();
                 setSelected(path);
                 setDraft('');
-                setTab('files');
+                setTab('code');
                 setNewFile(false);
               } catch (e) {
                 notify((e as Error).message);
@@ -1020,8 +1112,8 @@ function ShareDialog({ id, owner, close }: { id: string; owner: boolean; close: 
   return (
     <Modal title="Project access" close={close}>
       <p className="dialog-copy">
-        Share with someone who already has a Runly account. Viewers can read; editors can change
-        files and start runs under their own plan.
+        Members need beta access. Viewers can read every chat and file in this project. Editors can
+        also change files and start runs under their own plan.
       </p>
       {owner && (
         <form
@@ -1044,10 +1136,10 @@ function ShareDialog({ id, owner, close }: { id: string; owner: boolean; close: 
           </label>
           <label>
             Access
-            <select name="role">
+            <Field label="Access" name="role">
               <option value="viewer">Can view</option>
               <option value="editor">Can edit</option>
-            </select>
+            </Field>
           </label>
           <button className="button primary">Add to project</button>
         </form>

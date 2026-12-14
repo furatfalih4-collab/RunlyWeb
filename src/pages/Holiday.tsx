@@ -89,12 +89,10 @@ export function HolidayGift({ member, settings }: { member: boolean; settings: (
       <SkyAvatar avatar="evergreen" />
       <p>
         {member
-          ? 'Choose Evergreen in your waitlist profile and save to wear it for the holidays.'
+          ? 'Choose Evergreen in your profile settings and save it for the holidays.'
           : 'Join the beta waitlist to pick Evergreen as your profile picture. You can keep it after Christmas.'}
       </p>
-      <p>
-        The countdown ends on December 25 in your time zone. The beta launch date hasn’t been set.
-      </p>
+      <p>The countdown ends on December 25 in your time zone.</p>
       {member ? (
         <button className="night-primary" onClick={settings}>
           Choose avatar

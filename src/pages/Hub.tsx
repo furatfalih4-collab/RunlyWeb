@@ -1,3 +1,7 @@
+import { detectMode } from '../../shared/intent';
+import { Field } from '../design/Field';
+import { Choice, modes } from '../design/Choice';
+import { ListControls } from '../design/PhoneWorkspace';
 import { Dictation, Prompt, ModelChoice } from '../Composer';
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
@@ -9,15 +13,18 @@ import {
   Globe,
   Code2,
   FileText,
-  Puzzle,
   Link2,
   Archive,
   Pencil,
+  MoreHorizontal,
   Trash2,
   Check,
   ArrowUp,
   X,
   CalendarDays,
+  Workflow,
+  Mail,
+  Globe2,
   ExternalLink,
 } from 'lucide-react';
 import { api, post } from '../api';
@@ -30,6 +37,7 @@ export default function Hub({
 }) {
   const navigate = useNavigate(),
     { user, refresh, revision, notify } = useApp();
+  const [actions, showActions] = useState<any>();
   const [items, setItems] = useState<any[]>([]),
     [projects, setProjects] = useState<any[]>([]),
     [loading, setLoading] = useState(true),
@@ -43,7 +51,7 @@ export default function Hub({
     try {
       if (section === 'connect' || section === 'automations') return;
       if (section === 'plugins') setItems(await api('/plugins'));
-      else setItems(await api('/chats?archived=' + archived));
+      else if (section === 'chats') setItems(await api('/chats?archived=' + archived));
       setProjects(await api('/projects'));
     } catch (e) {
       setError((e as Error).message);
@@ -122,16 +130,24 @@ export default function Hub({
     return (
       <div className="new-chat-page">
         <div className="new-chat-center">
+          <Link className="phone-tools" to="/connect">
+            <span>
+              <Mail />
+              <Globe2 />
+              <Workflow />
+            </span>
+            Connect your tools
+          </Link>
+
           <h1>
-            What are we working on
+            <span className="desktop-question">What are we working on</span>
+            <span className="mobile-only">What’s the vision</span>
             {user.name.split(' ')[0] && !['Personal', 'Local'].includes(user.name.split(' ')[0])
               ? ', ' + user.name.split(' ')[0]
               : ''}
             ?
           </h1>
-          <p className="welcome-description">
-            Discuss an idea, build software, or work with your project files.
-          </p>
+
           <NewComposer projects={projects} />
           <div className="starter-prompts">
             {[
@@ -154,7 +170,11 @@ export default function Hub({
               <button
                 key={title}
                 onClick={() =>
-                  window.dispatchEvent(new CustomEvent('runly:prompt', { detail: prompt }))
+                  window.dispatchEvent(
+                    new CustomEvent('runly:prompt', {
+                      detail: { prompt, mode: Icon === FileText ? 'chat' : 'agent' },
+                    }),
+                  )
                 }
               >
                 <Icon />
@@ -162,16 +182,6 @@ export default function Hub({
               </button>
             ))}
           </div>
-        </div>
-        <div className="new-chat-bottom">
-          <Link to="/projects">
-            <FolderOpen />
-            Organize your work into projects
-          </Link>
-          <Link to="/plugins">
-            <Puzzle />
-            Add tools to your conversations
-          </Link>
         </div>
       </div>
     );
@@ -183,14 +193,22 @@ export default function Hub({
         );
   return (
     <div className="hub-page">
+      {section === 'chats' && (
+        <ListControls
+          name="Chats"
+          query={query}
+          search={setQuery}
+          archived={archived}
+          filter={setArchived}
+        />
+      )}
       <header className="hub-heading">
         <div>
-          <p className="section-overline">{section === 'plugins' ? 'Tools' : 'Your workspace'}</p>
-          <h1>{section === 'plugins' ? 'Plugins' : 'Conversations'}</h1>
+          <h1>{section === 'plugins' ? 'Plugins' : 'Chats'}</h1>
           <p>
             {section === 'plugins'
               ? 'Choose the tools Runly can use. You stay in control of their permissions.'
-              : 'Pick up a thought where you left it.'}
+              : null}
           </p>
         </div>
         {section !== 'plugins' && (
@@ -296,6 +314,13 @@ export default function Hub({
                   </time>
                 </div>
               </Link>
+              <button
+                className="mobile-only phone-row-action"
+                aria-label={'Options for ' + c.name}
+                onClick={() => showActions(c)}
+              >
+                <MoreHorizontal />
+              </button>
               <div className="hub-item-actions">
                 <button
                   className="icon-button"
@@ -323,11 +348,42 @@ export default function Hub({
           ))}
         </div>
       ) : (
-        <Empty
-          title={query ? 'No matches' : archived ? 'Nothing archived' : 'Start a conversation.'}
-        >
-          {query ? 'Try a different name.' : 'Your conversations will be saved here as you work.'}
+        <Empty title={query ? 'No matches' : archived ? 'Nothing archived' : 'No chats yet'}>
+          {query ? 'Try a different name.' : 'Send a message to start your first chat.'}
         </Empty>
+      )}
+      {actions && (
+        <Modal title={actions.name} close={() => showActions(undefined)}>
+          <div className="phone-sheet">
+            <button
+              onClick={() => {
+                showActions(undefined);
+                setDialog({ action: 'rename', item: actions });
+              }}
+            >
+              <Pencil />
+              Rename
+            </button>
+            <button
+              onClick={() => {
+                showActions(undefined);
+                void mutate(actions, 'archive');
+              }}
+            >
+              <Archive />
+              {actions.archived ? 'Restore' : 'Archive'}
+            </button>
+            <button
+              onClick={() => {
+                showActions(undefined);
+                setDialog({ action: 'delete', item: actions });
+              }}
+            >
+              <Trash2 />
+              Delete
+            </button>
+          </div>
+        </Modal>
       )}
       {dialog && (
         <Modal
@@ -384,16 +440,18 @@ function NewComposer({ projects }: { projects: any[] }) {
   const [prompt, setPrompt] = useState(''),
     [model, setModel] = useState('auto'),
     [projectId, setProjectId] = useState(''),
-    [mode, setMode] = useState('chat'),
+    [mode, setMode] = useState('auto'),
     [busy, setBusy] = useState(false),
     [error, setError] = useState(''),
     [attachment, setAttachment] = useState<File | null>(null);
   const navigate = useNavigate(),
-    { refresh } = useApp(),
+    { refresh, config } = useApp(),
     input = useRef<HTMLTextAreaElement>(null);
   useEffect(() => {
     const fn = (e: Event) => {
-      setPrompt((e as CustomEvent).detail);
+      const { prompt, mode } = (e as CustomEvent).detail;
+      setMode(mode);
+      setPrompt(prompt);
       input.current?.focus();
     };
     window.addEventListener('runly:prompt', fn);
@@ -407,9 +465,12 @@ function NewComposer({ projects }: { projects: any[] }) {
     try {
       if (attachment && attachment.size > 200000)
         throw new Error('Choose a text file under 200 KB');
+      const kind = mode === 'auto' ? detectMode(prompt, !!attachment) : mode;
+      if (kind === 'video' && prompt.length > 1000)
+        throw new Error('Shorten your video prompt to 1,000 characters.');
       const c = await post('/chats', {
         projectId: projectId || undefined,
-        kind: ['image', 'video'].includes(mode) ? mode : 'app',
+        kind: ['image', 'video'].includes(kind) ? kind : 'app',
         name: prompt.trim().split('\n')[0].slice(0, 80),
       });
       if (attachment) {
@@ -420,12 +481,12 @@ function NewComposer({ projects }: { projects: any[] }) {
       }
       let runError = '';
       try {
-        await post('/chats/' + c.id + '/jobs', { kind: mode, prompt, config: { model } });
+        await post('/chats/' + c.id + '/jobs', { kind, prompt, config: { model } });
       } catch (e) {
         runError = (e as Error).message;
         await api('/chats/' + c.id, { method: 'PATCH', body: JSON.stringify({ draft: prompt }) });
       }
-      await refresh();
+      void refresh().catch((e) => setError(e.message));
       navigate('/chat/' + c.id, {
         state: { model, startMode: mode, startError: runError, draft: runError ? prompt : '' },
       });
@@ -440,6 +501,7 @@ function NewComposer({ projects }: { projects: any[] }) {
       {error && <ErrorNotice message={error} />}
       <form
         className="welcome-composer"
+        data-empty={!prompt.trim()}
         onSubmit={(e) => {
           e.preventDefault();
           void submit();
@@ -448,7 +510,7 @@ function NewComposer({ projects }: { projects: any[] }) {
         <Prompt
           ref={input}
           aria-label="Message Runly"
-          placeholder="Message Runly"
+          placeholder={mode === 'agent' ? 'Build a website for…' : 'Message Runly'}
           maxLength={mode === 'video' ? 1000 : 16000}
           value={prompt}
           onChange={(e) => setPrompt(e.target.value)}
@@ -484,37 +546,31 @@ function NewComposer({ projects }: { projects: any[] }) {
                 onChange={(e) => setAttachment(e.target.files?.[0] || null)}
               />
             </label>
-            <select
-              aria-label="Conversation mode"
+            <Choice
+              label="Conversation mode"
               value={mode}
-              onChange={(e) => setMode(e.target.value)}
-            >
-              <option value="chat">Discuss</option>
-              <option value="agent">Build</option>
-              <option value="image">Image</option>
-              <option value="video">Video</option>
-            </select>
-            {['agent', 'chat'].includes(mode) && <ModelChoice value={model} change={setModel} />}
+              change={setMode}
+              options={[...modes, ['image', 'Image'], ['video', 'Video']]}
+            />
+            {config.models.length > 1 && ['agent', 'chat'].includes(mode) && (
+              <ModelChoice value={model} change={setModel} />
+            )}
             {availableProjects.length > 0 && (
-              <label
-                className="project-context-pick"
-                data-selected={Boolean(projectId)}
-                title="Choose a project"
+              <Choice
+                label="Project context"
+                className="choice-button context-choice"
+                value={projectId}
+                change={setProjectId}
+                options={[
+                  ['', 'No project'],
+                  ...availableProjects.map((p): [string, string] => [p.id, p.name]),
+                ]}
               >
-                <FolderOpen />
-                <select
-                  aria-label="Project context"
-                  value={projectId}
-                  onChange={(e) => setProjectId(e.target.value)}
-                >
-                  <option value="">No project</option>
-                  {availableProjects.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
+                <FolderOpen size={16} />
+                {projectId && (
+                  <span>{availableProjects.find((p) => p.id === projectId)?.name}</span>
+                )}
+              </Choice>
             )}
             <Dictation
               disabled={busy}
@@ -530,12 +586,14 @@ function NewComposer({ projects }: { projects: any[] }) {
           </button>
         </div>
       </form>
-      <p className="composer-footnote">
-        {mode === 'agent'
-          ? 'Runly can create and edit files. Review changes before you use them.'
-          : mode === 'chat'
-            ? 'Enter to send. Shift + Enter for a new line.'
-            : 'Generated media is saved with this conversation.'}
+      <p className={mode === 'chat' || mode === 'auto' ? 'sr-only' : 'composer-footnote'}>
+        {mode === 'auto'
+          ? 'Auto chooses how to respond to your prompt.'
+          : mode === 'agent'
+            ? 'Runly can create and edit files. Review changes before you use them.'
+            : mode === 'chat'
+              ? 'Enter to send. Shift + Enter for a new line.'
+              : 'Generated media is saved with this conversation.'}
       </p>
     </div>
   );
@@ -751,7 +809,7 @@ function Connections({ schedule }: { schedule: boolean }) {
             </label>
             <label>
               Account
-              <select name="account">
+              <Field label="Account" name="account">
                 <option value="">Save without an account</option>
                 {data?.accounts
                   .filter((a: any) => a.provider !== 'youtube')
@@ -760,7 +818,7 @@ function Connections({ schedule }: { schedule: boolean }) {
                       {a.account_name} · {a.provider}
                     </option>
                   ))}
-              </select>
+              </Field>
             </label>
             <label>
               Public image URL (Instagram)

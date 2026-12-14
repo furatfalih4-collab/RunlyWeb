@@ -39,9 +39,24 @@ async function open() {
       'SELECT version FROM runly_app.schema_version ORDER BY version',
     );
     const version = versions.rows[0]?.version;
-    if (versions.rows.length !== 1 || (version !== 1 && version !== 2))
+    if (
+      versions.rows.length !== 1 ||
+      (version !== 1 && version !== 2 && version !== 3 && version !== 4 && version !== 5)
+    )
       throw new Error('Unsupported Runly PostgreSQL schema version');
     if (version === 1) await client.query(waitlistAliasesMigration);
+    if (version < 3)
+      await client.query(
+        'ALTER TABLE runly_app.waitlist ADD COLUMN approved_at BIGINT; UPDATE runly_app.schema_version SET version=3 WHERE version=2',
+      );
+    if (version < 4)
+      await client.query(
+        'CREATE TABLE runly_app.publications(chat_id TEXT PRIMARY KEY REFERENCES runly_app.chats(id) ON DELETE CASCADE,id TEXT NOT NULL UNIQUE,path TEXT NOT NULL,content TEXT NOT NULL,published_at BIGINT NOT NULL,views BIGINT NOT NULL); UPDATE runly_app.schema_version SET version=4 WHERE version=3',
+      );
+    if (version < 5)
+      await client.query(
+        'ALTER TABLE runly_app.users ADD COLUMN profile_avatar TEXT; UPDATE runly_app.schema_version SET version=5 WHERE version=4',
+      );
     await client.query('COMMIT');
   } catch (error) {
     await client.query('ROLLBACK').catch(() => undefined);

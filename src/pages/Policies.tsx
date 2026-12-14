@@ -29,7 +29,7 @@ const terms = {
     ],
     [
       'Subscriptions',
-      'Paid plans renew monthly at the price shown at checkout until canceled. Applicable taxes and limits are shown before payment. The Refund Policy explains cancellations and refund requests. Mandatory consumer protections still apply.',
+      'Paid plans renew monthly, quarterly or annually at the price and interval shown at checkout until canceled. Applicable taxes and limits are shown before payment. The Refund Policy explains cancellations and refund requests. Mandatory consumer protections still apply.',
     ],
   ],
   Privacy: [

@@ -11,7 +11,7 @@ npm ci
 npm run dev
 ```
 
-Open **http://127.0.0.1:5173**. The API runs on port 3001. The waitlist is on by default. See [waitlist setup](docs/deployment.md#private-beta) for Supabase, monthly plans and release controls. For isolated development without Supabase, set `AUTH_BACKEND=local` and `NODE_ENV=development`. Set `WAITLIST_ENABLED=false` only to test the original workspace flow. Development uses full-page registration and sign-in; projects and files are saved in `data/runly.db`. Set `LOCAL_MODE=true` explicitly to access the original loopback-only development account. The 1,000 local credits are a testing allowance, not a payment or provider balance. No AI outputs or production activity are fabricated.
+Open **http://127.0.0.1:5173**. The API runs on port 3001. The waitlist is on by default. See [waitlist setup](docs/deployment.md#private-beta) for Supabase, billing periods and individual access approvals. For isolated development without Supabase, set `AUTH_BACKEND=local` and `NODE_ENV=development`. Set `WAITLIST_ENABLED=false` only for isolated workspace development. Production always requires an administrator or individual approval. Development uses full-page registration and sign-in; projects and files are saved in `data/runly.db`. Set `LOCAL_MODE=true` explicitly to access the original loopback-only development account. The 1,000 local credits are a testing allowance, not a payment or provider balance. No AI outputs or production activity are fabricated.
 
 Copy `.env.example` to `.env` to configure providers. Restart the API after changing credentials. The app does not need an AI key for project creation, templates, editing, previews, ZIP export, or account management.
 

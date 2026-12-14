@@ -142,19 +142,12 @@ try {
           await page
             .locator('html')
             .evaluate(
-              (el) =>
-                el.scrollWidth <= el.clientWidth + 1 && el.scrollHeight <= el.clientHeight + 1,
+              (el) => el.scrollWidth <= el.clientWidth + 1 && el.scrollHeight > el.clientHeight,
             ),
           'Landing page overflow at ' + width + ' × ' + height,
         );
       }
-      await page
-        .getByRole('link', { name: 'Pricing', exact: true })
-        .filter({ visible: true })
-        .click();
-      await page.getByRole('heading', { name: 'Pricing', exact: true }).waitFor();
-      await page.getByText('$60 / month', { exact: true }).first().waitFor();
-      await page.getByRole('link', { name: 'Runly home', exact: true }).click();
+      assert.equal(await page.getByRole('link', { name: 'Pricing' }).count(), 0);
       const brief = 'Build a page for a bookshop';
       await prompt.fill(brief);
       await prompt.press('Shift+Enter');
@@ -165,14 +158,19 @@ try {
         await page.evaluate(() => JSON.parse(sessionStorage.getItem('runly.pending-build')).prompt),
         brief + '\nShow opening hours.',
       );
-      await page.getByRole('link', { name: 'Sign in', exact: true }).click();
+      await page
+        .locator('.auth-switch')
+        .getByRole('link', { name: 'Sign in', exact: true })
+        .click();
       await page.waitForURL(origin + '/login');
-      await page.getByRole('heading', { name: 'Welcome back.', exact: true }).waitFor();
+      await page.getByRole('heading', { name: 'Sign in', exact: true }).waitFor();
       await page.getByLabel('Email address').fill('smoke@example.test');
       await page.getByLabel('Password', { exact: true }).fill('Runly smoke test password');
       await page.getByRole('button', { name: 'Sign in', exact: true }).click();
       try {
         await page.waitForURL('**/chat/*', { timeout: 10000 });
+        await page.locator('.workspace-menu summary').getByText(brief, { exact: true }).waitFor();
+        await page.setViewportSize({ width: 1366, height: 900 });
         await page.getByRole('heading', { name: brief, exact: true }).waitFor({ timeout: 6000 });
       } catch (error) {
         const notice = await page.locator('.error-notice,.toast').allTextContents();
@@ -186,7 +184,7 @@ try {
         );
       }
       console.log(
-        'Chromium verified the compact landing page, live pricing, and prompt handoff through sign-in.',
+        'Chromium verified the scrollable landing page, pricing restrictions, and prompt handoff through sign-in.',
       );
       await page.setViewportSize({ width: 1366, height: 900 });
       await page.getByRole('link', { name: 'Feedback', exact: true }).click();
@@ -207,9 +205,12 @@ try {
       );
       console.log('Chromium verified signed-in feedback posting, voting, and mobile width.');
       await page.setViewportSize({ width: 1366, height: 900 });
-      await page.getByRole('link', { name: 'Projects', exact: true }).click();
+      await page.getByRole('link', { name: 'Manage projects', exact: true }).click();
       const createProject = async (name) => {
-        await page.getByRole('button', { name: 'New project', exact: true }).click();
+        await page
+          .locator('.projects-heading')
+          .getByRole('button', { name: 'New project', exact: true })
+          .click();
         await page.getByLabel('Project name', { exact: true }).fill(name);
         await page.getByRole('radio', { name: 'book' }).check();
         await page.getByLabel(/Project instructions/).fill('Answer in short paragraphs.');
@@ -275,7 +276,8 @@ try {
       await page.goto(sourceProject);
       await page.getByLabel('Options for Launch research').click();
       await page.getByRole('button', { name: 'Move to project', exact: true }).click();
-      await page.getByLabel('Destination project').selectOption({ label: 'Launch archive' });
+      await page.getByLabel('Destination project').click();
+      await page.getByRole('option', { name: 'Launch archive' }).click();
       await page.getByRole('button', { name: 'Move chat', exact: true }).click();
       await page.getByRole('status').filter({ hasText: 'Conversation moved' }).waitFor();
       await page.goto(targetProject);

@@ -16,7 +16,14 @@ export type Queue = {
   joinedAt?: number;
   adminAccess?: boolean;
   myPage: number;
-  members: { avatar: AvatarId | null; position: number; name: string | null; joined_at: number }[];
+  members: {
+    email?: string;
+    approved_at?: number | null;
+    avatar: AvatarId | null;
+    position: number;
+    name: string | null;
+    joined_at: number;
+  }[];
 };
 export function useQueue(enabled = true, initial?: Queue) {
   const [data, setData] = useState<Queue | undefined>(initial);
@@ -81,10 +88,12 @@ export function useQueue(enabled = true, initial?: Queue) {
 }
 
 export function Roster({
+  manage,
   queue,
   dates = true,
   reduced = false,
 }: {
+  manage?: (member: Queue['members'][number]) => void;
   queue: ReturnType<typeof useQueue>;
   dates?: boolean;
   reduced?: boolean;
@@ -120,7 +129,6 @@ export function Roster({
         .from(added, {
           opacity: 0,
           y: 10,
-          rotationX: -26,
           duration: 0.55,
           stagger: 0.04,
           ease: 'power3.out',
@@ -129,9 +137,8 @@ export function Roster({
         .from(
           added.map((row) => row.querySelector('.sky-avatar')),
           {
-            scale: 0.45,
-            rotation: -42,
-            ease: 'back.out(1.2)',
+            scale: 0.97,
+            ease: 'power2.out',
             duration: 0.54,
             stagger: 0.04,
             clearProps: 'transform',
@@ -206,8 +213,7 @@ export function Roster({
         );
         rows.forEach((row, i) => {
           const distance = Math.min(1, Math.max(-1, distances[i]));
-          row.style.setProperty('--tilt', -distance * 21 + 'deg');
-          row.style.setProperty('--depth', -distance * distance * 48 + 'px');
+          row.style.setProperty('--depth', String(1 - distance * distance * 0.2));
         });
       };
       const schedule = () => {
@@ -223,7 +229,6 @@ export function Roster({
         observer.disconnect();
         cancelAnimationFrame(frame);
         rows.forEach((row) => {
-          row.style.removeProperty('--tilt');
           row.style.removeProperty('--depth');
         });
       };
@@ -247,14 +252,21 @@ export function Roster({
             <strong>
               <bdi>{m.name || 'Private'}</bdi>
               {m.position === data.position ? ' (you)' : ''}
+              {manage && <small>{m.email}</small>}
             </strong>
-            {dates && (
-              <time dateTime={new Date(m.joined_at).toISOString()}>
-                {new Date(m.joined_at).toLocaleDateString(undefined, {
-                  month: 'short',
-                  day: 'numeric',
-                })}
-              </time>
+            {manage && m.email ? (
+              <button className="button" onClick={() => manage(m)}>
+                {m.approved_at ? 'Revoke' : 'Approve'}
+              </button>
+            ) : (
+              dates && (
+                <time dateTime={new Date(m.joined_at).toISOString()}>
+                  {new Date(m.joined_at).toLocaleDateString(undefined, {
+                    month: 'short',
+                    day: 'numeric',
+                  })}
+                </time>
+              )
             )}
           </li>
         ))}
@@ -290,7 +302,7 @@ export function Roster({
 
 export function BetaControl() {
   const queue = useQueue();
-  const [confirm, setConfirm] = useState<boolean | null>(null);
+  const [confirm, setConfirm] = useState<Queue['members'][number] | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [requests, setRequests] = useState<
@@ -304,7 +316,11 @@ export function BetaControl() {
   async function change() {
     setBusy(true);
     try {
-      await post('/admin/waitlist/release', { open: confirm });
+      if (!confirm) return;
+      await post('/admin/waitlist/access', {
+        position: confirm.position,
+        approved: !confirm.approved_at,
+      });
       queue.reload();
       setConfirm(null);
       setError('');
@@ -318,26 +334,23 @@ export function BetaControl() {
     <section className="beta-control">
       <header>
         <h2>Waitlist {queue.data && '· ' + queue.data.total}</h2>
-        {queue.data?.enabled && (
-          <button className="button" onClick={() => setConfirm(!queue.data!.open)}>
-            {queue.data.open ? 'Close beta' : 'Open beta'}
-          </button>
-        )}
+        <p>Only approved accounts can open the workspace and pricing.</p>
       </header>
       {error && confirm === null && <ErrorNotice message={error} />}
       {queue.data && !queue.data.enabled && (
         <p>Waitlist restrictions are disabled on this server.</p>
       )}
-      <Roster queue={queue} />
+      <Roster queue={queue} manage={queue.data?.enabled ? setConfirm : undefined} />
       {confirm !== null && (
         <Modal
-          title={confirm ? 'Open beta access?' : 'Close beta access?'}
+          title={confirm.approved_at ? 'Revoke access?' : 'Approve access?'}
           close={() => setConfirm(null)}
         >
           <p>
-            {confirm
-              ? 'Everyone on the waitlist can enter Runly, including people who join later.'
-              : 'Members will lose workspace access until you reopen the beta. Their projects and positions stay saved.'}
+            <strong>{confirm.email}</strong>{' '}
+            {confirm.approved_at
+              ? 'will lose workspace access. Their projects and conversations will be kept.'
+              : 'will be able to use Runly and view pricing. Admin controls stay private.'}
           </p>
           {error && <ErrorNotice message={error} />}
           <div className="modal-actions">

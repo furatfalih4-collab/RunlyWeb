@@ -5,7 +5,7 @@ import type { Guide } from './WaitlistSky';
 import { Sky, SkyMenu, CookieNotice, CookieChoice } from './WaitlistSky';
 
 import { useLayoutEffect, useRef, useEffect, useState, type ReactNode } from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { LockKeyhole, ChartNoAxesCombined } from 'lucide-react';
 import { ErrorNotice, Mark, Modal } from '../components';
 import { post } from '../api';
@@ -19,23 +19,36 @@ import { SocialLinks, Help, Policies, policyTitles } from './Policies';
 import './waitlist.css';
 import './waitlist-guide.css';
 import { Pricing } from './Pricing';
-import { Invitation } from './Invitation';
+import { clearIntent } from '../intake';
+import { Landing, Documentation, type Launch } from './Landing';
 
 type Overlay =
-  keyof typeof policyTitles | Guide | 'Waitlist activity' | 'A holiday avatar for your spot';
+  | keyof typeof policyTitles
+  | Exclude<Guide, 'Documentation' | 'Help'>
+  | 'Waitlist activity'
+  | 'A holiday avatar for your spot';
 export default function Waitlist({
   user,
   initial,
+  access = false,
+  launch,
+  gated = false,
   children,
   onEnter,
 }: {
   user?: User;
   initial?: Queue;
+  access?: boolean;
+  launch: Launch;
+  gated?: boolean;
   children: ReactNode;
   onEnter: () => Promise<void>;
 }) {
   const phone = usePhoneMenu();
   const [day, setDay] = useState(() => localStorage.getItem('runly-sky') !== 'night');
+  useEffect(() => {
+    document.documentElement.dataset.theme = day ? 'light' : 'dark';
+  }, [day]);
   const motion = useOption('runly-sky-motion', true);
   const plain = useOption('runly-plain', false);
   const compact = useOption('runly-compact-list', false);
@@ -47,14 +60,22 @@ export default function Waitlist({
   function setTheme(next: boolean) {
     setDay(next);
     localStorage.setItem('runly-sky', next ? 'day' : 'night');
+    localStorage.setItem('runly-theme', next ? 'light' : 'dark');
   }
   const frame = useRef<HTMLDivElement>(null);
   const [panel, setPanel] = useState<Overlay | null>(null);
   const [pendingShare, setPendingShare] = useState<boolean>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const queue = useQueue(!!user, initial);
+  const queue = useQueue(!!user && !access, initial);
   const { pathname } = useLocation();
+  const navigate = useNavigate();
+  function show(key: Guide) {
+    if (key === 'Help' || key === 'Documentation') {
+      setPanel(null);
+      navigate(key === 'Help' ? '/help' : '/docs');
+    } else setPanel(key);
+  }
   useEffect(() => {
     setPanel(null);
     setError('');
@@ -70,6 +91,7 @@ export default function Waitlist({
       if (path === '/waitlist/visibility') queue.setVisible(!!pendingValue);
       if (path === '/auth/logout') {
         try {
+          clearIntent(sessionStorage);
           localStorage.setItem('runly-logout', String(Date.now()));
           clearTelemetryIdentity();
         } finally {
@@ -88,7 +110,21 @@ export default function Waitlist({
     window.scrollTo({ top: 0, behavior: 'instant' });
   }, [pathname]);
   const data = queue.data;
-  const scene = pathname === '/pricing' ? 'pricing' : children ? 'auth' : user ? 'member' : 'home';
+  const scene =
+    pathname === '/help'
+      ? 'help'
+      : pathname === '/docs'
+        ? 'docs'
+        : access
+          ? pathname === '/pricing'
+            ? 'pricing'
+            : 'home'
+          : children
+            ? 'auth'
+            : user
+              ? 'member'
+              : 'home';
+  const discover = scene === 'home';
   useLayoutEffect(() => {
     if (limitMotion) return;
     const mm = gsap.matchMedia();
@@ -115,7 +151,7 @@ export default function Waitlist({
       data-still={!motion[0] || limitMotion}
       data-plain={plain[0]}
       data-compact={compact[0]}
-      className={'night scene-' + scene}
+      className={'night scene-' + scene + (discover ? ' discovery' : '')}
       data-theme={day ? 'light' : 'dark'}
     >
       {plain[0] ? (
@@ -123,7 +159,9 @@ export default function Waitlist({
       ) : (
         <Sky day={day} paused={!motion[0] || limitMotion} />
       )}
-      {scene !== 'auth' && <HolidayBar open={() => setPanel('A holiday avatar for your spot')} />}
+      {(scene === 'home' || scene === 'member' || scene === 'pricing') && (
+        <HolidayBar open={() => setPanel('A holiday avatar for your spot')} />
+      )}
       <header className="night-bar">
         <Link className="night-logo" to="/" aria-label="Runly home">
           <Mark />
@@ -131,8 +169,9 @@ export default function Waitlist({
         </Link>
         {phone ? (
           <PhoneMenu
+            access={access}
             key={pathname}
-            show={setPanel}
+            show={show}
             signedIn={!!user}
             busy={busy}
             reduced={limitMotion}
@@ -140,8 +179,12 @@ export default function Waitlist({
           />
         ) : (
           <nav aria-label="Waitlist navigation">
-            <SkyMenu show={setPanel} />
-            {user ? (
+            <SkyMenu access={access} show={show} />
+            {access ? (
+              <Link className="night-pill" to="/workspace">
+                Workspace
+              </Link>
+            ) : user ? (
               <button
                 className="night-pill"
                 disabled={busy}
@@ -151,7 +194,7 @@ export default function Waitlist({
               </button>
             ) : pathname === '/login' ? (
               <Link className="night-pill" to="/signup">
-                Join waitlist
+                {gated ? 'Join waitlist' : 'Sign up'}
               </Link>
             ) : (
               <Link className="night-pill" to="/login">
@@ -162,8 +205,41 @@ export default function Waitlist({
         )}
       </header>
       <main>
-        {scene === 'pricing' ? (
-          <Pricing waiting member={!!user} />
+        {scene === 'docs' || scene === 'help' ? (
+          <div className="support-page">
+            <nav>
+              {access && (
+                <Link aria-current={scene === 'docs' ? 'page' : undefined} to="/docs">
+                  Documentation
+                </Link>
+              )}
+              <Link to="/help" aria-current={scene === 'help' ? 'page' : undefined}>
+                Help center
+              </Link>
+              <Link to="/">Home</Link>
+            </nav>
+            {scene === 'docs' ? (
+              <>
+                <h1>Documentation</h1>
+                <Documentation />
+              </>
+            ) : (
+              <>
+                <h1>Help center</h1>
+                <Help signedIn={!!user} />
+              </>
+            )}
+          </div>
+        ) : discover ? (
+          <Landing
+            launch={launch}
+            approved={access}
+            gated={gated}
+            show={show}
+            paused={limitMotion || !!panel}
+          />
+        ) : scene === 'pricing' ? (
+          <Pricing />
         ) : (
           <section
             className={
@@ -183,7 +259,7 @@ export default function Waitlist({
                       <>
                         <div className="queue-heading">
                           <div>
-                            <h1>{data.open ? 'The beta is open' : 'Beta waitlist'}</h1>
+                            <h1>{data.open ? 'You’re approved' : 'Beta waitlist'}</h1>
                             <button
                               className="open-stats"
                               onClick={() => setPanel('Waitlist activity')}
@@ -205,7 +281,7 @@ export default function Waitlist({
                         <p className="night-message">
                           {data.open
                             ? 'Your workspace is ready.'
-                            : 'Come back here to try Runly when the beta opens.'}
+                            : 'Your spot is saved. You can enter Runly once your account is approved.'}
                         </p>
                         <button
                           disabled={!data.open || busy}
@@ -213,17 +289,12 @@ export default function Waitlist({
                           onClick={() => void action('/waitlist/enter')}
                         >
                           {!data.open && <LockKeyhole />}
-                          {data.open ? 'Try Runly' : 'Beta opens soon'}
+                          {data.open ? 'Try Runly' : 'Waiting for approval'}
                         </button>
                       </>
                     )}
                   </>
-                ) : (
-                  <Invitation
-                    paused={limitMotion || !!panel}
-                    tour={() => setPanel('How it works')}
-                  />
-                )}
+                ) : null}
               </>
             )}
             {(queue.error || error) && !panel && <ErrorNotice message={queue.error || error} />}
@@ -263,7 +334,10 @@ export default function Waitlist({
           }}
         >
           {panel === 'A holiday avatar for your spot' ? (
-            <HolidayGift member={!!user} settings={() => setPanel('Settings')} />
+            <HolidayGift
+              member={!!user}
+              settings={() => (access ? navigate('/settings') : setPanel('Settings'))}
+            />
           ) : panel === 'Community' ? (
             <div className="policy-copy">
               <div className="help-links">
@@ -303,7 +377,7 @@ export default function Waitlist({
           ) : panel === 'Blog' ? (
             <Blog />
           ) : panel === 'Security' ? (
-            <Security help={() => setPanel('Help')} />
+            <Security help={() => show('Help')} />
           ) : panel === 'How it works' ? (
             <Tour />
           ) : panel === 'Cookies' ? (
@@ -311,8 +385,6 @@ export default function Waitlist({
               settings={() => setPanel('Settings')}
               privacy={() => setPanel('Privacy')}
             />
-          ) : panel === 'Help' ? (
-            <Help signedIn={!!user} />
           ) : panel === 'Settings' ? (
             <>
               <Preferences
@@ -324,7 +396,7 @@ export default function Waitlist({
                 compact={compact}
                 dates={dates}
                 reduced={reduced}
-                name={name}
+                name={access ? undefined : name}
                 rename={(next) => {
                   rename(next);
                   queue.reload();
@@ -366,11 +438,9 @@ function MemberCount({ total, reduced }: { total: number; reduced: boolean }) {
       gsap
         .timeline()
         .from(root.querySelector('b'), {
-          rotationX: -85,
           y: 4,
           opacity: 0.2,
           duration: 0.55,
-          transformPerspective: 160,
           ease: 'power3.out',
           clearProps: 'transform,opacity',
         })
@@ -411,11 +481,9 @@ function Arrival({ joinedAt, reduced }: { joinedAt?: number; reduced: boolean })
         .from(
           el.parentElement!.querySelector('.night-rank'),
           {
-            rotationX: 85,
-            transformPerspective: 350,
-            scale: 0.64,
+            y: 4,
             duration: 0.66,
-            ease: 'back.out(1.45)',
+            ease: 'power2.out',
             clearProps: 'transform',
           },
           0,

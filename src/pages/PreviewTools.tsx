@@ -1,6 +1,8 @@
-import { useEffect, useState } from 'react';
+import { Choice } from '../design/Choice';
+import { useEffect, useState, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import {
+  Check,
   Globe,
   Code2,
   FileText,
@@ -13,8 +15,8 @@ import {
   ExternalLink,
   UserPlus,
   Zap,
-  Download,
-  Plus,
+  Upload,
+  X,
   Pause,
   Play,
 } from 'lucide-react';
@@ -24,7 +26,7 @@ const modes = [
   ['preview', 'Preview', Globe],
   ['files', 'Files', FileText],
   ['code', 'Code', Code2],
-  ['runs', 'Runs', Layers],
+  ['more', 'More', Layers],
 ] as const;
 type Tools = {
   tab: string;
@@ -37,10 +39,86 @@ type Tools = {
   url: string;
   refresh: () => void;
   invite: () => void;
-  download?: () => void;
-  create?: () => void;
+  publish: () => void;
   media: boolean;
 };
+function PageChooser({ page, pages, navigate }: Pick<Tools, 'page' | 'pages' | 'navigate'>) {
+  const [query, setQuery] = useState('');
+  const panel = useRef<HTMLDetailsElement>(null);
+  const label = (path?: string) => (path === 'index.html' ? 'Homepage' : path || 'Preview');
+  const address = (path: string) => (path === 'index.html' ? '/' : '/' + path);
+  const matches = pages.filter((path) =>
+    (label(path) + ' ' + address(path)).toLowerCase().includes(query.toLowerCase().trim()),
+  );
+  function close() {
+    if (panel.current) {
+      panel.current.open = false;
+      panel.current.querySelector('summary')?.focus();
+    }
+  }
+  useEffect(() => {
+    const outside = (e: PointerEvent) => {
+      if (panel.current?.open && !panel.current.contains(e.target as Node))
+        panel.current.open = false;
+    };
+    document.addEventListener('pointerdown', outside);
+    return () => document.removeEventListener('pointerdown', outside);
+  }, []);
+  function pick(path: string) {
+    navigate(path);
+    close();
+  }
+  if (!page) return <span>Homepage</span>;
+  return (
+    <details
+      ref={panel}
+      className="path-chooser"
+      onToggle={(e) => {
+        if (e.currentTarget.open) {
+          setQuery('');
+          e.currentTarget.querySelector('input')?.focus();
+        }
+      }}
+      onKeyDown={(e) => {
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          close();
+        }
+      }}
+      onBlur={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget)) e.currentTarget.open = false;
+      }}
+    >
+      <summary aria-label="Preview page">
+        <span>{label(page)}</span>
+        <ChevronDown />
+      </summary>
+      <div>
+        <input
+          placeholder="Search pages"
+          aria-label="Search pages"
+          type="search"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' && matches.length) pick(matches[0]);
+          }}
+        />
+        {matches.map((path) => (
+          <button
+            key={path}
+            aria-current={page === path ? 'page' : undefined}
+            onClick={() => pick(path)}
+          >
+            {path === page && <Check />}
+            <span>{address(path)}</span>
+          </button>
+        ))}
+        {!matches.length && <p>No matching pages</p>}
+      </div>
+    </details>
+  );
+}
 export function PreviewTools({
   tab,
   change,
@@ -52,10 +130,10 @@ export function PreviewTools({
   url,
   refresh,
   invite,
-  download,
-  create,
+  publish,
   media,
 }: Tools) {
+  const active = tab === 'runs' ? 'more' : tab;
   const Screen = device === 'mobile' ? Smartphone : device === 'tablet' ? Tablet : Monitor;
   return (
     <div className="preview-toolbar">
@@ -67,31 +145,32 @@ export function PreviewTools({
             {modes.map(([id, label, Icon]) => (
               <button
                 key={id}
-                className={tab === id ? 'selected' : ''}
+                className={active === id ? 'selected' : ''}
                 onClick={() => change(id)}
-                aria-pressed={tab === id}
+                aria-pressed={active === id}
                 aria-label={label}
                 title={label}
               >
                 <Icon />
-                {tab === id && <span>{label}</span>}
+                {active === id && <span>{label}</span>}
               </button>
             ))}
           </div>
           {tab === 'preview' && (
             <div className="preview-tools">
-              <label className="device-control" title="Preview device size">
+              <Choice
+                className="device-control"
+                label="Preview device size"
+                value={device}
+                change={resize}
+                options={[
+                  ['desktop', 'Desktop'],
+                  ['tablet', 'Tablet'],
+                  ['mobile', 'Mobile'],
+                ]}
+              >
                 <Screen />
-                <select
-                  aria-label="Preview device size"
-                  value={device}
-                  onChange={(e) => resize(e.target.value)}
-                >
-                  <option value="desktop">Desktop</option>
-                  <option value="tablet">Tablet</option>
-                  <option value="mobile">Mobile</option>
-                </select>
-              </label>
+              </Choice>
               <div className="address">
                 <button
                   aria-label="Refresh preview"
@@ -101,25 +180,7 @@ export function PreviewTools({
                 >
                   <RefreshCw />
                 </button>
-                <label>
-                  <span>{page === 'index.html' ? 'Homepage' : page || 'Preview'}</span>
-                  {pages.length > 1 && (
-                    <>
-                      <ChevronDown />
-                      <select
-                        aria-label="Preview page"
-                        value={page}
-                        onChange={(e) => navigate(e.target.value)}
-                      >
-                        {pages.map((path) => (
-                          <option value={path} key={path}>
-                            {path === 'index.html' ? 'Homepage' : path}
-                          </option>
-                        ))}
-                      </select>
-                    </>
-                  )}
-                </label>
+                <PageChooser page={page} pages={pages} navigate={navigate} />
               </div>
               {page ? (
                 <a
@@ -138,26 +199,33 @@ export function PreviewTools({
               )}
             </div>
           )}
-          {(tab === 'files' || tab === 'code') && create && (
-            <button onClick={create} title="New file" aria-label="New file">
-              <Plus />
-            </button>
+          {tab !== 'preview' && (
+            <>
+              <strong className="view-title">
+                {tab === 'runs' ? 'Run history' : modes.find((m) => m[0] === tab)?.[1]}
+              </strong>
+              <button onClick={() => change('preview')} aria-label="Close view">
+                <X />
+              </button>
+            </>
           )}
         </>
       )}
-      <div className="studio-actions">
-        <button onClick={invite} aria-label="Share project" title="Share project">
-          <UserPlus />
-        </button>
-        <Link to="/usage" aria-label="Usage and billing" title="Usage and billing">
-          <Zap fill="currentColor" />
-        </Link>
-        {download && (
-          <button onClick={download} title="Export source files" aria-label="Export source files">
-            <Download />
+      {(tab === 'preview' || media) && (
+        <div className="studio-actions">
+          <button onClick={invite} aria-label="Share project" title="Share project">
+            <UserPlus />
           </button>
-        )}
-      </div>
+          <Link to="/pricing" aria-label="Compare plans" title="Compare plans">
+            <Zap fill="currentColor" />
+          </Link>
+          {!media && (
+            <button onClick={publish} title="Publish to project" aria-label="Publish to project">
+              <Upload />
+            </button>
+          )}
+        </div>
+      )}
     </div>
   );
 }
@@ -167,7 +235,10 @@ const tips = [
     'Use the screen menu to check the layout on a phone, tablet or desktop.',
   ],
   ['Work with your files', 'Open Files to inspect a change or edit a file by hand.'],
-  ['Follow the build', 'Open Runs to see which steps have finished and which are still running.'],
+  [
+    'Follow the build',
+    'Open More, then Runs, to see which steps have finished and which are still running.',
+  ],
   [
     'Talk through a change',
     'Switch from Build to Discuss to ask a question before editing your site.',
@@ -175,7 +246,11 @@ const tips = [
 ];
 export function PreviewTips() {
   const [slide, setSlide] = useState(0),
-    [paused, setPaused] = useState(() => matchMedia('(prefers-reduced-motion: reduce)').matches);
+    [paused, setPaused] = useState(
+      () =>
+        localStorage.getItem('runly-reduce-motion') === 'yes' ||
+        matchMedia('(prefers-reduced-motion: reduce)').matches,
+    );
   useEffect(() => {
     if (paused) return;
     const id = setTimeout(() => setSlide((slide + 1) % tips.length), 6500);

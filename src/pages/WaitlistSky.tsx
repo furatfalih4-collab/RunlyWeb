@@ -166,6 +166,7 @@ export const solutions = [
   ],
 ];
 export type Guide =
+  | 'Documentation'
   | 'What’s new'
   | 'About'
   | 'Careers'
@@ -176,7 +177,10 @@ export type Guide =
   | 'Help'
   | 'Settings'
   | 'Cookies';
-export function SkyMenu({ show }: { show: (panel: Guide) => void }) {
+export function SkyMenu({ show, access }: { access: boolean; show: (panel: Guide) => void }) {
+  const timer = useRef<number>(undefined);
+  const cancel = () => clearTimeout(timer.current);
+  useEffect(() => () => clearTimeout(timer.current), []);
   const [open, setOpen] = useState(''),
     [index, select] = useState(0);
   const host = useRef<HTMLDivElement>(null),
@@ -219,104 +223,133 @@ export function SkyMenu({ show }: { show: (panel: Guide) => void }) {
   const current = rows[index] ?? rows[0];
   return (
     <>
-      <div className="center-nav" ref={host}>
-        {['Product', 'Solutions', 'Resources'].map((label) => (
-          <div key={label} className="sky-navigation">
-            <button
-              className="sky-toggle"
-              aria-label={label}
-              aria-expanded={open === label}
-              aria-controls={open === label ? 'sky-menu' : undefined}
-              onClick={(e) => {
-                toggle.current = e.currentTarget;
-                select(0);
-                setOpen(open === label ? '' : label);
+      {access && (
+        <div className="center-nav" ref={host}>
+          {['Product', 'Solutions', 'Resources'].map((label) => (
+            <div
+              key={label}
+              className="sky-navigation"
+              onPointerEnter={(e) => {
+                if (e.pointerType !== 'mouse') return;
+                cancel();
+                toggle.current = e.currentTarget.querySelector('button');
+                if (open !== label) {
+                  select(0);
+                  setOpen(label);
+                }
+              }}
+              onPointerLeave={(e) => {
+                if (e.pointerType === 'mouse') {
+                  cancel();
+                  timer.current = window.setTimeout(() => setOpen(''), 180);
+                }
               }}
             >
-              <span>{label}</span>
-              <ChevronDown />
-            </button>
-            {open === label && (
-              <div className="sky-menu" id="sky-menu">
-                {open === 'Resources' ? (
-                  <>
-                    <div className="sky-columns">
-                      <section>
-                        <h2>Learn</h2>
-                        {item('Blog', 'Guides and notes from Runly.')}
-                        {item('Help', 'Account and waitlist support.', 'Help center')}
-                        {item('What’s new', 'The latest changes in Runly.')}
-                      </section>
-                      <section>
-                        <h2>Connect</h2>
-                        {item('Community', 'Find Runly on social media.')}
-                        <a
-                          href="https://discord.gg/gzq6wqXT36"
-                          rel="noopener noreferrer"
-                          target="_blank"
-                        >
-                          <strong>Discord</strong>Join the conversation.
-                        </a>
-                        <h2>Company</h2>
-                        {item('About', 'Why we’re building Runly.')}
-                        {item('Careers', 'Hiring updates from Runly.')}
-                      </section>
-                    </div>
-                    <div className="sky-detail">
-                      <p>From the blog</p>
-                      <button onClick={() => go('Blog')}>Browse posts</button>
-                    </div>
-                  </>
-                ) : (
-                  <>
-                    <div className="sky-columns">
-                      {(ideas
-                        ? ['Who it’s for', '']
-                        : ['Build with Runly', 'Inside the workspace']
-                      ).map((heading, i) => (
-                        <section key={i}>
-                          <h2>{heading || ' '}</h2>
-                          {rows.map(
-                            ([title, summary], j) =>
-                              (ideas ? +(j === 2) : Math.floor(j / 3)) === i && (
-                                <button
-                                  key={title}
-                                  aria-pressed={index === j}
-                                  onClick={() => select(j)}
-                                >
-                                  <strong>{title}</strong>
-                                  {summary}
-                                </button>
-                              ),
-                          )}
+              <button
+                className="sky-toggle"
+                aria-label={label}
+                aria-expanded={open === label}
+                aria-controls={open === label ? 'sky-menu' : undefined}
+                onClick={(e) => {
+                  toggle.current = e.currentTarget;
+                  select(0);
+                  cancel();
+                  setOpen(
+                    open === label && (!e.detail || !matchMedia('(hover:hover)').matches)
+                      ? ''
+                      : label,
+                  );
+                }}
+              >
+                <span>{label}</span>
+                <ChevronDown />
+              </button>
+              {open === label && (
+                <div className="sky-menu" id="sky-menu">
+                  {open === 'Resources' ? (
+                    <>
+                      <div className="sky-columns">
+                        <section>
+                          <h2>Learn</h2>
+                          {item('Documentation', 'Learn the workspace.')}
+                          {item('Blog', 'Guides and notes from Runly.')}
+                          {item('Help', 'Account and waitlist support.', 'Help center')}
+                          {item('What’s new', 'The latest changes in Runly.')}
                         </section>
-                      ))}
-                    </div>
-                    <div className="sky-detail">
-                      <p key={index} role="status">
-                        <strong>{ideas ? 'Try this idea' : current[0] + ' · Coming soon'}</strong>
-                        {current[2]}
-                      </p>
-                      <button onClick={() => go('How it works')}>How it works</button>
-                    </div>
-                  </>
-                )}
-              </div>
-            )}
-          </div>
-        ))}
-        <Link to="/pricing" className="price-link" onClick={() => setOpen('')}>
-          Pricing
-        </Link>
-        <button
-          onClick={() => {
-            setOpen('');
-            show('Security');
-          }}
-        >
-          Security
-        </button>
-      </div>
+                        <section>
+                          <h2>Connect</h2>
+                          {item('Community', 'Find Runly on social media.')}
+                          <a
+                            href="https://discord.gg/gzq6wqXT36"
+                            rel="noopener noreferrer"
+                            target="_blank"
+                          >
+                            <strong>Discord</strong>Join the conversation.
+                          </a>
+                          <h2>Company</h2>
+                          {item('About', 'Why we’re building Runly.')}
+                          {item('Careers', 'Hiring updates from Runly.')}
+                        </section>
+                      </div>
+                      <div className="sky-detail">
+                        <p>From the blog</p>
+                        <button onClick={() => go('Blog')}>Browse posts</button>
+                      </div>
+                    </>
+                  ) : (
+                    <>
+                      <div className="sky-columns">
+                        {(ideas
+                          ? ['Who it’s for', '']
+                          : ['Build with Runly', 'Inside the workspace']
+                        ).map((heading, i) => (
+                          <section key={i}>
+                            <h2>{heading || ' '}</h2>
+                            {rows.map(
+                              ([title, summary], j) =>
+                                (ideas ? +(j === 2) : Math.floor(j / 3)) === i && (
+                                  <button
+                                    key={title}
+                                    onPointerEnter={(e) => {
+                                      if (e.pointerType === 'mouse') select(j);
+                                    }}
+                                    onFocus={() => select(j)}
+                                    onClick={() => select(j)}
+                                  >
+                                    <strong>{title}</strong>
+                                    {summary}
+                                  </button>
+                                ),
+                            )}
+                          </section>
+                        ))}
+                      </div>
+                      <div className="sky-detail">
+                        <p key={index} role="status">
+                          <strong>{ideas ? 'Try this idea' : current[0] + ' · Coming soon'}</strong>
+                          {current[2]}
+                        </p>
+                        <button onClick={() => go('How it works')}>How it works</button>
+                      </div>
+                    </>
+                  )}
+                </div>
+              )}
+            </div>
+          ))}
+          <Link to="/pricing" className="price-link" onClick={() => setOpen('')}>
+            Pricing
+          </Link>
+          <button
+            onClick={() => {
+              setOpen('');
+              show('Security');
+            }}
+          >
+            Security
+          </button>
+        </div>
+      )}
       <button className="help-trigger" aria-label="Help" onClick={() => show('Help')}>
         <CircleHelp />
         <span>Help</span>

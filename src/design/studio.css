@@ -437,8 +437,11 @@
   background: #8847ea;
 }
 .workspace .studio-actions :is(a, button):hover {
-  filter: brightness(1.14);
-  color: white;
+  filter: brightness(1.08);
+}
+.workspace .studio-actions button:first-child:hover {
+  background: var(--app-selected);
+  color: var(--text);
 }
 .workspace .artifact-panel {
   padding: 0;

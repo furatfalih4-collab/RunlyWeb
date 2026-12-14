@@ -3,7 +3,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import type { User } from '../shared/types.js';
 import { one, run, all, transaction, audit, databaseSql } from './db.js';
-import { setting, put, fail } from './policy.js';
+import { fail } from './policy.js';
 import { assignWaitlistAlias } from './waitlist-aliases.js';
 
 import { policyVersion } from '../shared/access.js';
@@ -16,14 +16,11 @@ export function recordAcceptance(id: string, method: string, acceptedAt = Date.n
     method,
   );
 }
-export const waitingRoom = () => process.env.WAITLIST_ENABLED !== 'false';
-const betaOpen = () => setting<boolean>('beta.open', false) === true;
+export const waitingRoom = () =>
+  process.env.NODE_ENV === 'production' || process.env.WAITLIST_ENABLED !== 'false';
 export function needsAccess(user: User) {
-  if (!waitingRoom() || user.role === 'admin') return false;
-  return (
-    !betaOpen() ||
-    !one('SELECT 1 FROM waitlist WHERE user_id=? AND admitted_at IS NOT NULL', user.id)
-  );
+  if (user.role === 'admin' || !waitingRoom()) return false;
+  return !one('SELECT 1 FROM waitlist WHERE user_id=? AND approved_at IS NOT NULL', user.id);
 }
 // Signal changes without sending roster data. Each reader fetches a fresh, permission-filtered page.
 const watchers = new Set<() => void>();
@@ -51,7 +48,7 @@ export function enroll(userId: string) {
 const paging = z.object({ offset: z.coerce.number().int().min(0).max(10000000).default(0) });
 function roster(offset: number, admin: boolean) {
   const members = all(
-    `SELECT w.position,w.joined_at,
+    `SELECT w.position,w.joined_at,${admin ? 'u.email, w.approved_at,' : ''}
        CASE WHEN (w.visible=1 AND ${databaseSql.substringPosition}(u.name,'@')=0) OR ?=1 THEN u.name ELSE a.name END AS name,
        CASE WHEN (w.visible=1 AND ${databaseSql.substringPosition}(u.name,'@')=0) OR ?=1 THEN w.avatar ELSE NULL END AS avatar
      FROM waitlist w JOIN users u ON u.id=w.user_id
@@ -63,7 +60,7 @@ function roster(offset: number, admin: boolean) {
   for (const member of members) {
     if (member.name === null) member.name = assignWaitlistAlias(member.position) ?? null;
   }
-  return { members, total: one('SELECT COUNT(*) AS total FROM waitlist')!.total, open: betaOpen() };
+  return { members, total: one('SELECT COUNT(*) AS total FROM waitlist')!.total };
 }
 export const queueRouter = Router();
 queueRouter.use((_req, res, next) => {
@@ -79,6 +76,7 @@ export function queueSnapshot(user: User, offset?: number) {
   return {
     ...roster(offset ?? myPage, user.role === 'admin'),
     enabled: waitingRoom(),
+    open: !needsAccess(user),
     position: mine?.position ?? null,
     myPage,
     visible: !!mine?.visible,
@@ -151,7 +149,7 @@ queueRouter.post('/visibility', (req, res) => {
 });
 queueRouter.post('/enter', (req, res) => {
   transaction(() => {
-    if (!betaOpen()) fail('The beta has not opened yet.', 403);
+    if (needsAccess(req.user)) fail('This account needs approval.', 403);
     const row = one('SELECT admitted_at FROM waitlist WHERE user_id=?', req.user.id);
     if (!row) fail('Join the waitlist first.', 403);
     if (!row.admitted_at) {
@@ -163,17 +161,29 @@ queueRouter.post('/enter', (req, res) => {
 });
 
 export const betaAdmin = Router();
-betaAdmin.post('/release', (req, res) => {
+betaAdmin.post('/access', (req, res) => {
+  if (req.user.role !== 'admin') fail('Administrator access required', 403);
   if (!waitingRoom()) fail('The waitlist is disabled on this server.', 409);
-  const { open } = z.strictObject({ open: z.boolean() }).parse(req.body);
+  const { position, approved } = z
+    .strictObject({ position: z.number().int().positive(), approved: z.boolean() })
+    .parse(req.body);
   transaction(() => {
-    put('beta.open', open);
-    audit(req.user.id, open ? 'admin.beta.open' : 'admin.beta.close', 'waitlist');
+    const row = one(
+      "SELECT w.user_id,w.approved_at FROM waitlist w JOIN users u ON u.id=w.user_id WHERE w.position=? AND u.role<>'admin'",
+      position,
+    );
+    if (!row) fail('Waitlist member not found.', 404);
+    if (Boolean(row.approved_at) === approved) return;
+    run(
+      'UPDATE waitlist SET approved_at=? WHERE user_id=?',
+      approved ? Date.now() : null,
+      row.user_id,
+    );
+    audit(req.user.id, approved ? 'admin.beta.approve' : 'admin.beta.revoke', row.user_id);
   });
   notify();
-  res.json({ open: betaOpen() });
+  res.json({ approved });
 });
-
 queueRouter.post('/requests', (req, res) => {
   const { category, message } = z
     .strictObject({

@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, type ComponentProps, type ReactNode } from 'react';
-import { Eye, EyeOff, X, Check, ChevronDown, Clock, CircleAlert } from 'lucide-react';
+import { Eye, EyeOff, X, Check, Clock, CircleAlert } from 'lucide-react';
 
 export function Mark({ large = false }: { large?: boolean }) {
   return <img className={'mark' + (large ? ' large' : '')} src="/brand/mark.png" alt="" />;
@@ -85,6 +85,7 @@ export function Modal({
       className={wide ? 'modal wide' : 'modal'}
       aria-label={title}
       onCancel={(e) => {
+        e.stopPropagation();
         e.preventDefault();
         dismiss();
       }}
@@ -111,26 +112,7 @@ export function Modal({
     </dialog>
   );
 }
-export function Select({
-  label,
-  value,
-  onChange,
-  children,
-}: {
-  label: string;
-  value: string;
-  onChange: (v: string) => void;
-  children: ReactNode;
-}) {
-  return (
-    <span className="select-wrap">
-      <select aria-label={label} value={value} onChange={(e) => onChange(e.target.value)}>
-        {children}
-      </select>
-      <ChevronDown aria-hidden="true" />
-    </span>
-  );
-}
+export { Field as Select } from './design/Field';
 export function Status({ status }: { status: string }) {
   return (
     <span className={'status ' + status}>

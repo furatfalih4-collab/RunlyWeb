@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Mail } from 'lucide-react';
-import { SkyMark } from './SkyMark';
+
 import '@fontsource/instrument-serif/latin-400-italic.css';
 import '@fontsource-variable/caveat';
 import './invitation.css';
-function Signature({ paused }: { paused: boolean }) {
+export function Signature({ paused }: { paused: boolean }) {
   const [face, select] = useState(0);
   const word = useRef<HTMLSpanElement>(null);
   useEffect(() => {
@@ -33,45 +33,37 @@ function Signature({ paused }: { paused: boolean }) {
     </span>
   );
 }
-export function Invitation({ paused, tour }: { paused: boolean; tour: () => void }) {
+export function Invitation({ tour }: { tour: () => void }) {
   const navigate = useNavigate();
   return (
-    <div className="invitation">
-      <div className="invite-copy">
-        <SkyMark />
-        <h1 aria-label="What will you build with Runly?">
-          What will you build{' '}
-          <span className="with-name">
-            with <Signature paused={paused} />
-          </span>
-        </h1>
-        <p>Join the private beta to build websites and apps by chatting with AI.</p>
-        <form
-          className="sky-entry"
-          onSubmit={(e) => {
-            e.preventDefault();
-            const email = new FormData(e.currentTarget).get('email');
-            navigate('/signup', { state: { email } });
-          }}
-        >
-          <label>
-            <Mail aria-hidden />
-            <input
-              name="email"
-              aria-label="Email address"
-              type="email"
-              autoComplete="email"
-              maxLength={254}
-              placeholder="Enter your email"
-            />
-          </label>
-          <button className="night-primary">Join waitlist</button>
-        </form>
-        <div className="invite-actions">
-          <button className="tour-start" aria-haspopup="dialog" onClick={tour}>
-            How it works
-          </button>
-        </div>
+    <div className="reserve">
+      <p>Runly is in private beta. Reserve a spot with your email.</p>
+      <form
+        aria-label="Private beta waitlist"
+        className="sky-entry"
+        onSubmit={(e) => {
+          e.preventDefault();
+          const email = new FormData(e.currentTarget).get('email');
+          navigate('/signup', { state: { email } });
+        }}
+      >
+        <label>
+          <Mail aria-hidden />
+          <input
+            name="email"
+            aria-label="Email address"
+            type="email"
+            autoComplete="email"
+            maxLength={254}
+            placeholder="Enter your email"
+          />
+        </label>
+        <button className="night-primary">Join waitlist</button>
+      </form>
+      <div className="invite-actions">
+        <button className="tour-start" aria-haspopup="dialog" onClick={tour}>
+          How it works
+        </button>
       </div>
     </div>
   );
