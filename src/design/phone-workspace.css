@@ -74,6 +74,14 @@
     height: 44px;
     font-size: 22px;
   }
+  .phone-mast b:has(.sky-avatar) {
+    background: transparent;
+    border-color: transparent;
+  }
+  .phone-mast button:last-child:has(.sky-avatar) {
+    background: var(--control);
+    border-color: var(--edge);
+  }
   .phone-dock {
     position: fixed;
     bottom: calc(20px + env(safe-area-inset-bottom));
@@ -119,14 +127,14 @@
     height: 23px;
     stroke-width: 1.7;
   }
-  .phone-dock a[aria-current] svg {
+  .phone-dock a:first-child[aria-current] svg {
     fill: currentColor;
   }
   .phone-dock a:active svg {
     transform: scale(0.94);
   }
   .runly-app[data-phone] .app-content > .new-chat-page {
-    padding: 0 17px 100px;
+    padding: 0 17px calc(100px + env(safe-area-inset-bottom));
     min-height: calc(100dvh - 60px - env(safe-area-inset-top));
     display: flex;
     justify-content: center;
@@ -477,7 +485,7 @@
   white-space: pre-wrap;
 }
 @media (max-width: 760px) {
-  .runly-app:is([data-phone], .conversation-route) > .app-sidebar {
+  .runly-app:is([data-phone], .conversation-route):not(.nav-open) > .app-sidebar {
     display: none;
   }
   .runly-app .workspace .message.user {

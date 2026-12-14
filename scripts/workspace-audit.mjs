@@ -71,14 +71,68 @@ try {
   }
   if (process.argv.includes('--phone')) {
     await post('auth/local', {});
+    const profile = await page.request.patch('/api/me', {
+      data: { name: 'Account', avatar: 'evergreen' },
+    });
+    assert.ok(profile.ok(), await profile.text());
     const chat = await post('chats', { name: 'Studio journal' });
     const base = '/api/chats/' + chat.id;
     await page.setViewportSize({ width: 425, height: 816 });
     await go('/workspace', '.phone-dock');
+    const avatar = button('Account menu');
+    await avatar.locator('[data-avatar=evergreen]').waitFor({ state: 'attached' });
+    assert.equal(
+      await avatar.evaluate((el) => getComputedStyle(el).backgroundColor),
+      'rgb(255, 255, 255)',
+    );
+    await page.setViewportSize({ width: 320, height: 568 });
+    const composer = await page.locator('.welcome-composer').boundingBox();
+    const dockBounds = await page.locator('.phone-dock').boundingBox();
+    assert.ok(composer && dockBounds && composer.y + composer.height < dockBounds.y);
+    await fits();
+    await page.setViewportSize({ width: 425, height: 816 });
     await button('Workspace menu').click();
     await page.getByRole('dialog').waitFor();
+    await page.getByRole('link', { name: /Usage & billing/ }).click();
+    await page.getByRole('heading', { name: 'Usage & billing' }).waitFor();
+    const openNav = button('Open navigation');
+    const closeNav = button('Close navigation');
+    await openNav.press('Enter');
+    await closeNav.waitFor();
+    const sidebar = page.getByRole('complementary', { name: 'Workspace navigation' });
+    assert.equal(await closeNav.evaluate((el) => el === document.activeElement), true);
+    assert.equal(await sidebar.getByRole('link', { name: 'Manage projects' }).count(), 1);
+    assert.equal(await sidebar.locator('.side-nav a[href="/projects"]').count(), 0);
+    assert.ok(
+      await sidebar.evaluate((el) => {
+        const sample = document.createElement('span');
+        sample.style.backgroundColor = 'var(--sidebar)';
+        el.append(sample);
+        const matches =
+          getComputedStyle(el).backgroundColor === getComputedStyle(sample).backgroundColor;
+        sample.remove();
+        return matches;
+      }),
+      'The drawer must cover the page behind it',
+    );
     await page.keyboard.press('Escape');
-    await button('Account menu').click();
+    assert.equal(await openNav.evaluate((el) => el === document.activeElement), true);
+    await openNav.click();
+    await closeNav.click();
+    assert.equal(await openNav.getAttribute('aria-expanded'), 'false');
+    await button('Switch to dark theme').click();
+    await button('Switch to light theme').waitFor();
+    await page.setViewportSize({ width: 320, height: 568 });
+    const quickLinks = page.getByRole('navigation', { name: 'Quick links' });
+    for (const control of await quickLinks.locator('a, button').all()) {
+      const bounds = await control.boundingBox();
+      assert.ok(bounds && bounds.height >= 44 && bounds.x >= 0 && bounds.x + bounds.width <= 320);
+    }
+    await fits();
+    await button('Switch to light theme').click();
+    await page.setViewportSize({ width: 425, height: 816 });
+    await go('/workspace', '.phone-dock');
+    await avatar.click();
     await page.locator('.phone-sheet').getByText('Dark appearance').click();
     await page.keyboard.press('Escape');
     await shot('phone-start');
@@ -218,7 +272,21 @@ try {
     await button('Open local workspace').click();
     await page.locator('.welcome-composer').waitFor();
     await go('/settings', '.account-section');
-    await page.locator('.account-section').getByRole('button', { name: 'Sign out' }).click();
+    const policies = page.getByRole('navigation', { name: 'Help and policies' });
+    const signOut = page.locator('.account-section').getByRole('button', { name: 'Sign out' });
+    for (const width of [1280, 360]) {
+      await page.setViewportSize({ width, height: 800 });
+      const links = await policies.boundingBox();
+      const action = await signOut.boundingBox();
+      assert.ok(links && action && action.y >= links.y + links.height);
+      assert.ok(action.height <= 48, `Sign out is ${action.height}px tall`);
+      await fits();
+    }
+    await button('Terms of Service').click();
+    await page.getByRole('dialog', { name: 'Terms of Service' }).waitFor();
+    await page.keyboard.press('Escape');
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await signOut.click();
     await page.waitForURL('**/login');
     await go('/signup', 'input[name=name]');
     await page.locator('input[name=name]').fill('Test member');

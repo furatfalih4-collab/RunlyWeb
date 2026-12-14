@@ -759,6 +759,7 @@
 }
 .account-section > p,
 .account-section > .account-links,
+.account-section > .account-policies,
 .account-section > .button,
 .account-section > .replay-choice {
   grid-column: 2;
@@ -776,6 +777,11 @@
   text-decoration: underline;
   text-underline-offset: 4px;
   font-size: 11px;
+}
+.account-policies {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 .account-section > .button {
   justify-self: start;
@@ -1495,6 +1501,9 @@
   }
 }
 @media (max-width: 760px) {
+  :root:has(.runly-app.nav-open) {
+    overflow: hidden;
+  }
   .runly-app,
   .runly-app.compact {
     grid-template-columns: minmax(0, 1fr);
@@ -1504,9 +1513,9 @@
     top: 0;
     left: 0;
     bottom: 0;
-    width: 252px;
+    width: min(252px, calc(100% - 48px));
     height: 100dvh;
-    transform: translateX(-100%);
+    transform: translateX(calc(-100% - 2px));
     transition: transform 0.3s var(--ease);
     z-index: 40;
   }
@@ -1516,10 +1525,7 @@
   .nav-open .app-scrim {
     display: block;
     position: fixed;
-    left: 252px;
-    right: 0;
-    top: 0;
-    bottom: 0;
+    inset: 0;
     background: #0008;
     z-index: 35;
   }
@@ -1530,8 +1536,9 @@
   .app-topbar .mobile-menu {
     display: flex;
   }
-  .app-sidebar .side-brand > div > button {
-    display: none;
+  .app-sidebar .side-brand .icon-button {
+    width: 44px;
+    height: 44px;
   }
   .compact .app-sidebar {
     padding: 20px 12px 12px;
@@ -1680,6 +1687,7 @@
   }
   .account-section > p,
   .account-section > .account-links,
+  .account-section > .account-policies,
   .account-section > .button,
   .account-section > .replay-choice {
     grid-column: 1;

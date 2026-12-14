@@ -25,7 +25,6 @@ import {
   PanelLeftOpen,
   MessagesSquare,
   Clock3,
-  LayoutGrid,
   Puzzle,
   Workflow,
   Settings2,
@@ -410,9 +409,30 @@ function Shell({ children }: { children: ReactNode }) {
   const isChat = location.pathname.startsWith('/chat/');
   const isProject = location.pathname === '/projects' || location.pathname.startsWith('/project/');
   const [narrow, setNarrow] = useState(() => matchMedia('(max-width:760px)').matches);
+  const sidebarAction = narrow
+    ? 'Close navigation'
+    : collapsed
+      ? 'Pin navigation'
+      : 'Collapse navigation';
+  const mobileTrigger = useRef<HTMLElement>(null);
+  const drawerToggle = useRef<HTMLButtonElement>(null);
+  const openNavigation = useCallback((trigger = document.activeElement) => {
+    mobileTrigger.current = trigger instanceof HTMLElement ? trigger : null;
+    setMobile(true);
+  }, []);
+  useLayoutEffect(() => {
+    if (mobile) drawerToggle.current?.focus();
+    else {
+      mobileTrigger.current?.focus();
+      mobileTrigger.current = null;
+    }
+  }, [mobile]);
   useEffect(() => {
     const media = matchMedia('(max-width:760px)'),
-      change = () => setNarrow(media.matches);
+      change = () => {
+        setNarrow(media.matches);
+        if (!media.matches) setMobile(false);
+      };
     media.addEventListener('change', change);
     return () => media.removeEventListener('change', change);
   }, []);
@@ -453,31 +473,32 @@ function Shell({ children }: { children: ReactNode }) {
     localStorage.setItem('runly-sky', theme === 'light' ? 'day' : 'night');
   }, [theme]);
   useEffect(() => {
+    mobileTrigger.current = null;
     setMobile(false);
     setDrawer(false);
     document
       .querySelectorAll<HTMLDetailsElement>('.profile-menu[open]')
       .forEach((d) => (d.open = false));
-  }, [location.pathname]);
+  }, [location.key]);
   useEffect(() => {
-    const nav = () => setMobile(true),
-      key = (e: KeyboardEvent) => {
-        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'j') {
-          e.preventDefault();
-          navigate('/workspace');
-        }
-        if (e.key === 'Escape') {
-          setMobile(false);
-          setDrawer(false);
-        }
-      };
-    window.addEventListener('runly:nav', nav);
+    const nav = () => openNavigation();
+    const key = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'j') {
+        e.preventDefault();
+        navigate('/workspace');
+      }
+      if (e.key === 'Escape') {
+        setMobile(false);
+        setDrawer(false);
+      }
+    };
+    if (narrow) window.addEventListener('runly:nav', nav);
     window.addEventListener('keydown', key);
     return () => {
       window.removeEventListener('runly:nav', nav);
       window.removeEventListener('keydown', key);
     };
-  }, [navigate]);
+  }, [navigate, narrow, openNavigation]);
   const [floating, setFloating] = useState(false);
   useEffect(() => {
     if (!drawer && floating) {
@@ -558,12 +579,14 @@ function Shell({ children }: { children: ReactNode }) {
       {mobile && (
         <button
           className="app-scrim"
-          aria-label="Close navigation"
+          aria-label="Dismiss navigation"
+          tabIndex={-1}
           onClick={() => setMobile(false)}
         />
       )}
       <aside
         className="app-sidebar"
+        id="workspace-navigation"
         onPointerEnter={hold}
         onPointerLeave={leave}
         onBlur={(e) => {
@@ -578,15 +601,13 @@ function Shell({ children }: { children: ReactNode }) {
           </Link>
           <div>
             <button
+              ref={drawerToggle}
               className="icon-button"
-              onClick={() => {
-                setDrawer(false);
-                collapse();
-              }}
-              aria-label={collapsed ? 'Pin navigation' : 'Collapse navigation'}
-              title={collapsed ? 'Pin navigation' : 'Collapse navigation'}
+              onClick={narrow ? () => setMobile(false) : collapse}
+              aria-label={sidebarAction}
+              title={narrow ? undefined : sidebarAction}
             >
-              {collapsed ? <PanelLeftOpen /> : <PanelLeftClose />}
+              {collapsed && !narrow ? <PanelLeftOpen /> : <PanelLeftClose />}
             </button>
           </div>
         </div>
@@ -617,7 +638,6 @@ function Shell({ children }: { children: ReactNode }) {
         <nav className="side-nav">
           {[
             [Search, 'Search', '/chats'],
-            ...(narrow ? [[LayoutGrid, 'Projects', '/projects']] : []),
             [Workflow, 'Connectors', '/connect'],
             [Clock3, 'Automations', '/automations'],
           ].map(([Icon, label, path]: any) => (
@@ -814,7 +834,9 @@ function Shell({ children }: { children: ReactNode }) {
               <button
                 className="icon-button mobile-menu"
                 aria-label="Open navigation"
-                onClick={() => setMobile(true)}
+                aria-controls="workspace-navigation"
+                aria-expanded={mobile}
+                onClick={(e) => openNavigation(e.currentTarget)}
               >
                 <Menu />
               </button>
@@ -834,10 +856,10 @@ function Shell({ children }: { children: ReactNode }) {
                     '/studio': 'Creative studio',
                     '/templates': 'Starting points',
                   } as any
-                )[location.pathname] || 'Project'}
+                )[location.pathname] ?? 'Project'}
               </span>
             </div>
-            <nav className="app-quick">
+            <nav className="app-quick" aria-label="Quick links">
               <Link to="/">Home</Link>
               <Link to="/pricing">Pricing</Link>
               <button
@@ -1094,7 +1116,7 @@ export function SignOut({ compact = false }: { compact?: boolean }) {
   return (
     <button
       className={compact ? 'icon-button' : 'button'}
-      title="Sign out"
+      title={compact ? 'Sign out' : undefined}
       aria-label="Sign out"
       disabled={busy}
       onClick={async () => {
