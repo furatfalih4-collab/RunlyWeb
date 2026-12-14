@@ -18,7 +18,11 @@ import { Invitation, Signature } from './Invitation';
 import type { Guide } from './WaitlistSky';
 import './discovery.css';
 
-export type Launch = { start: (prompt: string) => Promise<void>; busy: boolean; error: string };
+export type Launch = {
+  start: (prompt: string, kind?: 'app' | 'automation') => Promise<void>;
+  busy: boolean;
+  error: string;
+};
 const steps = [
   [
     'Describe the job',
@@ -144,13 +148,11 @@ const features = [
 ];
 export function Landing({
   launch,
-  approved,
   gated,
   paused,
   show,
 }: {
   launch: Launch;
-  approved: boolean;
   gated: boolean;
   paused: boolean;
   show: (panel: Guide) => void;
@@ -310,15 +312,9 @@ export function Landing({
         <nav className="directory" aria-label="Explore Runly">
           <div>
             <strong>Product</strong>
-            {approved ? (
-              <>
-                <Link to="/workspace">New chat</Link>
-                <Link to="/pricing">Pricing</Link>
-                <Link to="/connect">Connectors</Link>
-              </>
-            ) : (
-              <Link to="/signup">Create account</Link>
-            )}
+            <Link to="/product">Explore products</Link>
+            <Link to="/pricing">Pricing</Link>
+            <Link to="/signup">{gated ? 'Join waitlist' : 'Create account'}</Link>
           </div>
           <div>
             <strong>Examples</strong>
@@ -328,16 +324,15 @@ export function Landing({
               </button>
             ))}
           </div>
-          {approved && (
-            <div>
-              <strong>Resources</strong>
-              {(['Documentation', 'Blog', 'What’s new', 'Security'] as const).map((k) => (
-                <button key={k} onClick={() => show(k)}>
-                  {k}
-                </button>
-              ))}
-            </div>
-          )}
+
+          <div>
+            <strong>Resources</strong>
+            {(['Documentation', 'Blog', 'What’s new', 'Security'] as const).map((k) => (
+              <button key={k} onClick={() => show(k)}>
+                {k}
+              </button>
+            ))}
+          </div>
           <div>
             <strong>Support</strong>
             <button onClick={() => show('Help')}>Help center</button>

@@ -33,76 +33,90 @@ export function ProjectForm({
 }) {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  return (
-    <Modal title={project ? 'Project settings' : 'New project'} close={close}>
-      <form
-        className="project-form"
-        onSubmit={async (event) => {
-          event.preventDefault();
-          const values = Object.fromEntries(new FormData(event.currentTarget));
-          setBusy(true);
-          setError('');
-          try {
-            await save(values);
-          } catch (error) {
-            setError((error as Error).message);
-          } finally {
-            setBusy(false);
-          }
-        }}
-      >
-        <label>
-          Project name
-          <input name="name" defaultValue={project?.name} required maxLength={100} autoFocus />
-        </label>
-        <fieldset className="project-icon-picker">
-          <legend>Project icon</legend>
-          {projectIcons.map((name) => (
-            <label key={name} title={name}>
-              <input
-                type="radio"
-                name="icon"
-                value={name}
-                aria-label={name}
-                defaultChecked={(project?.icon || 'folder') === name}
-              />
-              <ProjectIcon name={name} />
-            </label>
-          ))}
-        </fieldset>
-        <label>
-          Project instructions
-          <textarea
-            name="instructions"
-            defaultValue={project?.instructions}
-            rows={5}
-            maxLength={8000}
-          />
-          <span className="project-note">
-            Set preferences for how Runly responds in every conversation in this project.
-          </span>
-        </label>
-        {project?.description && (
-          <label>
-            Project brief
-            <textarea
-              name="description"
-              defaultValue={project.description}
-              rows={3}
-              maxLength={16000}
+  const form = (
+    <form
+      className="project-form"
+      onSubmit={async (event) => {
+        event.preventDefault();
+        const values = Object.fromEntries(new FormData(event.currentTarget));
+        setBusy(true);
+        setError('');
+        try {
+          await save(values);
+        } catch (error) {
+          setError((error as Error).message);
+        } finally {
+          setBusy(false);
+        }
+      }}
+    >
+      <label>
+        Project name
+        <input
+          name="name"
+          defaultValue={project?.name}
+          required
+          maxLength={100}
+          autoFocus={!project}
+        />
+      </label>
+      <fieldset className="project-icon-picker">
+        <legend>Project icon</legend>
+        {projectIcons.map((name) => (
+          <label key={name} title={name}>
+            <input
+              type="radio"
+              name="icon"
+              value={name}
+              aria-label={name}
+              defaultChecked={(project?.icon || 'folder') === name}
             />
+            <ProjectIcon name={name} />
           </label>
-        )}
-        {error && <ErrorNotice message={error} />}
-        <div className="modal-actions">
-          <button className="button" type="button" onClick={close}>
-            Cancel
-          </button>
-          <button className="button primary" disabled={busy}>
-            {project ? 'Save changes' : 'Create project'}
-          </button>
-        </div>
-      </form>
+        ))}
+      </fieldset>
+      <label>
+        Project instructions
+        <textarea
+          name="instructions"
+          defaultValue={project?.instructions}
+          rows={5}
+          maxLength={8000}
+        />
+        <span className="project-note">
+          Set preferences for how Runly responds in every conversation in this project.
+        </span>
+      </label>
+      {project && (
+        <label>
+          Project brief
+          <textarea
+            name="description"
+            defaultValue={project.description}
+            rows={3}
+            maxLength={16000}
+          />
+        </label>
+      )}
+      {error && <ErrorNotice message={error} />}
+      <div className="modal-actions">
+        <button className="button" type="button" onClick={close}>
+          Cancel
+        </button>
+        <button className="button primary" disabled={busy}>
+          {project ? 'Save changes' : 'Create project'}
+        </button>
+      </div>
+    </form>
+  );
+  return project ? (
+    <section className="project-settings">
+      <h2>Project settings</h2>
+      {form}
+    </section>
+  ) : (
+    <Modal title="New project" close={close}>
+      {form}
     </Modal>
   );
 }
@@ -235,7 +249,9 @@ function ProjectDetail({ id }: { id: string }) {
   const tab = searchParams.get('view') === 'knowledge' ? 'knowledge' : 'chats';
   const [query, setQuery] = useState('');
   const [archived, setArchived] = useState(false);
-  const [settings, setSettings] = useState(false);
+  const settings = searchParams.get('view') === 'settings' && project?.role !== 'viewer';
+  const setSettings = (editing: boolean) =>
+    setSearchParams(editing ? { view: 'settings' } : {}, { replace: !editing });
   const [dialog, setDialog] = useState<Dialog>();
   const [loadError, setLoadError] = useState('');
   const [error, setError] = useState('');
@@ -301,6 +317,9 @@ function ProjectDetail({ id }: { id: string }) {
       void refresh();
     });
   const [filename, setFilename] = useState('');
+  useEffect(() => {
+    if (tab !== 'knowledge') setFilename('');
+  }, [tab]);
   async function upload(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = event.currentTarget;
@@ -373,7 +392,6 @@ function ProjectDetail({ id }: { id: string }) {
                     event.currentTarget.parentElement?.removeAttribute('open');
                 }}
               >
-                <button onClick={() => setSettings(true)}>Project settings</button>
                 <button
                   disabled={busy}
                   onClick={() =>
@@ -404,7 +422,7 @@ function ProjectDetail({ id }: { id: string }) {
       {project.description && <p className="project-brief">{project.description}</p>}
       <nav className="project-tabs" aria-label="Project sections">
         <button
-          aria-pressed={tab === 'chats'}
+          aria-pressed={!settings && tab === 'chats'}
           onClick={() => setSearchParams({}, { replace: true })}
         >
           Conversations
@@ -415,9 +433,25 @@ function ProjectDetail({ id }: { id: string }) {
         >
           Knowledge <span>{files.length}</span>
         </button>
+        {project.role !== 'viewer' && (
+          <button aria-pressed={settings} onClick={() => setSettings(true)}>
+            Settings
+          </button>
+        )}
       </nav>
       {(error || loadError) && <ErrorNotice message={error || loadError} />}
-      {tab === 'chats' ? (
+      {settings ? (
+        <ProjectForm
+          project={project}
+          close={() => setSettings(false)}
+          save={async (values) => {
+            setProject(await update(base, values));
+            setSettings(false);
+            void refresh();
+            notify('Project settings saved');
+          }}
+        />
+      ) : tab === 'chats' ? (
         <>
           <div className="project-list-heading">
             <h2>{archived ? 'Archived conversations' : 'Recent conversations'}</h2>
@@ -558,21 +592,24 @@ function ProjectDetail({ id }: { id: string }) {
           {writable && (
             <form className="knowledge-upload" onSubmit={(event) => void upload(event)}>
               <label className="knowledge-picker">
-                <Plus />
+                <Plus aria-hidden="true" />
                 <span>{filename || 'Choose a knowledge file'}</span>
                 <input
                   type="file"
                   aria-label="Choose a knowledge file"
+                  aria-describedby="knowledge-formats"
                   onChange={(e) => setFilename(e.target.files?.[0]?.name || '')}
                   name="knowledge"
                   required
                   accept={knowledgeExtensions.map((ext) => '.' + ext).join(',')}
                 />
               </label>
-              <button className="button" disabled={busy}>
+              <button className="button primary" disabled={busy || !filename}>
                 Upload file
               </button>
-              <small>UTF-8 text, Markdown, CSV, or code. Up to 200 KB per file.</small>
+              <small id="knowledge-formats">
+                UTF-8 text, Markdown, CSV, or code. Up to 200 KB per file.
+              </small>
             </form>
           )}
           {files.length ? (
@@ -625,18 +662,6 @@ function ProjectDetail({ id }: { id: string }) {
             </div>
           )}
         </section>
-      )}
-      {settings && (
-        <ProjectForm
-          project={project}
-          close={() => setSettings(false)}
-          save={async (values) => {
-            setProject(await update(base, values));
-            setSettings(false);
-            void refresh();
-            notify('Project settings saved');
-          }}
-        />
       )}
       {dialog && (
         <Modal
@@ -742,26 +767,111 @@ function ProjectDetail({ id }: { id: string }) {
   );
 }
 
+export function ChatSettings() {
+  const { chatId } = useParams();
+  const navigate = useNavigate();
+  const { notify, user } = useApp();
+  const [chat, setChat] = useState<ProjectChat>();
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [confirm, setConfirm] = useState(false);
+  const endpoint = '/chats/' + chatId;
+  const back = '/chat/' + chatId;
+  useEffect(() => {
+    const controller = new AbortController();
+    api<ProjectChat>(endpoint, { signal: controller.signal })
+      .then(setChat)
+      .catch((e) => {
+        if (!controller.signal.aborted) setError(e.message);
+      });
+    return () => controller.abort();
+  }, [endpoint]);
+  async function change(values?: { name: string } | { archived: boolean }) {
+    if (busy) return;
+    setBusy(true);
+    setError('');
+    try {
+      if (values) await update(endpoint, values);
+      else await api(endpoint, { method: 'DELETE' });
+      notify(values ? 'Conversation updated' : 'Conversation deleted');
+      navigate(values && 'name' in values ? back : '/chats', { replace: true });
+    } catch (e) {
+      setError((e as Error).message);
+      setConfirm(false);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <section className="projects-page">
+      <Link className="project-back" to={back}>
+        Back to conversation
+      </Link>
+      <header className="projects-heading">
+        <h1>Conversation settings</h1>
+      </header>
+      {error && <ErrorNotice message={error} />}
+      {chat ? (
+        <div className="project-settings chat-settings">
+          <form
+            className="project-form"
+            onSubmit={(e) => {
+              e.preventDefault();
+              void change({ name: String(new FormData(e.currentTarget).get('name')) });
+            }}
+          >
+            <label>
+              Conversation name
+              <input required name="name" maxLength={100} defaultValue={chat.name} />
+            </label>
+            <div className="modal-actions">
+              <Link className="button" to={back}>
+                Cancel
+              </Link>
+              <button className="button primary" disabled={busy}>
+                Save changes
+              </button>
+            </div>
+          </form>
+          <div className="chat-actions">
+            <button
+              className="button"
+              disabled={busy}
+              onClick={() => void change({ archived: !chat.archived })}
+            >
+              <Archive />
+              {chat.archived ? 'Restore conversation' : 'Archive conversation'}
+            </button>
+            {chat.owner_id === user.id && (
+              <button disabled={busy} className="button danger" onClick={() => setConfirm(true)}>
+                Delete conversation
+              </button>
+            )}
+          </div>
+          {confirm && (
+            <Modal title="Delete conversation?" close={() => setConfirm(false)}>
+              <p className="dialog-copy">
+                This permanently removes “{chat.name}”, its saved files and generation history.
+              </p>
+              <div className="modal-actions">
+                <button className="button" disabled={busy} onClick={() => setConfirm(false)}>
+                  Cancel
+                </button>
+                <button className="button danger" disabled={busy} onClick={() => void change()}>
+                  Delete conversation
+                </button>
+              </div>
+            </Modal>
+          )}
+        </div>
+      ) : (
+        !error && <Loading />
+      )}
+    </section>
+  );
+}
+
 export default function Projects() {
   const { id } = useParams();
-  const navigate = useNavigate();
-  const contents = id ? <ProjectDetail key={id} id={id} /> : <ProjectIndex />;
-  const [phone, setPhone] = useState(() => matchMedia('(max-width:760px)').matches);
-  useEffect(() => {
-    const q = matchMedia('(max-width:760px)');
-    const change = () => setPhone(q.matches);
-    q.addEventListener('change', change);
-    return () => q.removeEventListener('change', change);
-  }, []);
-  return phone ? (
-    contents
-  ) : (
-    <Modal
-      wide
-      title={id ? 'Project' : 'Manage projects'}
-      close={() => navigate('/workspace', { replace: true })}
-    >
-      {contents}
-    </Modal>
-  );
+  return id ? <ProjectDetail key={id} id={id} /> : <ProjectIndex />;
 }

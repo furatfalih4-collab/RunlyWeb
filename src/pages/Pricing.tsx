@@ -1,13 +1,13 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Check, Gift, Layers, PanelTop, Code2, Globe, MousePointer2 } from 'lucide-react';
+import { Check, Gift } from 'lucide-react';
 import { gsap } from 'gsap';
 import {
   intervals,
   rate,
   type Tier,
   type Interval,
-  type subscriptions,
+  subscriptions,
 } from '../../shared/subscriptions';
 import { post } from '../api';
 import { useApp } from '../App';
@@ -31,31 +31,11 @@ const benefits = {
 };
 const labels = { monthly: 'Monthly', quarterly: 'Quarterly', annual: 'Annual' };
 const money = (cents: number) => '$' + (cents / 100).toFixed(cents % 100 ? 2 : 0);
-function Blueprint() {
-  return (
-    <div className="blueprint" aria-hidden>
-      <div>
-        <PanelTop />
-        <i />
-        <i />
-        <i />
-        <i />
-      </div>
-      <div>
-        <Globe />
-        <span>Preview</span>
-        <Code2 />
-        <Layers />
-      </div>
-      <MousePointer2 fill="white" />
-    </div>
-  );
-}
-
-export function Pricing() {
-  const { config, user, localMode } = useApp();
-  const plans: Offer[] = config.checkoutPlans;
-  const subscribed = plans.some((p) => p.id === user.plan);
+export function Pricing({ waiting }: { waiting: boolean }) {
+  const app = useApp();
+  const plans: Offer[] =
+    app?.config.checkoutPlans ?? subscriptions.map((plan) => ({ ...plan, available: [] }));
+  const subscribed = plans.some((p) => p.id === app?.user.plan);
   const [interval, choose] = useState<Interval>('annual');
   const [busy, setBusy] = useState<Tier>();
   const [error, setError] = useState('');
@@ -73,17 +53,11 @@ export function Pricing() {
         opacity: 0,
         duration: 0.45,
         stagger: 0.045,
-      })
-        .from(
-          el.querySelectorAll('article'),
-          { y: 18, opacity: 0, duration: 0.5, stagger: 0.065 },
-          0.12,
-        )
-        .from(
-          el.querySelectorAll('.blueprint>div'),
-          { y: 24, opacity: 0, duration: 0.6, stagger: 0.1 },
-          0.45,
-        );
+      }).from(
+        el.querySelectorAll('article'),
+        { y: 18, opacity: 0, duration: 0.5, stagger: 0.065 },
+        0.12,
+      );
     });
     return () => mm.revert();
   }, []);
@@ -143,12 +117,15 @@ export function Pricing() {
         {plans.map((plan) => {
           const { total, perMonth, months, discount } = rate(plan.dollars, interval);
           const ready =
-            !localMode && config.billing && (subscribed || plan.available.includes(interval));
+            app &&
+            !app.localMode &&
+            app.config.billing &&
+            (subscribed || plan.available.includes(interval));
           return (
             <article key={plan.id} data-plan={plan.id}>
               <h2>
                 {plan.name}
-                {user.plan === plan.id ? (
+                {app?.user.plan === plan.id ? (
                   <small>Current plan</small>
                 ) : plan.id === 'pro' ? (
                   <small>Highest usage</small>
@@ -179,8 +156,15 @@ export function Pricing() {
                   ))}
                 </ul>
               </div>
-              {plan.id === 'pro' && <Blueprint />}
-              {ready ? (
+              {waiting ? (
+                <Link className="plan-cta" to="/">
+                  View my waitlist spot
+                </Link>
+              ) : !app ? (
+                <Link className="plan-cta" to="/login" state={{ from: '/pricing' }}>
+                  Sign in to choose
+                </Link>
+              ) : ready ? (
                 <button
                   className="plan-cta"
                   onClick={() => void checkout(plan.id)}
@@ -203,11 +187,13 @@ export function Pricing() {
       </div>
       {error && <p role="alert">{error}</p>}
       <p className="plan-caption">
-        {localMode || !config.billing
-          ? 'Plan preview only. Checkout is unavailable in this workspace.'
-          : !subscribed && !plans.every((p) => p.available.includes(interval))
-            ? 'Checkout is available only for plans marked Subscribe.'
-            : 'Prices in USD. Subscriptions renew automatically until canceled.'}
+        {!app
+          ? 'Prices in USD. Plan availability depends on account access.'
+          : app.localMode || !app.config.billing
+            ? 'Plan preview only. Checkout is unavailable in this workspace.'
+            : !subscribed && !plans.every((p) => p.available.includes(interval))
+              ? 'Checkout is available only for plans marked Subscribe.'
+              : 'Prices in USD. Subscriptions renew automatically until canceled.'}
       </p>
     </section>
   );

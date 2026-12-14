@@ -804,14 +804,6 @@
   }
 }
 
-.entry-sky {
-  min-height: 100dvh;
-  background: linear-gradient(175deg, #629fec, #dceffc);
-}
-.entry-sky[data-sky='night'] {
-  background: #080e1b;
-}
-
 .starlight {
   pointer-events: none;
   position: absolute;
@@ -1104,25 +1096,7 @@ body:has(.night dialog[open]) {
 .night .cookie-details code {
   font-size: 0.93em;
 }
-.night .product-number {
-  font-size: 12px;
-  font-weight: 500;
-  margin-right: 10px;
-  letter-spacing: 0.02em;
-  font-variant-numeric: tabular-nums;
-  color: var(--muted);
-}
-.night .sky-columns button {
-  padding-left: 40px;
-  position: relative;
-}
-.night .sky-columns .product-number {
-  position: absolute;
-  left: 12px;
-  top: 15px;
-}
-.night .sky-detail strong,
-.night .phone-sub p strong {
+.night .sky-detail strong {
   display: block;
   color: var(--text);
   font-weight: 600;
@@ -1198,12 +1172,6 @@ body:has(.night dialog[open]) {
 }
 .night[data-plain='true'] .sky {
   opacity: 0;
-}
-.entry-sky[data-plain='true'] {
-  background: #f9fafc;
-}
-.entry-sky[data-plain='true'][data-sky='night'] {
-  background: #0c0d0f;
 }
 .night[data-plain='true'] .tour section {
   background: var(--raised);
@@ -1339,51 +1307,5 @@ body:has(.night dialog[open]) {
   .night .consent-buttons button {
     flex: 1;
     padding-inline: 6px;
-  }
-}
-.entry-sky {
-  display: grid;
-  place-items: center;
-}
-.entry-sky > div {
-  width: min(85%, 510px);
-  display: grid;
-  gap: 18px;
-  visibility: hidden;
-  animation: reveal-skeleton 0s 0.55s forwards;
-}
-.entry-sky i {
-  display: block;
-  height: 46px;
-  background: currentColor;
-  border-radius: 18px;
-  opacity: 0.09;
-}
-.entry-sky i:first-child {
-  width: 48%;
-  height: 27px;
-}
-.entry-sky i:last-child {
-  width: 75%;
-}
-.entry-sky[data-sky='night'] {
-  color: white;
-}
-.entry-sky[data-sky='day'] {
-  color: #162e4a;
-}
-@keyframes reveal-skeleton {
-  to {
-    visibility: visible;
-  }
-}
-@media (prefers-reduced-motion: no-preference) {
-  .entry-sky:not([data-still='true']) i {
-    animation: sky-pulse 1.4s 0.55s ease-in-out infinite alternate;
-  }
-}
-@keyframes sky-pulse {
-  to {
-    opacity: 0.17;
   }
 }

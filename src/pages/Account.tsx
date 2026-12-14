@@ -1,3 +1,4 @@
+import { Loading } from '../components';
 import { preference, savePreference } from '../consent';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -7,12 +8,12 @@ import type { subscriptions } from '../../shared/subscriptions';
 import './waitlist-roster.css';
 import { avatars } from '../../shared/avatars';
 import { SkyAvatar } from './SkyAvatar';
-import { Policies, policyTitles } from './Policies';
-import { ErrorNotice, Modal, PasswordField } from '../components';
+import { guidePaths } from './guideRoutes';
+import { policyTitles } from './Policies';
+import { ErrorNotice, PasswordField } from '../components';
 import { setReplay } from '../telemetry';
 import { PageHeading } from './Library';
 export function Settings() {
-  const [policy, setPolicy] = useState<keyof typeof policyTitles | null>(null);
   const { user, localMode, config, refresh, notify } = useApp();
   const [avatar, choose] = useState(user.avatar);
   const [error, setError] = useState(''),
@@ -131,9 +132,8 @@ export function Settings() {
       <section className="account-section">
         <h2>Workspace</h2>
         <p>
-          Use the theme control in the top bar to switch between light and dark. Tool permissions
-          are managed in Plugins. Subscription details and activity are available in Usage &
-          billing.
+          Open the account menu to switch between light and dark. Tool permissions are managed in
+          Plugins. Subscription details and activity are available in Usage & billing.
         </p>
         <div className="account-links">
           <Link to="/plugins">Plugin permissions</Link>
@@ -209,16 +209,11 @@ export function Settings() {
             Help center
           </Link>
           {(Object.keys(policyTitles) as (keyof typeof policyTitles)[]).map((k) => (
-            <button className="button" key={k} aria-haspopup="dialog" onClick={() => setPolicy(k)}>
+            <Link className="button" key={k} to={guidePaths[k]}>
               {policyTitles[k]}
-            </button>
+            </Link>
           ))}
         </nav>
-        {policy && (
-          <Modal title={policyTitles[policy]} close={() => setPolicy(null)}>
-            {<Policies section={policy} />}
-          </Modal>
-        )}
         <SignOut />
       </section>
     </div>
@@ -270,7 +265,7 @@ export function Usage() {
           <p>No usage yet.</p>
         )
       ) : (
-        !error && <p role="status">Loading activity…</p>
+        !error && <Loading />
       )}
     </div>
   );

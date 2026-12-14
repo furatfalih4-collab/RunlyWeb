@@ -85,32 +85,19 @@ export function Policies({ section }: { section: keyof typeof terms }) {
     </div>
   );
 }
+import { NetworkIcon } from './NetworkIcon';
 export function SocialLinks() {
   return (
     <>
       {' '}
       <a href="https://www.instagram.com/runlyofficial/" target="_blank" rel="noreferrer">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden>
-          <rect x="3" y="3" width="18" height="18" rx="5" />
-          <circle cx="12" cy="12" r="4" />
-          <circle cx="17" cy="7" r=".65" />
-        </svg>{' '}
-        Instagram <span>@runlyofficial</span>
+        <NetworkIcon name="instagram" /> Instagram <span>@runlyofficial</span>
       </a>
       <a href="https://x.com/RunlyOfficial" target="_blank" rel="noreferrer">
-        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden>
-          <path d="M3 3h5.8L21 21h-5.8L3 3Zm3 1.6 10.1 14.8H18L7.9 4.6Z" fillRule="evenodd" />
-          <path d="m3 21 7.7-8.8M13 10l7-7" stroke="currentColor" />
-        </svg>{' '}
-        X <span>@RunlyOfficial</span>
+        <NetworkIcon name="x" /> X <span>@RunlyOfficial</span>
       </a>
       <a href="https://www.youtube.com/@Runlyai" target="_blank" rel="noreferrer">
-        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden>
-          <path
-            fillRule="evenodd"
-            d="M12 4c10.5 0 11 .5 11 8s-.5 8-11 8-11-.5-11-8 0.5-8 11-8ZM10 8v8l6-4Z"
-          />
-        </svg>
+        <NetworkIcon name="youtube" />
         YouTube <span>@Runlyai</span>
       </a>
       <a href="https://discord.gg/gzq6wqXT36" target="_blank" rel="noreferrer">
@@ -135,46 +122,56 @@ export function Help({ signedIn }: { signedIn: boolean }) {
   const [status, setStatus] = useState<'ready' | 'sending' | 'sent'>('ready');
   const [error, setError] = useState('');
   return (
-    <div className="policy-copy">
-      <div className="help-links">
+    <div className="policy-copy help-content">
+      <nav className="help-links" aria-label="Runly contact links">
         {emails.map((email) => (
           <a key={email} href={'mailto:' + email}>
             {email}
           </a>
         ))}
         <SocialLinks />
+      </nav>
+      <div className="help-grid">
+        <section className="help-panel" aria-labelledby="help-faq">
+          <h2 id="help-faq">Frequently asked questions</h2>
+          <Questions />
+        </section>
+        <section className="help-panel" aria-labelledby="help-contact">
+          <h2 id="help-contact">Contact Runly</h2>
+          {!signedIn ? (
+            <Link className="button primary" to="/login" state={{ from: '/help' }}>
+              Sign in to submit a request
+            </Link>
+          ) : status === 'sent' ? (
+            <p role="status">Your request was sent to the Runly administrators.</p>
+          ) : (
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                const message = new FormData(e.currentTarget).get('message');
+                setError('');
+                setStatus('sending');
+                try {
+                  await post('/waitlist/requests', { category: 'Support', message });
+                  setStatus('sent');
+                } catch (e) {
+                  setStatus('ready');
+                  setError((e as Error).message);
+                }
+              }}
+            >
+              <label>
+                Your message
+                <textarea name="message" required maxLength={1500} rows={4} />
+              </label>
+              {error && <ErrorNotice message={error} />}
+              <button className="button primary" disabled={status === 'sending'}>
+                {status === 'sending' ? 'Sending…' : 'Submit request'}
+              </button>
+            </form>
+          )}
+        </section>
       </div>
-      <Questions />
-      {!signedIn ? (
-        <Link to="/login">Sign in to submit a request</Link>
-      ) : status === 'sent' ? (
-        <p role="status">Your request was sent to the Runly administrators.</p>
-      ) : (
-        <form
-          onSubmit={async (e) => {
-            e.preventDefault();
-            const message = new FormData(e.currentTarget).get('message');
-            setError('');
-            setStatus('sending');
-            try {
-              await post('/waitlist/requests', { category: 'Support', message });
-              setStatus('sent');
-            } catch (e) {
-              setStatus('ready');
-              setError((e as Error).message);
-            }
-          }}
-        >
-          <label>
-            Contact Runly
-            <textarea name="message" required maxLength={1500} rows={3} />
-          </label>
-          {error && <ErrorNotice message={error} />}
-          <button className="button primary" disabled={status === 'sending'}>
-            Submit request
-          </button>
-        </form>
-      )}
     </div>
   );
 }

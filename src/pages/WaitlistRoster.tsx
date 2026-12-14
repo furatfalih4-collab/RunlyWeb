@@ -1,3 +1,4 @@
+import { Loading } from '../components';
 import type { AvatarId } from '../../shared/avatars';
 import { SkyAvatar } from './SkyAvatar';
 import { gsap } from 'gsap';
@@ -236,7 +237,7 @@ export function Roster({
     return () => mm.revert();
   }, [count, first, isViewer, reduced]);
   if (error) return <ErrorNotice message={error} />;
-  if (!data) return <p role="status">Loading waitlist…</p>;
+  if (!data) return <Loading />;
   if (!data.total) return <p>The first person to join will appear here.</p>;
   return (
     <div className="queue-list">
@@ -421,7 +422,7 @@ export function Activity({ reduced }: { reduced: boolean }) {
     return () => mm.revert();
   }, [counts, reduced]);
   if (error) return <ErrorNotice message={error} />;
-  if (!counts.length) return <p role="status">Loading activity…</p>;
+  if (!counts.length) return <Loading />;
   const max = Math.max(1, ...counts.map((c) => c.joined));
   const total = counts.reduce((sum, c) => sum + c.joined, 0);
   const y = (n: number) => 105 - (90 * n) / max;

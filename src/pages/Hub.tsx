@@ -1,3 +1,5 @@
+import { NetworkIcon } from './NetworkIcon';
+import { Blocks, CircleCheck, Image, MessageCircle, Puzzle } from 'lucide-react';
 import { detectMode } from '../../shared/intent';
 import { Field } from '../design/Field';
 import { Choice, modes } from '../design/Choice';
@@ -192,7 +194,7 @@ export default function Hub({
           (c.name + ' ' + (c.description || '')).toLowerCase().includes(query.toLowerCase()),
         );
   return (
-    <div className="hub-page">
+    <div className={'hub-page' + (section === 'chats' ? ' chats-page' : '')}>
       {section === 'chats' && (
         <ListControls
           name="Chats"
@@ -205,11 +207,9 @@ export default function Hub({
       <header className="hub-heading">
         <div>
           <h1>{section === 'plugins' ? 'Plugins' : 'Chats'}</h1>
-          <p>
-            {section === 'plugins'
-              ? 'Choose the tools Runly can use. You stay in control of their permissions.'
-              : null}
-          </p>
+          {section === 'plugins' && (
+            <p>Choose the tools Runly can use. You stay in control of their permissions.</p>
+          )}
         </div>
         {section !== 'plugins' && (
           <button className="button primary" disabled={busy} onClick={() => void newChat()}>
@@ -223,6 +223,7 @@ export default function Hub({
         <label className="hub-search">
           <Search />
           <input
+            type="search"
             aria-label={'Search ' + section}
             placeholder={section === 'plugins' ? 'Search tools…' : 'Search by name…'}
             value={query}
@@ -230,10 +231,7 @@ export default function Hub({
           />
         </label>
         {section !== 'plugins' && (
-          <button
-            className={'button subtle' + (archived ? ' selected' : '')}
-            onClick={() => setArchived(!archived)}
-          >
+          <button className="button" aria-pressed={archived} onClick={() => setArchived(!archived)}>
             <Archive />
             {archived ? 'Show active' : 'Archived'}
           </button>
@@ -303,16 +301,16 @@ export default function Hub({
                 <div className="hub-item-icon">
                   <MessageSquare />
                 </div>
-                <div>
-                  <h2>{c.name}</h2>
-                  {!c.is_workspace && <p>{c.project_name}</p>}
-                  <time>
-                    {new Date(c.updated_at).toLocaleDateString(undefined, {
-                      month: 'short',
-                      day: 'numeric',
-                    })}
-                  </time>
+                <div className="chat-row-title">
+                  <h2 title={c.name}>{c.name}</h2>
+                  {!c.is_workspace && c.project_name !== c.name && <p>{c.project_name}</p>}
                 </div>
+                <time dateTime={new Date(c.updated_at).toISOString()}>
+                  {new Date(c.updated_at).toLocaleDateString(undefined, {
+                    month: 'short',
+                    day: 'numeric',
+                  })}
+                </time>
               </Link>
               <button
                 className="mobile-only phone-row-action"
@@ -593,11 +591,30 @@ function NewComposer({ projects }: { projects: any[] }) {
     </div>
   );
 }
+type Account = {
+  id: string;
+  provider: string;
+  account_name: string;
+  scopes: string;
+  status: string;
+  expires_at: number | null;
+};
+type Provider = { id: string; name: string; note: string; available: boolean };
+const renewal = (a: Account) =>
+  a.status === 'reconnect' || !!(a.expires_at && a.expires_at < Date.now());
+const categories = [
+  ['All connectors', Blocks],
+  ['Enabled', CircleCheck],
+  ['Social posts', MessageCircle],
+  ['Photos & video', Image],
+] as const;
 function Connections({ schedule }: { schedule: boolean }) {
   const [data, setData] = useState<any>(null),
     [error, setError] = useState(''),
     [busy, setBusy] = useState(false),
     [draft, setDraft] = useState(false),
+    [query, setQuery] = useState(''),
+    [category, select] = useState<string>('All connectors'),
     [params] = useSearchParams();
   const { notify } = useApp();
   const load = useCallback(
@@ -624,8 +641,25 @@ function Connections({ schedule }: { schedule: boolean }) {
       setBusy(false);
     }
   }
+  const providers: Provider[] = data?.providers ?? [];
+  const accounts: Account[] = data?.accounts ?? [];
+  const enabled = new Set(accounts.filter((a) => !renewal(a)).map((a) => a.provider));
+  const visible = providers.filter((p) => {
+    const media = p.id === 'instagram' || p.id === 'youtube';
+    const group =
+      category === 'Enabled'
+        ? enabled.has(p.id)
+        : category === 'All connectors' || (category === 'Photos & video' ? media : !media);
+    return (
+      group &&
+      [p.name, p.note, ...accounts.filter((a) => a.provider === p.id).map((a) => a.account_name)]
+        .join(' ')
+        .toLowerCase()
+        .includes(query.trim().toLowerCase())
+    );
+  });
   return (
-    <div className="hub-page">
+    <div className="hub-page connections-page">
       <header className="hub-heading">
         <div>
           <h1>{schedule ? 'Automations' : 'Connectors'}</h1>
@@ -635,147 +669,209 @@ function Connections({ schedule }: { schedule: boolean }) {
               : 'Connect an account to schedule posts from Runly.'}
           </p>
         </div>
-        <button className="button primary" onClick={() => setDraft(true)}>
-          <Plus />
-          New content draft
-        </button>
+        {schedule ? (
+          <button className="button primary" onClick={() => setDraft(true)}>
+            <Plus />
+            New content draft
+          </button>
+        ) : (
+          <Link className="button" to="/automations">
+            Open automations
+          </Link>
+        )}
       </header>
       {error && <ErrorNotice message={error} />}
       {schedule ? (
-        <Link className="text-button" to="/connect">
+        <Link className="button connected-accounts-link" to="/connect">
+          <Link2 />
           Manage connected accounts
         </Link>
       ) : (
-        <div className="connection-notice">
-          <Shield />
-          <p>
-            Authorization happens on the account’s official website. Runly stores access tokens on
-            the server. You can disconnect at any time.
-          </p>
-        </div>
+        <label className="catalog-search">
+          <Search />
+          <input
+            type="search"
+            placeholder="Search connectors"
+            aria-label="Search connectors"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+          />
+        </label>
       )}
       {!data ? (
-        <Loading />
+        !error && <Loading />
       ) : (
         <>
           {!schedule && (
-            <div className="connection-grid">
-              {data.providers.map((p: any) => {
-                const accounts = data.accounts.filter((a: any) => a.provider === p.id);
-                return (
-                  <article className="connection-card" key={p.id}>
-                    <div className="connection-letter">
-                      {p.name === 'YouTube'
-                        ? 'YT'
-                        : p.name === 'LinkedIn'
-                          ? 'in'
-                          : p.name.charAt(0)}
-                    </div>
-                    <h2>{p.name}</h2>
-                    <p>{p.note}</p>
-                    {accounts.map((a: any) => (
-                      <div className="connected-account" key={a.id}>
-                        <strong>{a.account_name}</strong>
-                        <span>
-                          {a.status === 'reconnect' || (a.expires_at && a.expires_at < Date.now())
-                            ? 'Renewal required'
-                            : 'Connected'}
-                        </span>
-                        <details>
-                          <summary>Permissions</summary>
-                          <p>{a.scopes.split(/[ ,]+/).join(', ')}</p>
-                        </details>
-                        <button
-                          className="text-button"
-                          disabled={busy}
-                          onClick={() => {
-                            if (
-                              window.confirm(
-                                'Disconnect ' +
-                                  a.account_name +
-                                  '? Scheduled posts will return to drafts.',
-                              )
-                            )
-                              void act(async () => {
-                                const r = await api('/connections/' + a.id, { method: 'DELETE' });
-                                notify(r.message);
-                              });
-                          }}
+            <div className="catalog">
+              <nav aria-label="Filter connectors">
+                {categories.map(([name, Icon]) => (
+                  <button key={name} aria-pressed={name === category} onClick={() => select(name)}>
+                    <Icon />
+                    {name}
+                    {name === 'Enabled' && <span>{enabled.size}</span>}
+                  </button>
+                ))}
+                <Link to="/plugins">
+                  <Puzzle />
+                  Plugins
+                </Link>
+              </nav>
+              <div>
+                <div className="connection-grid">
+                  {visible.map((p) => {
+                    const linked = accounts.filter((a) => a.provider === p.id);
+                    return (
+                      <article className="connection-card" key={p.id}>
+                        <div
+                          className="network-icon"
+                          data-network={p.id}
+                          data-enabled={enabled.has(p.id)}
                         >
-                          Disconnect
-                        </button>
-                      </div>
-                    ))}
-                    <button
-                      className="button"
-                      disabled={!p.available || busy}
-                      onClick={() =>
-                        void act(async () => {
-                          const r = await post('/connections/' + p.id + '/authorize');
-                          window.location.assign(r.url);
-                        })
-                      }
-                    >
-                      {p.available ? (
-                        <>
-                          <ExternalLink />
-                          {accounts.length ? 'Reconnect' : 'Connect ' + p.name}
-                        </>
-                      ) : (
-                        'Not available on this instance'
-                      )}
-                    </button>
-                  </article>
-                );
-              })}
-            </div>
-          )}
-          <div className="section-heading">
-            <div>
-              <h2>{schedule ? 'Drafts and scheduled posts' : 'Content desk'}</h2>
-              <p>Publishing always needs your approval.</p>
-            </div>
-          </div>
-          {data.posts.length ? (
-            <div className="content-posts">
-              {data.posts.map((p: any) => (
-                <article key={p.id}>
-                  <div>
-                    <Status status={p.status} />
-                    <time>{new Date(p.scheduled_at || p.created_at).toLocaleString()}</time>
-                  </div>
-                  <p>{p.content}</p>
-                  {p.error && <ErrorNotice message={p.error} />}
-                  <div className="content-actions">
-                    {p.status === 'draft' && p.connection_id && (
+                          <NetworkIcon name={p.id} />
+                        </div>
+                        <div>
+                          <h2>{p.name}</h2>
+                          <p>{p.note}</p>
+                        </div>
+                        {linked.map((a) => (
+                          <div className="connected-account" key={a.id}>
+                            <strong>{a.account_name}</strong>
+                            <span>{renewal(a) ? 'Renewal required' : 'Connected'}</span>
+                            <details>
+                              <summary>Permissions</summary>
+                              <p>{a.scopes.split(/[ ,]+/).join(', ')}</p>
+                            </details>
+                            <button
+                              className="text-button"
+                              disabled={busy}
+                              onClick={() => {
+                                if (
+                                  window.confirm(
+                                    'Disconnect ' +
+                                      a.account_name +
+                                      '? Scheduled posts will return to drafts.',
+                                  )
+                                )
+                                  void act(async () => {
+                                    const r = await api('/connections/' + a.id, {
+                                      method: 'DELETE',
+                                    });
+                                    notify(r.message);
+                                  });
+                              }}
+                            >
+                              Disconnect
+                            </button>
+                          </div>
+                        ))}
+                        {p.available ? (
+                          <button
+                            className="button"
+                            disabled={busy}
+                            onClick={() =>
+                              void act(async () => {
+                                const r = await post('/connections/' + p.id + '/authorize');
+                                window.location.assign(r.url);
+                              })
+                            }
+                          >
+                            <ExternalLink />
+                            {linked.length ? 'Reconnect' : 'Connect ' + p.name}
+                          </button>
+                        ) : (
+                          <span className="connection-unavailable">Not configured</span>
+                        )}
+                      </article>
+                    );
+                  })}
+                  {!visible.length && (
+                    <div className="catalog-empty" role="status">
+                      <p>
+                        {category === 'Enabled' && !enabled.size
+                          ? 'No connected accounts yet.'
+                          : 'No matching connectors.'}
+                      </p>
                       <button
-                        className="button primary"
-                        disabled={busy}
+                        className="button"
                         onClick={() => {
-                          if (window.confirm('Publish this post to the connected account now?'))
-                            void act(() => post('/content/' + p.id + '/publish'));
+                          select('All connectors');
+                          setQuery('');
                         }}
                       >
-                        Publish now
+                        Show all connectors
                       </button>
-                    )}
-                    <button
-                      className="button subtle"
-                      disabled={busy || p.status === 'publishing'}
-                      onClick={() => void act(() => api('/content/' + p.id, { method: 'DELETE' }))}
-                    >
-                      <Trash2 />
-                      {p.status === 'scheduled' ? 'Cancel scheduled post' : 'Remove'}
-                    </button>
-                  </div>
-                </article>
-              ))}
+                    </div>
+                  )}
+                </div>
+                <p className="catalog-note">
+                  Authorize access on the provider’s website. Runly stores tokens on the server. You
+                  can disconnect at any time.
+                  {providers.some((p) => !p.available) &&
+                    ' An administrator must configure unavailable providers first.'}
+                </p>
+              </div>
             </div>
-          ) : (
-            <Empty title="No posts yet">
-              Save a draft yourself, or enable Content desk in Plugins and ask Runly to prepare one.
-            </Empty>
           )}
+          <section className="content-desk" aria-labelledby="content-desk-title">
+            <div className="section-heading">
+              <div>
+                <h2 id="content-desk-title">
+                  {schedule ? 'Drafts and scheduled posts' : 'Content desk'}
+                </h2>
+                <p>Publishing always needs your approval.</p>
+              </div>
+              {!schedule && (
+                <button className="button primary" onClick={() => setDraft(true)}>
+                  <Plus />
+                  New content draft
+                </button>
+              )}
+            </div>
+            {data.posts.length ? (
+              <div className="content-posts">
+                {data.posts.map((p: any) => (
+                  <article key={p.id}>
+                    <div>
+                      <Status status={p.status} />
+                      <time>{new Date(p.scheduled_at || p.created_at).toLocaleString()}</time>
+                    </div>
+                    <p>{p.content}</p>
+                    {p.error && <ErrorNotice message={p.error} />}
+                    <div className="content-actions">
+                      {p.status === 'draft' && p.connection_id && (
+                        <button
+                          className="button primary"
+                          disabled={busy}
+                          onClick={() => {
+                            if (window.confirm('Publish this post to the connected account now?'))
+                              void act(() => post('/content/' + p.id + '/publish'));
+                          }}
+                        >
+                          Publish now
+                        </button>
+                      )}
+                      <button
+                        className="button subtle"
+                        disabled={busy || p.status === 'publishing'}
+                        onClick={() =>
+                          void act(() => api('/content/' + p.id, { method: 'DELETE' }))
+                        }
+                      >
+                        <Trash2 />
+                        {p.status === 'scheduled' ? 'Cancel scheduled post' : 'Remove'}
+                      </button>
+                    </div>
+                  </article>
+                ))}
+              </div>
+            ) : (
+              <Empty title="No posts yet">
+                Save a draft yourself, or enable Content desk in Plugins and ask Runly to prepare
+                one.
+              </Empty>
+            )}
+          </section>
         </>
       )}
       {draft && (
@@ -835,7 +931,4 @@ function Connections({ schedule }: { schedule: boolean }) {
       )}
     </div>
   );
-}
-function Shield() {
-  return <Link2 />;
 }

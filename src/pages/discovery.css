@@ -360,22 +360,6 @@
   margin: auto;
   min-height: 68vh;
 }
-.support-page > nav {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 24px;
-  border-bottom: 1px solid var(--line);
-  margin-bottom: clamp(32px, 6vw, 68px);
-}
-.support-page > nav a {
-  padding: 12px 0;
-  font-size: 15px;
-  color: var(--secondary);
-}
-.support-page > nav [aria-current] {
-  color: var(--text);
-  box-shadow: inset 0 -2px;
-}
 .support-page h1 {
   letter-spacing: -0.05em;
   font-size: clamp(36px, 5vw, 56px);
@@ -431,16 +415,54 @@
   gap: 10px;
   width: 100%;
 }
+.support-page .help-content {
+  max-width: none;
+}
+.support-page .help-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  align-items: start;
+  gap: 16px;
+}
+.support-page .help-panel {
+  min-width: 0;
+  padding: clamp(14px, 3vw, 24px);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--surface);
+}
+.support-page .help-panel h2 {
+  margin: 0 0 14px;
+  color: var(--text);
+  font-size: 20px;
+  line-height: 1.25;
+}
+.support-page .help-panel :is(form, .questions, .questions p) {
+  margin: 0;
+}
+.support-page .help-panel .questions summary {
+  min-height: 44px;
+}
+.support-page .help-panel .questions details:last-child {
+  border-bottom: 0;
+}
+.night .support-page .help-panel textarea {
+  resize: vertical;
+}
 .support-page .policy-copy .help-links {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
   gap: 10px;
   margin-bottom: 32px;
 }
 .support-page .help-links a {
-  padding: 10px 16px;
-  border-radius: 24px;
+  margin: 0;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
   background: var(--raised);
+  overflow-wrap: anywhere;
 }
 @media (max-width: 640px) {
   .support-page .guide-reader {
@@ -450,8 +472,24 @@
   .support-page > nav {
     gap: 15px;
   }
+  .support-page .help-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .support-page .policy-copy .help-links {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    margin-bottom: 20px;
+  }
+  .support-page .help-links a:has(svg) {
+    flex-wrap: wrap;
+    gap: 3px 8px;
+    font-size: 13px;
+  }
+  .support-page .help-links a span {
+    flex-basis: 100%;
+    margin: 0;
+  }
 }
-.night .support-page .policy-copy form button.primary {
+.night .support-page .help-panel .button.primary {
   padding: 12px 21px;
   border-radius: 24px;
   font-weight: 550;

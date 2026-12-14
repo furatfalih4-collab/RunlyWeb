@@ -513,26 +513,75 @@
   height: 14px;
 }
 .chat-list {
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--surface);
+}
+.chat-list .hub-item {
   display: flex;
-  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding-inline: 14px;
+}
+.chat-list .hub-item:first-child {
+  border-top: 0;
+  border-radius: 15px 15px 0 0;
+}
+.chat-list .hub-item:last-child {
+  border-end-start-radius: 15px;
+  border-end-end-radius: 15px;
 }
 .chat-list .hub-item > a {
-  padding: 20px 124px 20px 0;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  flex: 1;
+  padding: 12px 0;
   align-items: center;
 }
 .chat-list .hub-item h2 {
-  font-size: 14px;
-  margin: 0 0 6px;
+  font-size: 15px;
+  margin: 0;
+}
+.chat-row-title p {
+  margin-top: 4px;
+  color: var(--secondary);
 }
 .chat-list .hub-item time {
-  position: absolute;
-  right: 0;
-  top: 20px;
   margin: 0;
-  font-size: 9px;
+  color: var(--secondary);
+  font-size: 12px;
 }
 .chat-list .hub-item-actions {
-  bottom: 12px;
+  position: static;
+  flex: none;
+}
+.chat-list .hub-item-actions .icon-button {
+  width: 34px;
+  height: 34px;
+}
+.chats-page .hub-heading h1 {
+  margin-bottom: 0;
+}
+.chats-page .hub-toolbar {
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.chats-page .hub-search {
+  padding: 7px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+}
+.chats-page .hub-search:focus-within {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+.chats-page .hub-search input::placeholder {
+  color: var(--muted);
+}
+.chats-page .hub-toolbar .button[aria-pressed='true'] {
+  color: var(--text);
+  background: var(--app-selected);
 }
 .project-context {
   display: grid;
@@ -632,62 +681,29 @@
   align-self: center;
   min-width: 112px;
 }
-.connection-notice {
-  display: flex;
-  align-items: flex-start;
+.connected-accounts-link {
+  background: var(--surface);
+}
+.content-desk {
+  margin-top: 20px;
+  padding: clamp(14px, 2.5vw, 24px);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--surface);
+}
+.content-desk > .section-heading {
+  margin: 0 0 16px;
+  flex-wrap: wrap;
   gap: 12px;
-  margin-bottom: 24px;
-  color: var(--muted);
-  max-width: 760px;
 }
-.connection-notice p {
-  font-size: 12px;
+.content-desk .empty {
+  min-height: 0;
+  margin: 0;
+  padding: 18px 0 0;
+  border-top: 1px solid var(--line);
 }
-.connection-notice svg {
-  width: 16px;
-  height: 16px;
-  margin-top: 4px;
-}
-.connection-grid {
-  display: flex;
-  flex-direction: column;
-}
-.connection-card {
-  display: grid;
-  grid-template-columns: 48px minmax(0, 1fr) auto;
-  column-gap: 24px;
-  position: relative;
-  padding: 24px 0;
-  border-top: 1px solid var(--soft-line);
-}
-.connection-letter {
-  grid-row: 1/4;
-  width: 40px;
-  height: 40px;
-  background: var(--raised);
-  display: grid;
-  place-items: center;
-  border-radius: 10px;
-  font-size: 18px;
-  font-weight: 550;
-}
-.connection-card h2 {
-  grid-column: 2;
-  font-size: 16px;
-  margin-bottom: 8px;
-}
-.connection-card > p {
-  grid-column: 2;
-  font-size: 12px;
-  color: var(--secondary);
-  max-width: 540px;
-}
-.connection-card > .button {
-  grid-column: 3;
-  grid-row: 1/3;
-  align-self: center;
-  max-width: 240px;
-  font-size: 11px;
+.content-desk .empty-signature {
+  display: none;
 }
 .connected-account {
   grid-column: 2;
@@ -1516,10 +1532,15 @@
     width: min(252px, calc(100% - 48px));
     height: 100dvh;
     transform: translateX(calc(-100% - 2px));
-    transition: transform 0.3s var(--ease);
+    visibility: hidden;
+    transition:
+      transform 0.26s var(--glide),
+      visibility 0.26s;
     z-index: 40;
   }
   .nav-open .app-sidebar {
+    visibility: visible;
+    transition-delay: 0s;
     transform: translateX(0);
   }
   .nav-open .app-scrim {
@@ -1622,9 +1643,6 @@
   .hub-item p {
     font-size: 11px;
   }
-  .chat-list .hub-item > a {
-    padding-right: 100px;
-  }
   .project-context {
     grid-template-columns: 1fr;
     gap: 16px;
@@ -1668,18 +1686,23 @@
     font-size: 9px;
     line-height: 1.6;
   }
+  .connection-card {
+    grid-template-columns: 36px minmax(0, 1fr);
+    gap: 4px 12px;
+  }
   .connection-letter {
     width: 36px;
     height: 36px;
   }
-  .connection-card > p {
-    font-size: 11px;
+  .connection-card > :is(.button, .connection-unavailable) {
+    grid-column: 2;
+    grid-row: auto;
+    justify-self: start;
+    margin-top: 6px;
   }
-  .connection-card > .button {
-    font-size: 10px;
-  }
-  .connection-notice p {
-    font-size: 11px;
+  .connections-page .hub-heading {
+    flex-wrap: wrap;
+    gap: 12px;
   }
   .account-section {
     grid-template-columns: 1fr;

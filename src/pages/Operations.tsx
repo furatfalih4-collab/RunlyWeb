@@ -190,10 +190,8 @@ export default function Operations() {
             </p>
           )}
           {section === 'Overview' && (
-            <>
-              <div className="section-heading">
-                <h2>Operational alerts</h2>
-              </div>
+            <section className="operations-alert-panel" aria-labelledby="operations-alert-title">
+              <h2 id="operations-alert-title">Operational alerts</h2>
               {data.alerts.length ? (
                 <div className="operations-alerts">
                   {data.alerts.map((a: any) => (
@@ -225,7 +223,7 @@ export default function Operations() {
               ) : (
                 <div className="inline-empty">No open alerts</div>
               )}
-            </>
+            </section>
           )}
           {section === 'Usage' && (
             <>

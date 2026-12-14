@@ -14,6 +14,9 @@
   flex: 1 1 auto;
   min-height: 0;
   overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line) transparent;
 }
 .runly-app .app-sidebar .side-footer {
   margin-top: auto;
@@ -25,13 +28,6 @@
   max-height: calc(100dvh - 100px);
   overflow-y: auto;
   overscroll-behavior: contain;
-}
-.runly-app .studio-switch {
-  display: flex;
-  align-items: center;
-  text-align: left;
-  cursor: pointer;
-  color: var(--text);
 }
 .runly-app .app-sidebar .folder-heading {
   display: flex;
@@ -47,8 +43,18 @@
   gap: 6px;
   padding-right: 4px;
 }
+.runly-app .app-sidebar .history-project > summary > .folder-chevron {
+  width: 12px;
+  height: 12px;
+  flex: none;
+  color: var(--muted);
+}
+.history-project[open] > summary > .folder-chevron {
+  transform: rotate(90deg);
+}
 .runly-app .history-project summary .folder-name {
   flex: 1;
+  min-width: 0;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -80,8 +86,21 @@
   rotate: none;
   transform: none;
 }
-.runly-app .app-sidebar .history-project[open] summary {
-  background: var(--hover);
+.runly-app .app-sidebar .history-project > summary[data-current='true'] {
+  background: var(--app-selected);
+  color: var(--text);
+}
+.runly-app .history-project > .folder-chats {
+  border-inline-start: 1px solid var(--line);
+  margin: 2px 0 6px 24px;
+  padding-inline-start: 5px;
+}
+.runly-app .history-project .history-chat {
+  border-radius: 7px;
+}
+.runly-app .history-project .history-chat[aria-current='page'] {
+  color: var(--text);
+  background: var(--app-selected);
 }
 .runly-app .app-sidebar .history-project[open] summary + div:empty {
   display: none;
@@ -178,42 +197,15 @@
 .choice-list svg {
   flex: none;
 }
-.runly-app .modal:has(> .projects-page) {
-  width: min(790px, 94vw);
-  max-width: 94vw;
-  padding: 20px 24px 28px;
-  border-radius: 26px;
-  max-height: 90dvh;
-  overflow: auto;
-}
-.runly-app .modal > .projects-page {
-  max-width: none;
-  width: auto;
-  margin: 0;
-  padding: 0;
-}
-.runly-app .modal:has(> .projects-page) > header {
-  margin-bottom: 8px;
-}
-.runly-app .modal:has(> .projects-page) > header h2 {
-  font-size: 14px;
-  font-weight: 500;
-  color: var(--muted);
-}
-.project-underlay {
-  height: calc(100dvh - 60px);
-  display: grid;
-  align-content: center;
-}
 @media (min-width: 761px) {
   .runly-app :is(.phone-mast, .phone-dock, .phone-list-title, .mobile-only, .phone-tools) {
     display: none !important;
   }
   .runly-app {
-    grid-template-columns: 252px minmax(0, 1fr);
+    grid-template-columns: 276px minmax(0, 1fr);
   }
   .runly-app .app-sidebar {
-    width: 252px;
+    width: 260px;
     position: fixed;
     left: 0;
     top: 0;
@@ -246,9 +238,7 @@
     background: var(--sidebar);
     padding-top: 6px;
   }
-  .runly-app.tucked.floating .side-brand {
-    display: none;
-  }
+
   .runly-app.tucked .open-drawer {
     position: fixed;
     left: 10px;
@@ -269,9 +259,6 @@
   .runly-app .app-sidebar .side-feedback {
     margin-bottom: 4px;
   }
-  .runly-app .app-content:has(.project-underlay) {
-    overflow: hidden;
-  }
 }
 @media (max-height: 630px) {
   .runly-app .app-sidebar .side-feedback {
@@ -279,9 +266,6 @@
   }
 }
 @media (max-width: 760px) {
-  .project-underlay {
-    display: none;
-  }
   .runly-app :is(.run-controls, .welcome-composer-tools) button.choice-button {
     height: 36px;
     background: transparent;
@@ -317,7 +301,7 @@
       .project-menu[open] > div
     ),
   :root .choice-list[data-still='false'],
-  :root .night[data-reduce='false'] :is(.modal[open], .sky-menu) {
+  :root .night[data-reduce='false'] .modal[open] {
     animation: soft-open 0.17s cubic-bezier(0.22, 0.72, 0.2, 1);
     transform: none;
   }
@@ -391,28 +375,8 @@
   height: 15px;
   flex: none;
 }
-.runly-app .field-trigger:hover,
-.runly-app .knowledge-picker:hover {
+.runly-app .field-trigger:hover {
   background: var(--hover);
-}
-.runly-app .knowledge-upload .knowledge-picker {
-  display: flex;
-  align-items: center;
-  flex-direction: row;
-  gap: 9px;
-  padding: 11px 15px;
-  color: var(--text);
-  font-size: 14px;
-  cursor: pointer;
-  border-radius: 15px;
-  background: var(--surface);
-  border: 1px solid var(--line);
-  min-width: 0;
-}
-.knowledge-picker span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 .runly-app label:has(input[type='file']) input[type='file'] {
   position: absolute;

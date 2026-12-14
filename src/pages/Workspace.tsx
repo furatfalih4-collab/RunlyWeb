@@ -6,7 +6,7 @@ import { HistoryMessage, useChatScroll, useDraft } from './ChatHistory';
 import { PreviewTools, PreviewTips } from './PreviewTools';
 import { Dictation, Prompt, ModelChoice } from '../Composer';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useLocation, useNavigate, useParams, Link } from 'react-router-dom';
+import { useLocation, useParams, Link } from 'react-router-dom';
 import {
   ChevronDown,
   ChevronLeft,
@@ -22,8 +22,6 @@ import {
   Square,
   Settings2,
   Users,
-  Archive,
-  Trash2,
   X,
   Image as ImageIcon,
   Clapperboard,
@@ -47,7 +45,6 @@ function Conversation({ chatId }: { chatId?: string }) {
   const [chat, setChat] = useState<any>(null);
   const location = useLocation();
   const { config, refresh, notify } = useApp();
-  const navigate = useNavigate();
   const [project, setProject] = useState<Project | null>(null);
   const [files, setFiles] = useState<ProjectFile[]>([]);
   const [messages, setMessages] = useState<Message[]>([]);
@@ -71,9 +68,7 @@ function Conversation({ chatId }: { chatId?: string }) {
   const [saving, setSaving] = useState(false);
   const [newFile, setNewFile] = useState(false);
   const [publishing, setPublishing] = useState(false);
-  const [settings, setSettings] = useState(false);
   const [sharing, setSharing] = useState(false);
-  const [deleteConfirm, setDeleteConfirm] = useState(false);
   const { end: chatBottom, follow } = useChatScroll(!!project);
   const drafts = useDraft(chatId, notify);
   function writePrompt(value: string) {
@@ -408,18 +403,27 @@ function Conversation({ chatId }: { chatId?: string }) {
                   </button>
                 </>
               )}
-              {!chat?.is_workspace ? (
+              {!chat?.is_workspace && (
                 <Link to={'/project/' + id + '?view=knowledge'}>
                   <FileText />
                   Project knowledge
                 </Link>
-              ) : (
-                writable && (
-                  <button onClick={() => setSettings(true)}>
-                    <Settings2 />
-                    Project settings
-                  </button>
-                )
+              )}
+              {project.role !== 'viewer' && (
+                <Link
+                  to={
+                    chat?.is_workspace
+                      ? '/chats/' + chatId + '/settings'
+                      : '/project/' + id + '?view=settings'
+                  }
+                  onClick={(event) => {
+                    if (dirty && !window.confirm('Discard unsaved edits to this file?'))
+                      event.preventDefault();
+                  }}
+                >
+                  <Settings2 />
+                  {chat?.is_workspace ? 'Conversation settings' : 'Project settings'}
+                </Link>
               )}
             </div>
           </details>
@@ -1014,88 +1018,6 @@ function Conversation({ chatId }: { chatId?: string }) {
               <button className="button primary">Create file</button>
             </div>
           </form>
-        </Modal>
-      )}
-      {settings && (
-        <Modal title="Project settings" close={() => setSettings(false)}>
-          <form
-            onSubmit={async (e) => {
-              e.preventDefault();
-              try {
-                const p = await api<Project>('/projects/' + id, {
-                  method: 'PATCH',
-                  body: JSON.stringify({ name: new FormData(e.currentTarget).get('name') }),
-                });
-                setProject(p);
-                setSettings(false);
-                notify('Project renamed');
-              } catch (e) {
-                notify((e as Error).message);
-              }
-            }}
-          >
-            <label>
-              Project name
-              <input name="name" defaultValue={project.name} maxLength={100} required />
-            </label>
-            <div className="modal-actions">
-              <button className="button primary">Save changes</button>
-            </div>
-          </form>
-          <div className="settings-danger">
-            <button
-              className="button"
-              onClick={async () => {
-                await api('/projects/' + id, {
-                  method: 'PATCH',
-                  body: JSON.stringify({ archived: !project.archived }),
-                });
-                navigate('/projects');
-              }}
-            >
-              <Archive />
-              {project.archived ? 'Restore project' : 'Archive project'}
-            </button>
-            {project.role === 'owner' && (
-              <button
-                className="button danger"
-                onClick={() => {
-                  setSettings(false);
-                  setDeleteConfirm(true);
-                }}
-              >
-                <Trash2 />
-                Delete project
-              </button>
-            )}
-          </div>
-        </Modal>
-      )}
-      {deleteConfirm && (
-        <Modal title="Delete this project?" close={() => setDeleteConfirm(false)}>
-          <p className="dialog-copy">
-            This removes “{project.name}”, its saved files, conversation, and generation history.
-            Export any files you need first.
-          </p>
-          <div className="modal-actions">
-            <button className="button" onClick={() => setDeleteConfirm(false)}>
-              Keep project
-            </button>
-            <button
-              className="button danger"
-              onClick={async () => {
-                try {
-                  await api('/projects/' + id, { method: 'DELETE' });
-                  navigate('/projects');
-                  notify('Project deleted');
-                } catch (e) {
-                  notify((e as Error).message);
-                }
-              }}
-            >
-              Delete project
-            </button>
-          </div>
         </Modal>
       )}
       {sharing && (
