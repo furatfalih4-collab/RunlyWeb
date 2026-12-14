@@ -681,75 +681,6 @@
   align-self: center;
   min-width: 112px;
 }
-.connection-notice {
-  display: flex;
-  align-items: flex-start;
-  gap: 12px;
-  margin-bottom: 24px;
-  padding: 12px 16px;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  background: var(--bg);
-  color: var(--secondary);
-}
-.connection-notice p {
-  font-size: 13px;
-}
-.connection-notice svg {
-  width: 16px;
-  height: 16px;
-  flex: none;
-  margin-top: 2px;
-}
-.connection-grid {
-  display: grid;
-  gap: 8px;
-}
-.connection-card {
-  display: grid;
-  grid-template-columns: 48px minmax(0, 1fr) auto;
-  column-gap: 14px;
-  padding: 14px 16px;
-  border: 1px solid var(--line);
-  background: var(--surface);
-}
-.connection-letter {
-  grid-row: 1/3;
-  align-self: center;
-  width: 40px;
-  height: 40px;
-  background: var(--raised);
-  display: grid;
-  place-items: center;
-  border-radius: 10px;
-  font-size: 18px;
-  font-weight: 550;
-}
-.connection-card h2 {
-  grid-column: 2;
-  font-size: 16px;
-  margin-bottom: 4px;
-}
-.connection-card > p {
-  grid-column: 2;
-  font-size: 13px;
-  color: var(--secondary);
-  max-width: 540px;
-}
-.connection-card > :is(.button, .connection-unavailable) {
-  grid-column: 3;
-  grid-row: 1/3;
-  align-self: center;
-  max-width: 240px;
-  justify-self: end;
-  font-size: 12px;
-}
-.connection-unavailable {
-  padding: 5px 10px;
-  border-radius: 20px;
-  color: var(--secondary);
-  background: var(--raised);
-}
 .connected-accounts-link {
   background: var(--surface);
 }
@@ -1601,10 +1532,15 @@
     width: min(252px, calc(100% - 48px));
     height: 100dvh;
     transform: translateX(calc(-100% - 2px));
-    transition: transform 0.3s var(--ease);
+    visibility: hidden;
+    transition:
+      transform 0.26s var(--glide),
+      visibility 0.26s;
     z-index: 40;
   }
   .nav-open .app-sidebar {
+    visibility: visible;
+    transition-delay: 0s;
     transform: translateX(0);
   }
   .nav-open .app-scrim {

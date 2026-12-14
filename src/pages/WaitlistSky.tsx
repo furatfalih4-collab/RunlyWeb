@@ -1,3 +1,4 @@
+import { featurePath, examples, solutions, type Guide, guidePaths } from './guideRoutes';
 import { Link } from 'react-router-dom';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ChevronDown, Settings2, CircleHelp } from 'lucide-react';
@@ -116,68 +117,8 @@ export function Sky({ day, paused }: { day: boolean; paused: boolean }) {
   );
 }
 
-export const examples = [
-  [
-    'Websites',
-    'A portfolio, shop or launch page',
-    'Build a photography portfolio with a full-screen gallery and a booking form.',
-  ],
-  [
-    'Apps',
-    'Interactive tools and dashboards',
-    'Make a booking calendar for my studio with separate views for staff and customers.',
-  ],
-  [
-    'Automations',
-    'Turn recurring work into a workflow',
-    'Turn a weekly sales spreadsheet into a summary of orders and late deliveries.',
-  ],
-  [
-    'Projects',
-    'Keep related chats and files together',
-    'Upload a brand guide once and use it in each conversation in the same project.',
-  ],
-  [
-    'Previews',
-    'Check the result as you build',
-    'Open a generated website in your chat and switch between mobile and desktop sizes.',
-  ],
-  [
-    'Files',
-    'Review what changed',
-    'Compare generated files with the last build before exporting your code.',
-  ],
-];
-export const solutions = [
-  [
-    'Small businesses',
-    'Bookings, quotes and customer requests',
-    'Build a request form for a repair shop that sorts appointments by urgency and location.',
-  ],
-  [
-    'Side projects',
-    'Test an idea with a small first version',
-    'Make a local walking guide with a filter for distance and a printable route.',
-  ],
-  [
-    'Creators',
-    'Portfolio sites and client handoffs',
-    'Build a portfolio for a ceramicist with a gallery, dimensions and commission requests.',
-  ],
-];
-export type Guide =
-  | 'Documentation'
-  | 'What’s new'
-  | 'About'
-  | 'Careers'
-  | 'Community'
-  | 'Blog'
-  | 'Security'
-  | 'How it works'
-  | 'Help'
-  | 'Settings'
-  | 'Cookies';
-export function SkyMenu({ show, access }: { access: boolean; show: (panel: Guide) => void }) {
+export type { Guide } from './guideRoutes';
+export function SkyMenu({ show }: { show: (panel: Guide) => void }) {
   const timer = useRef<number>(undefined);
   const openedByHover = useRef(false);
   const cancel = () => clearTimeout(timer.current);
@@ -206,6 +147,21 @@ export function SkyMenu({ show, access }: { access: boolean; show: (panel: Guide
       document.removeEventListener('keydown', key);
     };
   }, [open]);
+  useLayoutEffect(() => {
+    const menu = host.current?.querySelector('.sky-menu');
+    if (!menu || menu.closest('[data-reduce=true]')) return;
+    const media = gsap.matchMedia();
+    media.add('(prefers-reduced-motion:no-preference)', () => {
+      gsap.from(menu, {
+        opacity: 0,
+        y: -6,
+        duration: 0.22,
+        ease: 'power3.out',
+        clearProps: 'opacity,transform',
+      });
+    });
+    return () => media.revert();
+  }, [open]);
   function go(panel: Guide) {
     setOpen('');
     toggle.current?.focus();
@@ -213,10 +169,10 @@ export function SkyMenu({ show, access }: { access: boolean; show: (panel: Guide
   }
   function item(panel: Guide, summary: string, label: string = panel) {
     return (
-      <button onClick={() => go(panel)} aria-label={label}>
+      <Link to={guidePaths[panel]} onClick={() => setOpen('')} aria-label={label}>
         <strong>{label}</strong>
         {summary}
-      </button>
+      </Link>
     );
   }
   const ideas = open === 'Solutions',
@@ -230,135 +186,134 @@ export function SkyMenu({ show, access }: { access: boolean; show: (panel: Guide
       ];
   return (
     <>
-      {access && (
-        <div className="center-nav" ref={host}>
-          {['Product', 'Solutions', 'Resources'].map((label) => (
-            <div
-              key={label}
-              className="sky-navigation"
-              onPointerEnter={(e) => {
-                if (e.pointerType !== 'mouse') return;
+      <div className="center-nav" ref={host}>
+        {['Product', 'Solutions', 'Resources'].map((label) => (
+          <div
+            key={label}
+            className="sky-navigation"
+            onPointerEnter={(e) => {
+              if (e.pointerType !== 'mouse') return;
+              cancel();
+              toggle.current = e.currentTarget.querySelector('button');
+              if (open !== label) {
+                openedByHover.current = true;
+                select(0);
+                setOpen(label);
+              }
+            }}
+            onPointerLeave={(e) => {
+              if (e.pointerType === 'mouse') {
                 cancel();
-                toggle.current = e.currentTarget.querySelector('button');
-                if (open !== label) {
-                  openedByHover.current = true;
-                  select(0);
-                  setOpen(label);
-                }
-              }}
-              onPointerLeave={(e) => {
-                if (e.pointerType === 'mouse') {
-                  cancel();
-                  const navigation = e.currentTarget;
-                  timer.current = window.setTimeout(() => {
-                    if (!navigation.contains(document.activeElement))
-                      setOpen((value) => (value === label ? '' : value));
-                  }, 180);
-                }
-              }}
-              onBlur={(e) => {
-                if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget))
-                  setOpen((value) => (value === label ? '' : value));
-              }}
-            >
-              <button
-                className="sky-toggle"
-                aria-label={label}
-                aria-expanded={open === label}
-                aria-controls={open === label ? 'sky-menu' : undefined}
-                onClick={(e) => {
-                  toggle.current = e.currentTarget;
-                  cancel();
-                  const close = open === label && (!e.detail || !openedByHover.current);
-                  if (open !== label) select(0);
-                  openedByHover.current = false;
-                  setOpen(close ? '' : label);
-                }}
-              >
-                <span>{label}</span>
-                <ChevronDown />
-              </button>
-              {open === label && (
-                <div className="sky-menu" id="sky-menu">
-                  {open === 'Resources' ? (
-                    <>
-                      <div className="sky-columns">
-                        <section>
-                          <h2>Learn</h2>
-                          {item('Documentation', 'Learn the workspace.')}
-                          {item('Blog', 'Guides and notes from Runly.')}
-                          {item('Help', 'Account and waitlist support.', 'Help center')}
-                          {item('What’s new', 'The latest changes in Runly.')}
-                        </section>
-                        <section>
-                          <h2>Connect</h2>
-                          {item('Community', 'Find Runly on social media.')}
-                          <a
-                            href="https://discord.gg/gzq6wqXT36"
-                            rel="noopener noreferrer"
-                            target="_blank"
-                          >
-                            <strong>Discord</strong>Join the conversation.
-                          </a>
-                          <h2>Company</h2>
-                          {item('About', 'Why we’re building Runly.')}
-                          {item('Careers', 'Hiring updates from Runly.')}
-                        </section>
-                      </div>
-                      <div className="sky-detail">
-                        <p>From the blog</p>
-                        <button onClick={() => go('Blog')}>Browse posts</button>
-                      </div>
-                    </>
-                  ) : (
-                    <>
-                      <div className={'sky-columns' + (ideas ? ' sky-columns-single' : '')}>
-                        {groups.map(({ heading, start, entries }) => (
-                          <section key={heading}>
-                            <h2>{heading}</h2>
-                            {entries.map(([title, summary], offset) => (
-                              <button
-                                key={title}
-                                aria-pressed={index === start + offset}
-                                onPointerEnter={(e) => {
-                                  if (e.pointerType === 'mouse') select(start + offset);
-                                }}
-                                onFocus={() => select(start + offset)}
-                                onClick={() => select(start + offset)}
-                              >
-                                <strong>{title}</strong>
-                                {summary}
-                              </button>
-                            ))}
-                          </section>
-                        ))}
-                      </div>
-                      <div className="sky-detail">
-                        <p role="status">
-                          <strong>{ideas ? 'Try this idea' : 'Example'}</strong>
-                          {current[2]}
-                        </p>
-                        <button onClick={() => go('How it works')}>How it works</button>
-                      </div>
-                    </>
-                  )}
-                </div>
-              )}
-            </div>
-          ))}
-          <Link to="/pricing" className="price-link" onClick={() => setOpen('')}>
-            Pricing
-          </Link>
-          <button
-            onClick={() => {
-              setOpen('');
-              show('Security');
+                const navigation = e.currentTarget;
+                timer.current = window.setTimeout(() => {
+                  if (!navigation.contains(document.activeElement))
+                    setOpen((value) => (value === label ? '' : value));
+                }, 180);
+              }
+            }}
+            onBlur={(e) => {
+              if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget))
+                setOpen((value) => (value === label ? '' : value));
             }}
           >
-            Security
-          </button>
-        </div>
-      )}
+            <button
+              className="sky-toggle"
+              aria-label={label}
+              aria-expanded={open === label}
+              aria-controls={open === label ? 'sky-menu' : undefined}
+              onClick={(e) => {
+                toggle.current = e.currentTarget;
+                cancel();
+                const close = open === label && (!e.detail || !openedByHover.current);
+                if (open !== label) select(0);
+                openedByHover.current = false;
+                setOpen(close ? '' : label);
+              }}
+            >
+              <span>{label}</span>
+              <ChevronDown />
+            </button>
+            {open === label && (
+              <div className="sky-menu" id="sky-menu">
+                {open === 'Resources' ? (
+                  <>
+                    <div className="sky-columns">
+                      <section>
+                        <h2>Learn</h2>
+                        {item('Documentation', 'Learn the workspace.')}
+                        {item('Blog', 'Guides and notes from Runly.')}
+                        {item('Help', 'Account and waitlist support.', 'Help center')}
+                        {item('What’s new', 'The latest changes in Runly.')}
+                      </section>
+                      <section>
+                        <h2>Connect</h2>
+                        {item('Community', 'Find Runly on social media.')}
+                        <a
+                          href="https://discord.gg/gzq6wqXT36"
+                          rel="noopener noreferrer"
+                          target="_blank"
+                        >
+                          <strong>Discord</strong>Join the conversation.
+                        </a>
+                        <h2>Company</h2>
+                        {item('About', 'Why we’re building Runly.')}
+                        {item('Careers', 'Hiring updates from Runly.')}
+                      </section>
+                    </div>
+                    <div className="sky-detail">
+                      <p>From the blog</p>
+                      <button onClick={() => go('Blog')}>Browse posts</button>
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <div className={'sky-columns' + (ideas ? ' sky-columns-single' : '')}>
+                      {groups.map(({ heading, start, entries }) => (
+                        <section key={heading}>
+                          <h2>{heading}</h2>
+                          {entries.map(([title, summary], offset) => (
+                            <Link
+                              key={title}
+                              to={featurePath(title)}
+                              data-preview={index === start + offset}
+                              onPointerEnter={(e) => {
+                                if (e.pointerType === 'mouse') select(start + offset);
+                              }}
+                              onFocus={() => select(start + offset)}
+                              onClick={() => setOpen('')}
+                            >
+                              <strong>{title}</strong>
+                              {summary}
+                            </Link>
+                          ))}
+                        </section>
+                      ))}
+                    </div>
+                    <div className="sky-detail">
+                      <p role="status">
+                        <strong>{ideas ? 'Try this idea' : 'Example'}</strong>
+                        {current[2]}
+                      </p>
+                      <button onClick={() => go('How it works')}>How it works</button>
+                    </div>
+                  </>
+                )}
+              </div>
+            )}
+          </div>
+        ))}
+        <Link to="/pricing" className="price-link" onClick={() => setOpen('')}>
+          Pricing
+        </Link>
+        <button
+          onClick={() => {
+            setOpen('');
+            show('Security');
+          }}
+        >
+          Security
+        </button>
+      </div>
       <button className="help-trigger" aria-label="Help" onClick={() => show('Help')}>
         <CircleHelp />
         <span>Help</span>
@@ -388,9 +343,7 @@ export function CookieNotice({ policy }: { policy: () => void }) {
     <aside className="cookie-notice" aria-label="Cookie choices">
       <p>
         Cookies keep you signed in and save your choices. Analytics are optional.{' '}
-        <button aria-haspopup="dialog" onClick={policy}>
-          Details
-        </button>
+        <button onClick={policy}>Details</button>
       </p>
       <CookieButtons close={() => setOpen(false)} />
     </aside>

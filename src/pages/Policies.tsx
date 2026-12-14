@@ -85,32 +85,19 @@ export function Policies({ section }: { section: keyof typeof terms }) {
     </div>
   );
 }
+import { NetworkIcon } from './NetworkIcon';
 export function SocialLinks() {
   return (
     <>
       {' '}
       <a href="https://www.instagram.com/runlyofficial/" target="_blank" rel="noreferrer">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden>
-          <rect x="3" y="3" width="18" height="18" rx="5" />
-          <circle cx="12" cy="12" r="4" />
-          <circle cx="17" cy="7" r=".65" />
-        </svg>{' '}
-        Instagram <span>@runlyofficial</span>
+        <NetworkIcon name="instagram" /> Instagram <span>@runlyofficial</span>
       </a>
       <a href="https://x.com/RunlyOfficial" target="_blank" rel="noreferrer">
-        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden>
-          <path d="M3 3h5.8L21 21h-5.8L3 3Zm3 1.6 10.1 14.8H18L7.9 4.6Z" fillRule="evenodd" />
-          <path d="m3 21 7.7-8.8M13 10l7-7" stroke="currentColor" />
-        </svg>{' '}
-        X <span>@RunlyOfficial</span>
+        <NetworkIcon name="x" /> X <span>@RunlyOfficial</span>
       </a>
       <a href="https://www.youtube.com/@Runlyai" target="_blank" rel="noreferrer">
-        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden>
-          <path
-            fillRule="evenodd"
-            d="M12 4c10.5 0 11 .5 11 8s-.5 8-11 8-11-.5-11-8 0.5-8 11-8ZM10 8v8l6-4Z"
-          />
-        </svg>
+        <NetworkIcon name="youtube" />
         YouTube <span>@Runlyai</span>
       </a>
       <a href="https://discord.gg/gzq6wqXT36" target="_blank" rel="noreferrer">
@@ -152,7 +139,7 @@ export function Help({ signedIn }: { signedIn: boolean }) {
         <section className="help-panel" aria-labelledby="help-contact">
           <h2 id="help-contact">Contact Runly</h2>
           {!signedIn ? (
-            <Link className="button primary" to="/login">
+            <Link className="button primary" to="/login" state={{ from: '/help' }}>
               Sign in to submit a request
             </Link>
           ) : status === 'sent' ? (

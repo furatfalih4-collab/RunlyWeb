@@ -25,7 +25,8 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   MessagesSquare,
-  Clock3,
+  Blocks,
+  Send,
   Puzzle,
   Workflow,
   Settings2,
@@ -39,12 +40,12 @@ import {
 } from 'lucide-react';
 import { Agreement, SocialSignIn } from './pages/WaitlistAuth';
 import { policyVersion } from '../shared/access';
-import { Choice } from './design/Choice';
+import { gsap } from 'gsap';
 
 import { api, post } from './api';
 import { readIntent, saveIntent, clearIntent } from './intake';
 import type { User } from '../shared/types';
-import { Mark, Loading, ErrorNotice, PasswordField } from './components';
+import { Loading, ErrorNotice, PasswordField } from './components';
 import {
   clearTelemetryIdentity,
   getLaunchConfig,
@@ -59,8 +60,10 @@ import './design/studio.css';
 import { Atmosphere, savedTheme, useSurfaceMotion } from './design/Atmosphere';
 import { PhoneBar } from './design/PhoneWorkspace';
 import { ProjectIcon } from './pages/ProjectIcon';
+import { pageTitles } from './pages/guideRoutes';
 import Waitlist from './pages/Waitlist';
 import './design/continuity.css';
+import './design/finish.css';
 import type { Queue } from './pages/WaitlistRoster';
 const isGuest = !!document.querySelector('meta[name="runly-entry"][content="guest"]');
 const ProjectForm = lazy(() =>
@@ -68,6 +71,9 @@ const ProjectForm = lazy(() =>
 );
 const Workspace = lazy(() => import('./pages/Workspace').then((m) => ({ default: m.Workspace })));
 const Hub = lazy(() => import('./pages/Hub'));
+const ChatSettings = lazy(() =>
+  import('./pages/Projects').then((m) => ({ default: m.ChatSettings })),
+);
 const Projects = lazy(() => import('./pages/Projects'));
 const Feedback = lazy(() => import('./pages/Feedback'));
 const Settings = lazy(() => import('./pages/Account').then((m) => ({ default: m.Settings })));
@@ -85,11 +91,6 @@ type Context = {
 };
 const AppContext = createContext<Context>(null!);
 export const useApp = () => useContext(AppContext);
-const publicTitles: Record<string, string> = {
-  '/': 'Runly — Build from a conversation',
-  '/product': 'Runly — Product',
-  '/resources': 'Runly — Resources',
-};
 function workspaceReturn(state: unknown) {
   const from = (state as { from?: unknown } | null)?.from;
   return typeof from === 'string' &&
@@ -119,9 +120,9 @@ export function App() {
   }, []);
   const navigate = useNavigate(),
     location = useLocation();
-  const support = location.pathname === '/help';
+  const title = pageTitles.get(location.pathname);
   const authRoute = ['/login', '/signup'].includes(location.pathname);
-  const publicRoute = Object.hasOwn(publicTitles, location.pathname);
+  const publicRoute = location.pathname === '/' || !!title;
   const refresh = useCallback(async () => {
     const s = await api('/session');
     setWaitlist(s.waitlist);
@@ -175,16 +176,15 @@ export function App() {
     };
   }, [location.pathname, session?.user.id, waiting]);
   useEffect(() => {
-    document.title = support
-      ? 'Runly — Help center'
-      : location.pathname === '/docs' && session && !waiting
-        ? 'Runly — Documentation'
-        : location.pathname === '/pricing' && session && !waiting
-          ? 'Runly — Pricing'
-          : waitlist && (!session || waiting)
-            ? 'Runly — Beta waitlist'
-            : (publicTitles[location.pathname] ?? 'Runly — Your workspace');
-  }, [location.pathname, waitlist, session, waiting]);
+    document.title =
+      'Runly — ' +
+      (title ??
+        (waitlist && (!session || waiting)
+          ? 'Beta waitlist'
+          : location.pathname === '/'
+            ? 'Build from a conversation'
+            : 'Your workspace'));
+  }, [title, location.pathname, waitlist, session, waiting]);
   useEffect(() => {
     if (toast) {
       const t = setTimeout(() => setToast(''), 4500);
@@ -255,22 +255,7 @@ export function App() {
       window.removeEventListener('runly:expired', out);
     };
   }, [session]);
-  if (loading || (entering && session && !waiting))
-    return (
-      <div
-        className="entry-sky"
-        data-plain={localStorage.getItem('runly-plain') === 'yes'}
-        data-sky={localStorage.getItem('runly-sky') || 'day'}
-        data-still={localStorage.getItem('runly-reduce-motion') === 'yes'}
-        aria-busy="true"
-      >
-        <div aria-hidden>
-          <i />
-          <i />
-          <i />
-        </div>
-      </div>
-    );
+  if (loading || (entering && session && !waiting)) return <Loading />;
   if (waitlist === null)
     return (
       <div className="page">
@@ -283,10 +268,9 @@ export function App() {
   if (session && !waiting && handoff?.entry === location.key && location.pathname !== handoff.path)
     return <Navigate replace to={handoff.path} state={handoff.state} />;
   if (!session || waiting) {
-    if (!support && waitlist && location.pathname !== '/' && (!authRoute || session))
-      return <Navigate to="/" replace />;
-    if (!support && !waitlist && !publicRoute && !authRoute)
-      return <Navigate to="/login" replace state={{ from: location.pathname }} />;
+    if (!publicRoute && waitlist && (!authRoute || session)) return <Navigate to="/" replace />;
+    if (!waitlist && !publicRoute && !authRoute)
+      return <Navigate to="/login" replace state={{ from: location.pathname + location.search }} />;
     return (
       <Waitlist
         user={session?.user}
@@ -307,6 +291,8 @@ export function App() {
       </Waitlist>
     );
   }
+  if (location.pathname === '/' || location.pathname === '/discover')
+    return <Navigate to="/workspace" replace />;
   if (authRoute) return <Navigate to={workspaceReturn(location.state)} replace />;
   if (!config)
     return error ? (
@@ -321,7 +307,7 @@ export function App() {
     );
   return (
     <AppContext.Provider value={{ ...session, config, refresh, notify: setToast, revision }}>
-      {publicRoute || ['/pricing', '/discover', '/help', '/docs'].includes(location.pathname) ? (
+      {publicRoute ? (
         <Waitlist
           key={location.pathname}
           access
@@ -337,8 +323,9 @@ export function App() {
             <Routes>
               <Route path="/workspace" element={<Hub section="new" />} />
               <Route path="/chats" element={<Hub section="chats" />} />
-              <Route path="/projects" element={<ProjectRoute />} />
-              <Route path="/project/:id" element={<ProjectRoute />} />
+              <Route path="/chats/:chatId/settings" element={<ChatSettings />} />
+              <Route path="/projects" element={<Projects />} />
+              <Route path="/project/:id" element={<Projects />} />
               <Route path="/chat/:chatId" element={<Workspace />} />
               <Route path="/plugins" element={<Hub section="plugins" />} />
               <Route path="/connect" element={<Hub section="connect" />} />
@@ -377,16 +364,6 @@ export function App() {
     </AppContext.Provider>
   );
 }
-function ProjectRoute() {
-  return (
-    <>
-      <div className="project-underlay" inert>
-        <Hub section="new" />
-      </div>
-      <Projects />
-    </>
-  );
-}
 function Shell({ children }: { children: ReactNode }) {
   const { user, revision, config, notify } = useApp(),
     location = useLocation(),
@@ -415,6 +392,23 @@ function Shell({ children }: { children: ReactNode }) {
     : collapsed
       ? 'Pin navigation'
       : 'Collapse navigation';
+  const sidebar = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    const el = sidebar.current;
+    if (!el || el.inert || el.closest('[data-reduce=true]')) return;
+    const media = gsap.matchMedia();
+    media.add('(prefers-reduced-motion:no-preference)', () => {
+      gsap.from(el.querySelectorAll('.side-nav a,.folder-heading'), {
+        x: -6,
+        opacity: 0,
+        duration: 0.23,
+        stagger: 0.025,
+        ease: 'power3.out',
+        clearProps: 'transform,opacity',
+      });
+    });
+    return () => media.revert();
+  }, [mobile, narrow, collapsed, drawer]);
   const mobileTrigger = useRef<HTMLElement>(null);
   const drawerToggle = useRef<HTMLButtonElement>(null);
   const openNavigation = useCallback((trigger = document.activeElement) => {
@@ -543,7 +537,7 @@ function Shell({ children }: { children: ReactNode }) {
         (isProject ? ' project-route' : '')
       }
     >
-      <Atmosphere theme={theme} />
+      {(isChat || location.pathname === '/workspace') && <Atmosphere theme={theme} />}
       {creating && (
         <Suspense fallback={null}>
           <ProjectForm
@@ -587,6 +581,7 @@ function Shell({ children }: { children: ReactNode }) {
       )}
       <aside
         className="app-sidebar"
+        ref={sidebar}
         id="workspace-navigation"
         onPointerEnter={hold}
         onPointerLeave={leave}
@@ -597,8 +592,9 @@ function Shell({ children }: { children: ReactNode }) {
         inert={narrow ? !mobile : collapsed && !drawer}
       >
         <div className="side-brand">
-          <Link className="brand" to="/" aria-label="Runly home">
-            <Mark />
+          <Link className="side-new" to="/workspace" title="New chat">
+            <SquarePen />
+            <span>New chat</span>
           </Link>
           <div>
             <button
@@ -612,35 +608,11 @@ function Shell({ children }: { children: ReactNode }) {
             </button>
           </div>
         </div>
-        <Choice
-          label="Workspace shortcuts"
-          className="studio-switch"
-          value=""
-          change={navigate}
-          options={[
-            ['/', 'Home'],
-            ['/workspace', 'New chat'],
-            ['/settings', 'Settings'],
-            ['/plugins', 'Plugins'],
-            ['/pricing', 'Pricing'],
-            ['/usage', 'Usage and billing'],
-            ['/projects', 'Manage projects'],
-          ]}
-        >
-          <b>
-            {user.avatar ? <SkyAvatar avatar={user.avatar} /> : profileName.charAt(0).toUpperCase()}
-          </b>
-          <span>{profileName}’s Runly</span>
-        </Choice>
-        <Link className="side-new" to="/workspace" title="New chat">
-          <SquarePen />
-          <span>New</span>
-        </Link>
         <nav className="side-nav">
           {[
             [Search, 'Search', '/chats'],
-            [Workflow, 'Connectors', '/connect'],
-            [Clock3, 'Automations', '/automations'],
+            [Blocks, 'Connectors', '/connect'],
+            [Workflow, 'Automations', '/automations'],
           ].map(([Icon, label, path]: any) => (
             <NavLink key={path} to={path}>
               <Icon />
@@ -675,11 +647,7 @@ function Shell({ children }: { children: ReactNode }) {
             >
               <summary data-current={location.pathname === '/project/' + p.id}>
                 <ChevronRight className="folder-chevron" aria-hidden="true" />
-                {!p.icon || p.icon === 'folder' ? (
-                  <b aria-hidden="true">{p.name.slice(0, 1).toUpperCase()}</b>
-                ) : (
-                  <ProjectIcon name={p.icon} />
-                )}
+                <ProjectIcon name={p.icon} />
                 <span className="folder-name" title={p.name}>
                   {p.name}
                 </span>
@@ -741,7 +709,6 @@ function Shell({ children }: { children: ReactNode }) {
             <NavLink className="side-admin" to="/admin" title="Admin dashboard">
               <ShieldCheck />
               <span>Admin dashboard</span>
-              <small>Admin</small>
             </NavLink>
           )}
           <button
@@ -760,19 +727,9 @@ function Shell({ children }: { children: ReactNode }) {
               }
             }}
           >
-            <div>
-              <strong>Share Runly</strong>
-              <span>Invite friends to the waitlist</span>
-            </div>
+            <Send />
+            <span>Share Runly</span>
           </button>
-          <NavLink
-            className="feedback-link icon-button"
-            to="/feedback"
-            aria-label="Feedback"
-            title="Feedback"
-          >
-            <MessagesSquare />
-          </NavLink>
           <details className="profile-menu">
             <summary aria-label={`Account menu for ${profileName}`}>
               <div className="avatar" aria-hidden="true">
@@ -789,6 +746,10 @@ function Shell({ children }: { children: ReactNode }) {
             </summary>
             <div className="profile-popover">
               <div className="profile-email">{user.email}</div>
+              <Link to="/feedback">
+                <MessagesSquare />
+                Feedback
+              </Link>
               <Link to="/docs">
                 <BookOpen />
                 Documentation
@@ -832,7 +793,7 @@ function Shell({ children }: { children: ReactNode }) {
       </aside>
       <div className="app-main" inert={narrow && mobile}>
         {narrow && phoneMain && <PhoneBar name={profileName} theme={theme} change={setTheme} />}
-        {!isChat && !(narrow && phoneMain) && (
+        {!isChat && narrow && !phoneMain && (
           <header className="app-topbar">
             <div>
               <button
@@ -844,36 +805,7 @@ function Shell({ children }: { children: ReactNode }) {
               >
                 <Menu />
               </button>
-              <span>
-                {(
-                  {
-                    '/workspace': '',
-                    '/chats': '',
-                    '/projects': 'Projects',
-                    '/plugins': 'Plugins',
-                    '/connect': '',
-                    '/automations': '',
-                    '/feedback': 'Feedback',
-                    '/settings': 'Settings',
-                    '/usage': 'Usage & billing',
-                    '/admin': 'Operations',
-                    '/studio': 'Creative studio',
-                    '/templates': 'Starting points',
-                  } as any
-                )[location.pathname] ?? 'Project'}
-              </span>
             </div>
-            <nav className="app-quick" aria-label="Quick links">
-              <Link to="/">Home</Link>
-              <Link to="/pricing">Pricing</Link>
-              <button
-                className="icon-button theme-button"
-                aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
-                onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
-              >
-                {theme === 'dark' ? <Sun /> : <Moon />}
-              </button>
-            </nav>
           </header>
         )}
         {config.announcement && (

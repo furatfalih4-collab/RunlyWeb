@@ -485,9 +485,6 @@
   white-space: pre-wrap;
 }
 @media (max-width: 760px) {
-  .runly-app:is([data-phone], .conversation-route):not(.nav-open) > .app-sidebar {
-    display: none;
-  }
   .runly-app .workspace .message.user {
     position: relative;
     margin-bottom: 36px;

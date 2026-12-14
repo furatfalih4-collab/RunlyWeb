@@ -15,9 +15,6 @@ export function Empty({
 }) {
   return (
     <div className="empty">
-      <span className="empty-signature" aria-hidden="true">
-        <Mark />
-      </span>
       <h3>{title}</h3>
       <p>{children}</p>
       {action}
@@ -26,13 +23,11 @@ export function Empty({
 }
 export function Loading() {
   return (
-    <div className="loading" role="status">
-      <span className="loading-glyph" aria-hidden="true">
-        <i />
-        <i />
-        <i />
-      </span>
-      <span>Opening workspace</span>
+    <div className="content-skeleton" role="status" aria-label="Loading" aria-busy="true">
+      <i />
+      <i />
+      <i />
+      <i />
     </div>
   );
 }

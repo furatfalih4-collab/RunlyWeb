@@ -1,8 +1,15 @@
-import { SkyAvatar } from './SkyAvatar';
+import {
+  guidePaths,
+  guides,
+  features,
+  featurePath,
+  pageTitles,
+  type GuideName,
+} from './guideRoutes';
+import { FeatureGuide, Directory } from './FeatureGuide';
 import { gsap } from 'gsap';
 import { HolidayBar, HolidayGift } from './Holiday';
 import { Blog, Tour, Security } from './WaitlistGuide';
-import type { Guide } from './WaitlistSky';
 import { Sky, SkyMenu, CookieNotice, CookieChoice } from './WaitlistSky';
 
 import { useLayoutEffect, useRef, useEffect, useState, type ReactNode } from 'react';
@@ -23,11 +30,7 @@ import { Pricing } from './Pricing';
 import { clearIntent } from '../intake';
 import { Landing, Documentation, type Launch } from './Landing';
 
-type Overlay =
-  | keyof typeof policyTitles
-  | Exclude<Guide, 'Documentation' | 'Help'>
-  | 'Waitlist activity'
-  | 'A holiday avatar for your spot';
+type Overlay = 'Waitlist activity' | 'A holiday avatar for your spot';
 export default function Waitlist({
   user,
   initial,
@@ -71,11 +74,11 @@ export default function Waitlist({
   const queue = useQueue(!!user && !access, initial);
   const { pathname } = useLocation();
   const navigate = useNavigate();
-  function show(key: Guide) {
-    if (key === 'Help' || key === 'Documentation') {
-      setPanel(null);
-      navigate(key === 'Help' ? '/help' : '/docs');
-    } else setPanel(key);
+  const guide = guides.get(pathname);
+  const feature = features.find(([title]) => featurePath(title) === pathname);
+  function show(key: GuideName) {
+    setPanel(null);
+    navigate(guidePaths[key]);
   }
   useEffect(() => {
     setPanel(null);
@@ -112,26 +115,22 @@ export default function Waitlist({
   }, [pathname]);
   const data = queue.data;
   const scene =
-    pathname === '/help'
-      ? 'help'
-      : pathname === '/docs'
-        ? 'docs'
-        : access
-          ? pathname === '/pricing'
-            ? 'pricing'
-            : 'home'
-          : children
-            ? 'auth'
-            : user
-              ? 'member'
-              : 'home';
+    pathname === '/pricing'
+      ? 'pricing'
+      : pageTitles.has(pathname)
+        ? 'guide'
+        : children
+          ? 'auth'
+          : user
+            ? 'member'
+            : 'home';
   const discover = scene === 'home';
   useLayoutEffect(() => {
     if (limitMotion) return;
     const mm = gsap.matchMedia();
     mm.add('(prefers-reduced-motion:no-preference)', () => {
       const elements = frame.current?.querySelectorAll(
-        '.invite-copy>*:not(.sky-signature),.night-auth>form,.member-card>*',
+        '.invite-copy>*:not(.sky-signature),.night-auth>form,.member-card>*,.support-page>h1,.support-page>.feature-guide,.support-page>.policy-copy',
       );
       if (elements?.length)
         gsap.from(elements, {
@@ -155,16 +154,20 @@ export default function Waitlist({
       className={'night scene-' + scene + (discover ? ' discovery' : '')}
       data-theme={day ? 'light' : 'dark'}
     >
-      {plain[0] ? (
+      {scene === 'pricing' || scene === 'guide' ? null : plain[0] ? (
         <div className="sky" aria-hidden />
       ) : (
         <Sky day={day} paused={!motion[0] || limitMotion} />
       )}
-      {(scene === 'home' || scene === 'member' || scene === 'pricing') && (
+      {(scene === 'home' || scene === 'member') && (
         <HolidayBar open={() => setPanel('A holiday avatar for your spot')} />
       )}
       <header className="night-bar">
-        <Link className="night-logo" to="/" aria-label="Runly home">
+        <Link
+          className="night-logo"
+          to={access ? '/workspace' : '/'}
+          aria-label={access ? 'Back to chats' : 'Runly home'}
+        >
           <Mark />
           Runly
         </Link>
@@ -181,13 +184,8 @@ export default function Waitlist({
           />
         ) : (
           <nav aria-label="Waitlist navigation">
-            <SkyMenu access={access} show={show} />
-            {access ? (
-              <Link className="night-pill" to="/workspace">
-                {user?.avatar && <SkyAvatar avatar={user.avatar} />}
-                Workspace
-              </Link>
-            ) : user ? (
+            <SkyMenu show={show} key={pathname} />
+            {access ? null : user ? (
               <button
                 className="night-pill"
                 disabled={busy}
@@ -208,41 +206,95 @@ export default function Waitlist({
         )}
       </header>
       <main>
-        {scene === 'docs' || scene === 'help' ? (
-          <div className="support-page">
-            <nav aria-label="Support navigation">
-              {access && (
-                <Link aria-current={scene === 'docs' ? 'page' : undefined} to="/docs">
-                  Documentation
-                </Link>
-              )}
-              <Link to="/help" aria-current={scene === 'help' ? 'page' : undefined}>
-                Help center
-              </Link>
-              <Link to="/">Home</Link>
-            </nav>
-            {scene === 'docs' ? (
+        {scene === 'guide' ? (
+          <article key={pathname} className="support-page">
+            <h1>
+              {guide && guide in policyTitles
+                ? policyTitles[guide as keyof typeof policyTitles]
+                : pageTitles.get(pathname)}
+            </h1>
+            {feature ? (
+              <FeatureGuide feature={feature} launch={launch} waiting={!!user && !access} />
+            ) : !guide ? (
+              <Directory section={pathname} />
+            ) : guide === 'Help' ? (
+              <Help signedIn={!!user} />
+            ) : guide === 'Documentation' ? (
+              <Documentation />
+            ) : guide === 'Community' ? (
+              <div className="policy-copy">
+                <div className="help-links">
+                  <SocialLinks />
+                </div>
+              </div>
+            ) : guide === 'What’s new' ? (
+              <div className="policy-copy">
+                <h3>Beta waitlist</h3>
+                <p>
+                  Choose a public name or hide it on the roster. You can change your avatar and
+                  privacy choice in Settings.
+                </p>
+                <h3>Inside the workspace</h3>
+                <p>
+                  The new preview lets you switch between pages, test a phone layout and inspect the
+                  files for a single conversation.
+                </p>
+              </div>
+            ) : guide === 'About' ? (
+              <div className="policy-copy">
+                <p>
+                  Runly is a workspace for turning a conversation into a working site or app. A
+                  project holds the brief and shared files. Each chat keeps its own drafts, so you
+                  can try a different direction without replacing the original.
+                </p>
+              </div>
+            ) : guide === 'Careers' ? (
+              <div className="policy-copy">
+                <p>There are no openings listed here. Follow Runly for hiring updates.</p>
+                <div className="help-links">
+                  <SocialLinks />
+                </div>
+              </div>
+            ) : guide === 'Blog' ? (
+              <Blog />
+            ) : guide === 'Security' ? (
+              <Security help={() => show('Help')} />
+            ) : guide === 'How it works' ? (
+              <Tour />
+            ) : guide === 'Cookies' ? (
+              <CookieChoice settings={() => show('Settings')} privacy={() => show('Privacy')} />
+            ) : guide === 'Settings' ? (
               <>
-                <h1>Documentation</h1>
-                <Documentation />
+                <Preferences
+                  adminAccess={initial?.adminAccess}
+                  avatar={data?.avatar}
+                  day={[day, setTheme]}
+                  plain={plain}
+                  motion={motion}
+                  compact={compact}
+                  dates={dates}
+                  reduced={reduced}
+                  name={access ? undefined : name}
+                  rename={(next) => {
+                    rename(next);
+                    queue.reload();
+                  }}
+                  privateName={[
+                    !(pendingShare ?? data?.visible),
+                    (next) => void action('/waitlist/visibility', { visible: !next }),
+                  ]}
+                  busy={busy}
+                />
+                {error && <ErrorNotice message={error} />}
               </>
             ) : (
-              <>
-                <h1>Help center</h1>
-                <Help signedIn={!!user} />
-              </>
+              <Policies section={guide} />
             )}
-          </div>
+          </article>
         ) : discover ? (
-          <Landing
-            launch={launch}
-            approved={access}
-            gated={gated}
-            show={show}
-            paused={limitMotion || !!panel}
-          />
+          <Landing launch={launch} gated={gated} show={show} paused={limitMotion || !!panel} />
         ) : scene === 'pricing' ? (
-          <Pricing />
+          <Pricing waiting={!!user && !access} />
         ) : (
           <section
             className={
@@ -306,13 +358,11 @@ export default function Waitlist({
         )}
       </main>
       <footer>
-        <CookieNotice policy={() => setPanel('Cookies')} />
+        <CookieNotice policy={() => show('Cookies')} />
         <div className="sky-links">
-          <button aria-haspopup="dialog" onClick={() => setPanel('Cookies')}>
-            Cookies
-          </button>
+          <button onClick={() => show('Cookies')}>Cookies</button>
           {(Object.keys(policyTitles) as (keyof typeof policyTitles)[]).map((key) => (
-            <button key={key} onClick={() => setPanel(key)}>
+            <button key={key} onClick={() => show(key)}>
               {policyTitles[key]}
             </button>
           ))}
@@ -323,14 +373,7 @@ export default function Waitlist({
         <Modal
           scrollBody
           key={panel}
-          wide={panel === 'Blog' || panel === 'How it works'}
-          title={
-            panel === 'Cookies'
-              ? 'Cookie Policy'
-              : panel in policyTitles
-                ? policyTitles[panel as keyof typeof policyTitles]
-                : panel
-          }
+          title={panel}
           close={() => {
             setPanel(null);
             setError('');
@@ -339,81 +382,10 @@ export default function Waitlist({
           {panel === 'A holiday avatar for your spot' ? (
             <HolidayGift
               member={!!user}
-              settings={() => (access ? navigate('/settings') : setPanel('Settings'))}
+              settings={() => (access ? navigate('/settings') : show('Settings'))}
             />
-          ) : panel === 'Community' ? (
-            <div className="policy-copy">
-              <div className="help-links">
-                <SocialLinks />
-              </div>
-            </div>
-          ) : panel === 'Waitlist activity' ? (
-            <Activity reduced={limitMotion} />
-          ) : panel === 'What’s new' ? (
-            <div className="policy-copy">
-              <h3>Beta waitlist</h3>
-              <p>
-                Choose a public name or hide it on the roster. You can change your avatar and
-                privacy choice in Settings.
-              </p>
-              <h3>Inside the workspace</h3>
-              <p>
-                The new preview lets you switch between pages, test a phone layout and inspect the
-                files for a single conversation.
-              </p>
-            </div>
-          ) : panel === 'About' ? (
-            <div className="policy-copy">
-              <p>
-                Runly is a workspace for turning a conversation into a working site or app. A
-                project holds the brief and shared files. Each chat keeps its own drafts, so you can
-                try a different direction without replacing the original.
-              </p>
-            </div>
-          ) : panel === 'Careers' ? (
-            <div className="policy-copy">
-              <p>There are no openings listed here. Follow Runly for hiring updates.</p>
-              <div className="help-links">
-                <SocialLinks />
-              </div>
-            </div>
-          ) : panel === 'Blog' ? (
-            <Blog />
-          ) : panel === 'Security' ? (
-            <Security help={() => show('Help')} />
-          ) : panel === 'How it works' ? (
-            <Tour />
-          ) : panel === 'Cookies' ? (
-            <CookieChoice
-              settings={() => setPanel('Settings')}
-              privacy={() => setPanel('Privacy')}
-            />
-          ) : panel === 'Settings' ? (
-            <>
-              <Preferences
-                adminAccess={initial?.adminAccess}
-                avatar={data?.avatar}
-                day={[day, setTheme]}
-                plain={plain}
-                motion={motion}
-                compact={compact}
-                dates={dates}
-                reduced={reduced}
-                name={access ? undefined : name}
-                rename={(next) => {
-                  rename(next);
-                  queue.reload();
-                }}
-                privateName={[
-                  !(pendingShare ?? data?.visible),
-                  (next) => void action('/waitlist/visibility', { visible: !next }),
-                ]}
-                busy={busy}
-              />
-              {error && <ErrorNotice message={error} />}
-            </>
           ) : (
-            <Policies section={panel} />
+            <Activity reduced={limitMotion} />
           )}
         </Modal>
       )}

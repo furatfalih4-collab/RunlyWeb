@@ -95,36 +95,8 @@
   height: 60px;
   font-weight: 520;
 }
-.runly-app .app-quick {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex-shrink: 0;
-  color: var(--text);
-}
-.app-quick a {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-  padding-inline: 6px;
-}
-.app-quick .theme-button {
-  width: 44px;
-  height: 44px;
-  color: inherit;
-}
-.app-quick a:hover {
-  text-decoration: underline;
-  text-underline-offset: 4px;
-}
 .runly-app .app-content > .new-chat-page {
-  min-height: calc(100dvh - 60px);
-}
-.new-chat-center > .mark {
-  display: block;
-  width: 52px;
-  height: 52px;
-  margin: 0 auto 25px;
+  min-height: 100dvh;
 }
 .runly-app .new-chat-center h1 {
   margin-bottom: 32px;
@@ -247,9 +219,7 @@
     padding-inline: 12px;
     gap: 6px;
   }
-  .runly-app .app-quick {
-    gap: 0;
-  }
+
   .app-topbar > div {
     min-width: 0;
   }
@@ -340,36 +310,6 @@
   margin-top: 8px;
   min-height: 56px;
   padding: 10px 66px 10px 12px;
-}
-.app-sidebar .side-feedback:after {
-  content: '';
-  position: absolute;
-  z-index: -1;
-  inset: 0 0 0 auto;
-  width: 58px;
-  background: linear-gradient(50deg, #b394ed, #ee569d 60%, #ff804c);
-  border-radius: 12px;
-  mask:
-    radial-gradient(ellipse 72% 39% at 94% 0, #000 98%, transparent),
-    radial-gradient(ellipse 98% 40% at 100% 48%, #000 98%, transparent),
-    radial-gradient(ellipse 75% 40% at 97% 95%, #000 98%, transparent);
-  transition: width 0.32s var(--ease);
-}
-.app-sidebar .side-feedback:hover:after {
-  width: 65px;
-}
-.app-sidebar .side-feedback span {
-  font-size: 11.5px;
-}
-.runly-app .app-sidebar .side-feedback .mark {
-  margin-right: 2px;
-  width: 20px;
-  height: 20px;
-  filter: brightness(0);
-  transition: transform 0.32s var(--ease);
-}
-.app-sidebar .side-feedback:hover .mark {
-  transform: rotate(-10deg);
 }
 @media (min-width: 761px) {
   .compact .app-sidebar .side-feedback {

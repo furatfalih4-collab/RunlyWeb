@@ -4,7 +4,7 @@
   flex-wrap: wrap;
   margin: 0 0 28px;
   padding: 6px;
-  border: 1px solid var(--line);
+  border: none;
   border-radius: 16px;
   background: var(--bg);
 }
@@ -17,12 +17,11 @@
 }
 .admin-nav button[aria-pressed='false']:hover {
   color: var(--text);
-  text-decoration: underline;
-  text-underline-offset: 4px;
+  background: var(--hover);
 }
 .admin-nav button[aria-pressed='true'] {
-  background: var(--button);
-  color: var(--button-text);
+  background: var(--app-selected);
+  color: var(--focus);
 }
 .admin-section h2 {
   font-size: 20px;
@@ -105,12 +104,15 @@
   ) {
   padding: clamp(14px, 2cqw, 22px);
   min-width: 0;
-  border: 1px solid var(--line);
+  border: 0;
+  box-shadow: var(--lift);
   border-radius: 16px;
   background: var(--surface);
 }
 .operations-page .operations-metrics {
   gap: 12px;
+  background: transparent;
+  box-shadow: none;
   margin: 0 0 16px;
   padding: 0;
   border: 0;

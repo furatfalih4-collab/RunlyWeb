@@ -1,3 +1,5 @@
+import { NetworkIcon } from './NetworkIcon';
+import { Blocks, CircleCheck, Image, MessageCircle, Puzzle } from 'lucide-react';
 import { detectMode } from '../../shared/intent';
 import { Field } from '../design/Field';
 import { Choice, modes } from '../design/Choice';
@@ -589,11 +591,30 @@ function NewComposer({ projects }: { projects: any[] }) {
     </div>
   );
 }
+type Account = {
+  id: string;
+  provider: string;
+  account_name: string;
+  scopes: string;
+  status: string;
+  expires_at: number | null;
+};
+type Provider = { id: string; name: string; note: string; available: boolean };
+const renewal = (a: Account) =>
+  a.status === 'reconnect' || !!(a.expires_at && a.expires_at < Date.now());
+const categories = [
+  ['All connectors', Blocks],
+  ['Enabled', CircleCheck],
+  ['Social posts', MessageCircle],
+  ['Photos & video', Image],
+] as const;
 function Connections({ schedule }: { schedule: boolean }) {
   const [data, setData] = useState<any>(null),
     [error, setError] = useState(''),
     [busy, setBusy] = useState(false),
     [draft, setDraft] = useState(false),
+    [query, setQuery] = useState(''),
+    [category, select] = useState<string>('All connectors'),
     [params] = useSearchParams();
   const { notify } = useApp();
   const load = useCallback(
@@ -620,6 +641,23 @@ function Connections({ schedule }: { schedule: boolean }) {
       setBusy(false);
     }
   }
+  const providers: Provider[] = data?.providers ?? [];
+  const accounts: Account[] = data?.accounts ?? [];
+  const enabled = new Set(accounts.filter((a) => !renewal(a)).map((a) => a.provider));
+  const visible = providers.filter((p) => {
+    const media = p.id === 'instagram' || p.id === 'youtube';
+    const group =
+      category === 'Enabled'
+        ? enabled.has(p.id)
+        : category === 'All connectors' || (category === 'Photos & video' ? media : !media);
+    return (
+      group &&
+      [p.name, p.note, ...accounts.filter((a) => a.provider === p.id).map((a) => a.account_name)]
+        .join(' ')
+        .toLowerCase()
+        .includes(query.trim().toLowerCase())
+    );
+  });
   return (
     <div className="hub-page connections-page">
       <header className="hub-heading">
@@ -649,86 +687,130 @@ function Connections({ schedule }: { schedule: boolean }) {
           Manage connected accounts
         </Link>
       ) : (
-        <div className="connection-notice">
-          <Link2 />
-          <p>
-            Authorization happens on the account’s official website. Runly stores access tokens on
-            the server. You can disconnect at any time.
-          </p>
-        </div>
+        <label className="catalog-search">
+          <Search />
+          <input
+            type="search"
+            placeholder="Search connectors"
+            aria-label="Search connectors"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+          />
+        </label>
       )}
       {!data ? (
-        <Loading />
+        !error && <Loading />
       ) : (
         <>
           {!schedule && (
-            <div className="connection-grid">
-              {data.providers.map((p: any) => {
-                const accounts = data.accounts.filter((a: any) => a.provider === p.id);
-                return (
-                  <article className="connection-card" key={p.id}>
-                    <div className="connection-letter">
-                      {p.name === 'YouTube'
-                        ? 'YT'
-                        : p.name === 'LinkedIn'
-                          ? 'in'
-                          : p.name.charAt(0)}
-                    </div>
-                    <h2>{p.name}</h2>
-                    <p>{p.note}</p>
-                    {accounts.map((a: any) => (
-                      <div className="connected-account" key={a.id}>
-                        <strong>{a.account_name}</strong>
-                        <span>
-                          {a.status === 'reconnect' || (a.expires_at && a.expires_at < Date.now())
-                            ? 'Renewal required'
-                            : 'Connected'}
-                        </span>
-                        <details>
-                          <summary>Permissions</summary>
-                          <p>{a.scopes.split(/[ ,]+/).join(', ')}</p>
-                        </details>
-                        <button
-                          className="text-button"
-                          disabled={busy}
-                          onClick={() => {
-                            if (
-                              window.confirm(
-                                'Disconnect ' +
-                                  a.account_name +
-                                  '? Scheduled posts will return to drafts.',
-                              )
-                            )
-                              void act(async () => {
-                                const r = await api('/connections/' + a.id, { method: 'DELETE' });
-                                notify(r.message);
-                              });
-                          }}
+            <div className="catalog">
+              <nav aria-label="Filter connectors">
+                {categories.map(([name, Icon]) => (
+                  <button key={name} aria-pressed={name === category} onClick={() => select(name)}>
+                    <Icon />
+                    {name}
+                    {name === 'Enabled' && <span>{enabled.size}</span>}
+                  </button>
+                ))}
+                <Link to="/plugins">
+                  <Puzzle />
+                  Plugins
+                </Link>
+              </nav>
+              <div>
+                <div className="connection-grid">
+                  {visible.map((p) => {
+                    const linked = accounts.filter((a) => a.provider === p.id);
+                    return (
+                      <article className="connection-card" key={p.id}>
+                        <div
+                          className="network-icon"
+                          data-network={p.id}
+                          data-enabled={enabled.has(p.id)}
                         >
-                          Disconnect
-                        </button>
-                      </div>
-                    ))}
-                    {p.available ? (
+                          <NetworkIcon name={p.id} />
+                        </div>
+                        <div>
+                          <h2>{p.name}</h2>
+                          <p>{p.note}</p>
+                        </div>
+                        {linked.map((a) => (
+                          <div className="connected-account" key={a.id}>
+                            <strong>{a.account_name}</strong>
+                            <span>{renewal(a) ? 'Renewal required' : 'Connected'}</span>
+                            <details>
+                              <summary>Permissions</summary>
+                              <p>{a.scopes.split(/[ ,]+/).join(', ')}</p>
+                            </details>
+                            <button
+                              className="text-button"
+                              disabled={busy}
+                              onClick={() => {
+                                if (
+                                  window.confirm(
+                                    'Disconnect ' +
+                                      a.account_name +
+                                      '? Scheduled posts will return to drafts.',
+                                  )
+                                )
+                                  void act(async () => {
+                                    const r = await api('/connections/' + a.id, {
+                                      method: 'DELETE',
+                                    });
+                                    notify(r.message);
+                                  });
+                              }}
+                            >
+                              Disconnect
+                            </button>
+                          </div>
+                        ))}
+                        {p.available ? (
+                          <button
+                            className="button"
+                            disabled={busy}
+                            onClick={() =>
+                              void act(async () => {
+                                const r = await post('/connections/' + p.id + '/authorize');
+                                window.location.assign(r.url);
+                              })
+                            }
+                          >
+                            <ExternalLink />
+                            {linked.length ? 'Reconnect' : 'Connect ' + p.name}
+                          </button>
+                        ) : (
+                          <span className="connection-unavailable">Not configured</span>
+                        )}
+                      </article>
+                    );
+                  })}
+                  {!visible.length && (
+                    <div className="catalog-empty" role="status">
+                      <p>
+                        {category === 'Enabled' && !enabled.size
+                          ? 'No connected accounts yet.'
+                          : 'No matching connectors.'}
+                      </p>
                       <button
                         className="button"
-                        disabled={busy}
-                        onClick={() =>
-                          void act(async () => {
-                            const r = await post('/connections/' + p.id + '/authorize');
-                            window.location.assign(r.url);
-                          })
-                        }
+                        onClick={() => {
+                          select('All connectors');
+                          setQuery('');
+                        }}
                       >
-                        <ExternalLink />
-                        {accounts.length ? 'Reconnect' : 'Connect ' + p.name}
+                        Show all connectors
                       </button>
-                    ) : (
-                      <span className="connection-unavailable">Unavailable on this instance</span>
-                    )}
-                  </article>
-                );
-              })}
+                    </div>
+                  )}
+                </div>
+                <p className="catalog-note">
+                  Authorize access on the provider’s website. Runly stores tokens on the server. You
+                  can disconnect at any time.
+                  {providers.some((p) => !p.available) &&
+                    ' An administrator must configure unavailable providers first.'}
+                </p>
+              </div>
             </div>
           )}
           <section className="content-desk" aria-labelledby="content-desk-title">

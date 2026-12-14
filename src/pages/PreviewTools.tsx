@@ -20,7 +20,6 @@ import {
   Pause,
   Play,
 } from 'lucide-react';
-import { Mark } from '../components';
 
 const modes = [
   ['preview', 'Preview', Globe],
@@ -258,7 +257,6 @@ export function PreviewTips() {
   }, [slide, paused]);
   return (
     <div className="preview-tips">
-      <Mark />
       <section>
         <div key={slide}>
           <h3>{tips[slide][0]}</h3>

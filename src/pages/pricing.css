@@ -46,9 +46,8 @@
 .night .sky-columns strong {
   margin-bottom: 2px;
 }
-.night .sky-columns button[aria-pressed='true'] {
+.night .sky-columns a[data-preview='true'] {
   background: var(--raised);
-  box-shadow: inset 2px 0 var(--secondary);
 }
 .night .sky-detail {
   background: color-mix(in srgb, var(--sheet), #779bd2 13%);
@@ -71,17 +70,6 @@
   padding: 16px 0;
   font-size: 19px;
   font-weight: 540;
-}
-@media (prefers-reduced-motion: no-preference) {
-  .night[data-reduce='false'] .sky-menu {
-    animation: reveal-menu 0.24s var(--ease) both;
-  }
-  @keyframes reveal-menu {
-    from {
-      opacity: 0;
-      transform: translateY(-5px) scale(0.992);
-    }
-  }
 }
 @media (min-width: 761px) and (max-width: 1230px) {
   .night.discovery .night-bar {
@@ -146,17 +134,6 @@
   letter-spacing: -0.018em;
   isolation: isolate;
   position: relative;
-}
-.plan-page:before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  z-index: -1;
-  background:
-    radial-gradient(circle at 9% 24%, white 2px, #7490d43d 3px, transparent 6px),
-    radial-gradient(circle at 65% 3%, white 2px, #7392d52e 4px, transparent 7px),
-    radial-gradient(circle at 85% 21%, white 2px, #8aa0d747 3px, transparent 6px);
 }
 .plan-intro {
   text-align: center;
@@ -387,8 +364,8 @@ article:not(:first-child) > .plan-amount strong {
   display: grid;
   place-items: center;
   width: 100%;
-  min-height: 50px;
-  border-radius: 7px;
+  min-height: 48px;
+  border-radius: 12px;
   background: #fffffffa;
   color: #191a23;
   box-shadow: 0 6px 18px #121a4314;
@@ -415,62 +392,7 @@ article:not(:first-child) > .plan-amount strong {
   color: var(--secondary);
   margin: 30px auto 0;
 }
-.blueprint {
-  position: absolute;
-  inset: auto 0 -6px auto;
-  width: 96%;
-  height: 188px;
-  pointer-events: none;
-  z-index: -1;
-
-  transition: translate 0.6s var(--ease);
-}
-.blueprint > div {
-  position: absolute;
-  inset: 52px 0 auto 22%;
-  height: 172px;
-  border-radius: 14px;
-  transform: translateY(10px);
-  background: #25283bac;
-  box-shadow: 0 10px 22px #10163766;
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-  padding: 16px;
-  flex-wrap: wrap;
-}
-.blueprint > div:nth-child(2) {
-  top: -14px;
-  background: #9ab6fa23;
-  border: 2px dashed #c7e1ff;
-  box-shadow:
-    0 0 12px #a6d1ff88,
-    inset 0 1px 12px #9cc5ff77;
-  align-items: center;
-  align-content: flex-start;
-}
-.blueprint i {
-  width: 40%;
-  height: 52px;
-  background: linear-gradient(120deg, #7e89b5, #45496c);
-  border-radius: 8px;
-}
-.blueprint svg {
-  width: 22px;
-  height: 22px;
-}
-.blueprint > svg {
-  position: absolute;
-  top: 31%;
-  right: 14%;
-  width: 34px;
-  height: 34px;
-  filter: drop-shadow(0 3px 6px #141926aa);
-}
 @media (prefers-reduced-motion: no-preference) {
-  .night[data-reduce='false'] article:hover .blueprint {
-    translate: 0 -8px;
-  }
   .night[data-reduce='false'] .plan-amount {
     animation: price-enter 0.25s var(--ease);
   }
@@ -528,13 +450,6 @@ article:not(:first-child) > .plan-amount strong {
   .period small {
     font-size: 11px;
     padding: 2px 4px;
-  }
-  .blueprint {
-    height: 140px;
-    width: 80%;
-  }
-  .plan-lineup article:last-child {
-    min-height: 420px;
   }
 }
 @media (max-width: 400px) {

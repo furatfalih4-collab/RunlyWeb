@@ -1,3 +1,4 @@
+import { Loading } from '../components';
 import { Field } from '../design/Field';
 import { useEffect, useState, type FormEvent } from 'react';
 import { api, post } from '../api';
@@ -182,11 +183,7 @@ export default function Feedback() {
             </>
           )}
           <div aria-busy={loading}>
-            {loading && (
-              <p className="feedback-message" role="status">
-                Loading feedback…
-              </p>
-            )}
+            {loading && <Loading />}
             {!loading && !boardError && !items.length && (
               <p className="feedback-message">
                 {query || category

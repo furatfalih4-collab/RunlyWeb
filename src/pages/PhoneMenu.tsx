@@ -5,7 +5,8 @@ import { Link } from 'react-router-dom';
 import { ChevronRight } from 'lucide-react';
 import { gsap } from 'gsap';
 import { Mark } from '../components';
-import { examples, solutions, type Guide } from './WaitlistSky';
+import { featurePath } from './guideRoutes';
+import { examples, solutions, type Guide } from './guideRoutes';
 import './phone-menu.css';
 
 const small = '(max-width: 760px)';
@@ -100,8 +101,13 @@ export function PhoneMenu({ avatar, access, show, signedIn, busy, reduced, logou
   function actions(bottom = false) {
     if (access)
       return (
-        <Link className="phone-primary" to="/workspace" onClick={() => close()}>
-          {avatar && <SkyAvatar avatar={avatar} />}Workspace
+        <Link
+          className="phone-primary"
+          to="/workspace"
+          aria-label="Back to chats"
+          onClick={() => close()}
+        >
+          {avatar && <SkyAvatar avatar={avatar} />}Back to chats
         </Link>
       );
     if (signedIn)
@@ -170,62 +176,54 @@ export function PhoneMenu({ avatar, access, show, signedIn, busy, reduced, logou
             </div>
           </div>
           <div className="phone-scroll">
-            {access && (
-              <>
-                {['Product', 'Solutions', 'Resources'].map((label) => {
-                  const expanded = section === label;
-                  return (
-                    <section className="phone-row" key={label}>
-                      <button
-                        onClick={() => expand(expanded ? undefined : label)}
-                        aria-controls={'sub-' + label}
-                        aria-expanded={expanded}
-                      >
-                        {label}
-                        <ChevronRight />
-                      </button>
-                      <div className="phone-sub" id={'sub-' + label} inert={!expanded}>
-                        <div>
-                          {label !== 'Resources'
-                            ? (label === 'Product' ? examples : solutions).map(
-                                ([title, , text]) => (
-                                  <details key={title}>
-                                    <summary>{title}</summary>
-                                    <p>{text}</p>
-                                  </details>
-                                ),
-                              )
-                            : (
-                                [
-                                  'How it works',
-                                  'Documentation',
-                                  'Blog',
-                                  'What’s new',
-                                  'About',
-                                  'Careers',
-                                  'Cookies',
-                                ] as const
-                              ).map((item) => (
-                                <button key={item} onClick={() => visit(item)}>
-                                  {item}
-                                </button>
-                              ))}
-                        </div>
+            <>
+              {['Product', 'Solutions', 'Resources'].map((label) => {
+                const expanded = section === label;
+                return (
+                  <section className="phone-row" key={label}>
+                    <button
+                      onClick={() => expand(expanded ? undefined : label)}
+                      aria-controls={'sub-' + label}
+                      aria-expanded={expanded}
+                    >
+                      {label}
+                      <ChevronRight />
+                    </button>
+                    <div className="phone-sub" id={'sub-' + label} inert={!expanded}>
+                      <div>
+                        {label !== 'Resources'
+                          ? (label === 'Product' ? examples : solutions).map(([title]) => (
+                              <Link key={title} to={featurePath(title)} onClick={() => close()}>
+                                {title}
+                              </Link>
+                            ))
+                          : (
+                              [
+                                'How it works',
+                                'Documentation',
+                                'Blog',
+                                'What’s new',
+                                'About',
+                                'Careers',
+                                'Cookies',
+                              ] as const
+                            ).map((item) => (
+                              <button key={item} onClick={() => visit(item)}>
+                                {item}
+                              </button>
+                            ))}
                       </div>
-                    </section>
-                  );
-                })}
-                <div className="phone-row">
-                  <Link to="/pricing" onClick={() => close()}>
-                    Pricing
-                  </Link>
-                </div>
-              </>
-            )}
-            {(access
-              ? (['Community', 'Help', 'Security', 'Settings'] as const)
-              : (['Help', 'Settings', 'Cookies'] as const)
-            ).map((label) => (
+                    </div>
+                  </section>
+                );
+              })}
+              <div className="phone-row">
+                <Link to="/pricing" onClick={() => close()}>
+                  Pricing
+                </Link>
+              </div>
+            </>
+            {(['Community', 'Help', 'Security', 'Settings'] as const).map((label) => (
               <div className="phone-row" key={label}>
                 <button onClick={() => visit(label)}>{label}</button>
               </div>

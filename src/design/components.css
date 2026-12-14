@@ -119,38 +119,6 @@ label {
   font-size: 12px;
   max-width: 320px;
 }
-.loading {
-  min-height: 160px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 12px;
-  font-size: 11px;
-  color: var(--muted);
-}
-.loading-glyph {
-  width: 22px;
-  height: 20px;
-  display: flex;
-  align-items: center;
-  gap: 3px;
-}
-.loading-glyph i {
-  display: block;
-  width: 3px;
-  background: currentColor;
-  height: 12px;
-  animation: ink-sequence 1.4s ease-in-out infinite;
-  transform-origin: 50% 50%;
-}
-.loading-glyph i:nth-child(2) {
-  height: 20px;
-  animation-delay: 0.15s;
-}
-.loading-glyph i:nth-child(3) {
-  height: 15px;
-  animation-delay: 0.3s;
-}
 .loading-stroke {
   display: block;
   width: 12px;

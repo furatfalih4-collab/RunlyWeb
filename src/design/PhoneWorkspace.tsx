@@ -5,7 +5,7 @@ import {
   House,
   LayoutGrid,
   MessagesSquare,
-  ChevronsUpDown,
+  Menu,
   CreditCard,
   Settings2,
   Zap,
@@ -15,7 +15,6 @@ import {
   Puzzle,
   Sun,
   Moon,
-  Compass,
   Search,
   ListFilter,
   X,
@@ -37,7 +36,7 @@ export function PhoneBar({
 }) {
   const { user, config } = useApp();
   const { pathname } = useLocation();
-  const [sheet, setSheet] = useState<'account' | 'workspace'>();
+  const [sheet, setSheet] = useState<'account'>();
   useEffect(() => setSheet(undefined), [pathname]);
   const home = pathname === '/workspace';
   const initial = user.avatar ? <SkyAvatar avatar={user.avatar} /> : name.charAt(0).toUpperCase();
@@ -45,10 +44,11 @@ export function PhoneBar({
     <>
       {home && (
         <header className="phone-mast">
-          <button aria-label="Workspace menu" onClick={() => setSheet('workspace')}>
-            <b>{initial}</b>
-            <span>{name}’s Runly</span>
-            <ChevronsUpDown />
+          <button
+            aria-label="Open navigation"
+            onClick={() => window.dispatchEvent(new Event('runly:nav'))}
+          >
+            <Menu />
           </button>
           <button aria-label="Account menu" onClick={() => setSheet('account')}>
             {initial}
@@ -60,7 +60,7 @@ export function PhoneBar({
         aria-label="Main navigation"
         style={{ '--at': home ? 0 : pathname === '/projects' ? 1 : 2 } as React.CSSProperties}
       >
-        <NavLink to="/workspace" aria-label="Home">
+        <NavLink to="/workspace" aria-label="New chat">
           <House />
         </NavLink>
         <NavLink to="/projects" aria-label="Projects">
@@ -71,80 +71,62 @@ export function PhoneBar({
         </NavLink>
       </nav>
       {sheet && (
-        <Modal
-          title={sheet === 'workspace' ? name + '’s Runly' : name}
-          close={() => setSheet(undefined)}
-        >
+        <Modal title={name} close={() => setSheet(undefined)}>
           <nav className="phone-sheet">
-            {sheet === 'account' ? (
-              <>
-                <p>{user.email}</p>
-                <Link to="/settings">
-                  <Settings2 />
-                  Account settings
-                </Link>
-                <Link to="/connect">
-                  <Workflow />
-                  Connectors
-                </Link>
-                <Link to="/plugins">
-                  <Puzzle />
-                  Plugins
-                </Link>
-                <Link to="/automations">
-                  <Clock3 />
-                  Automations
-                </Link>
-                <Link to="/pricing">
-                  <Zap />
-                  Pricing
-                </Link>
-                <Link to="/docs">Documentation</Link>
-                <Link to="/help">Help center</Link>
-                <Link to="/feedback">
-                  <MessagesSquare />
-                  Feedback
-                </Link>
-                <button onClick={() => change(theme === 'dark' ? 'light' : 'dark')}>
-                  {theme === 'dark' ? <Sun /> : <Moon />}
-                  {theme === 'dark' ? 'Light appearance' : 'Dark appearance'}
-                </button>
-                {user.role === 'admin' && (
-                  <Link to="/admin">
-                    <ShieldCheck />
-                    Admin dashboard
-                  </Link>
-                )}
-                <SignOut />
-              </>
-            ) : (
-              <>
-                <Link to="/usage">
-                  <CreditCard />
-                  {config.plan?.name} · Usage & billing
-                </Link>
-                <Link to="/projects">
-                  <LayoutGrid />
-                  Projects
-                </Link>
-                <Link to="/templates">
-                  <LayoutTemplate />
-                  Starting points
-                </Link>
-                <Link to="/studio">
-                  <Clapperboard />
-                  Creative studio
-                </Link>
-                <Link to="/discover">
-                  <Compass />
-                  Explore Runly
-                </Link>
-                <Link to="/settings">
-                  <Settings2 />
-                  Workspace settings
-                </Link>
-              </>
+            <p>{user.email}</p>
+            <Link to="/settings">
+              <Settings2 />
+              Account settings
+            </Link>
+            <Link to="/connect">
+              <Workflow />
+              Connectors
+            </Link>
+            <Link to="/plugins">
+              <Puzzle />
+              Plugins
+            </Link>
+            <Link to="/automations">
+              <Clock3 />
+              Automations
+            </Link>
+            <Link to="/pricing">
+              <Zap />
+              Pricing
+            </Link>
+            <Link to="/docs">Documentation</Link>
+            <Link to="/help">Help center</Link>
+            <Link to="/feedback">
+              <MessagesSquare />
+              Feedback
+            </Link>
+            <button onClick={() => change(theme === 'dark' ? 'light' : 'dark')}>
+              {theme === 'dark' ? <Sun /> : <Moon />}
+              {theme === 'dark' ? 'Light appearance' : 'Dark appearance'}
+            </button>
+            {user.role === 'admin' && (
+              <Link to="/admin">
+                <ShieldCheck />
+                Admin dashboard
+              </Link>
             )}
+            <Link to="/usage">
+              <CreditCard />
+              {config.plan?.name} · Usage & billing
+            </Link>
+            <Link to="/projects">
+              <LayoutGrid />
+              Projects
+            </Link>
+            <Link to="/templates">
+              <LayoutTemplate />
+              Starting points
+            </Link>
+            <Link to="/studio">
+              <Clapperboard />
+              Creative studio
+            </Link>
+            <SignOut />
           </nav>
         </Modal>
       )}
