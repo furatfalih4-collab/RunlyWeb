@@ -102,7 +102,7 @@ export function Management({ section, grant }: { section: string; grant: (a: Acc
               <button className="button small" onClick={() => edit(u)}>
                 Manage
               </button>
-              <button className="button small" onClick={() => grant(u)}>
+              <button className="button small credit-action" onClick={() => grant(u)}>
                 Grant credits
               </button>
             </li>

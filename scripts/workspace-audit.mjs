@@ -135,7 +135,6 @@ try {
     await page.getByRole('dialog').waitFor();
     await page.keyboard.press('Escape');
     await dock.getByLabel('Chats').click();
-    await button('Find Chats').click();
     await page.getByRole('searchbox').fill('journal');
     const row = page.locator('.hub-item a').first();
     await row.click();
@@ -309,8 +308,15 @@ try {
     await page.keyboard.press('Escape');
     assert.equal(await page.locator('.phone-dock').count(), 0);
     await button('Collapse navigation').click();
-    await button('Expand navigation').hover();
+    const expand = button('Expand navigation');
+    await expand.hover();
+    assert.equal(await expand.getAttribute('aria-expanded'), 'false');
+    await expand.click();
     await page.locator('.app-sidebar').waitFor();
+    assert.equal(
+      await button('Collapse navigation').evaluate((el) => el === document.activeElement),
+      true,
+    );
     await page.locator('.profile-menu summary').click();
     await shot('drawer-new');
     await button('Sign out').click();
@@ -353,7 +359,6 @@ try {
     await button('Save profile').click();
     await page.getByText('Profile saved').waitFor();
     await page.reload();
-    await button('Expand navigation').click();
     await page.locator('.profile-menu [data-avatar=evergreen] svg').waitFor();
     await shot('avatar-saved');
     assert.equal(await button('evergreen').getAttribute('aria-pressed'), 'true');

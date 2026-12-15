@@ -6,26 +6,24 @@ import './atmosphere.css';
 export const savedTheme = () =>
   localStorage.getItem('runly-theme') ||
   (localStorage.getItem('runly-sky') === 'night' ? 'dark' : 'light');
-export function Atmosphere({ theme }: { theme: string }) {
-  if (localStorage.getItem('runly-plain') === 'yes') return null;
-  return (
-    <Sky
-      day={theme === 'light'}
-      paused={
-        localStorage.getItem('runly-sky-motion') === 'no' ||
-        localStorage.getItem('runly-reduce-motion') === 'yes'
-      }
-    />
-  );
+export function Atmosphere({
+  theme,
+  plain,
+  paused,
+}: {
+  theme: string;
+  plain: boolean;
+  paused: boolean;
+}) {
+  return plain ? null : <Sky day={theme === 'light'} paused={paused} />;
 }
 
 // Scope animations to newly mounted surfaces. Text entry and streamed updates never replay a route transition.
-export function useSurfaceMotion(path: string) {
+export function useSurfaceMotion(path: string, reduced: boolean) {
   const host = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const el = host.current;
-    if (path.startsWith('/chat/') || !el || localStorage.getItem('runly-reduce-motion') === 'yes')
-      return;
+    if (path.startsWith('/chat/') || !el || reduced) return;
     const mm = gsap.matchMedia();
     mm.add('(prefers-reduced-motion: no-preference)', () => {
       const section = el.querySelector('main');
@@ -41,9 +39,9 @@ export function useSurfaceMotion(path: string) {
         );
         if (groups.length)
           motion = gsap.from(groups, {
-            y: 7,
-            opacity: 0,
-            duration: 0.34,
+            y: 5,
+            opacity: 0.92,
+            duration: 0.26,
             ease: 'power3.out',
             stagger: { amount: 0.08 },
             clearProps: 'transform,opacity',
@@ -60,6 +58,6 @@ export function useSurfaceMotion(path: string) {
       };
     });
     return () => mm.revert();
-  }, [path]);
+  }, [path, reduced]);
   return host;
 }

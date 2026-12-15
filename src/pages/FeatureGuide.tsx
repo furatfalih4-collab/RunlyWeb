@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight } from 'lucide-react';
+import { ArrowRight, ClipboardCheck, ListChecks, SquarePen } from 'lucide-react';
 import { examples, solutions, featurePath, guidePaths, type Feature } from './guideRoutes';
 import type { Launch } from './Landing';
 
@@ -17,15 +17,26 @@ export function FeatureGuide({
   const [brief, setBrief] = useState(example);
   return (
     <div className="feature-guide">
-      <p>{summary}</p>
-      <section>
-        <h2>Start with a brief</h2>
-        <p>{first}</p>
-      </section>
-      <section>
-        <h2>Check the result</h2>
-        <p>{test}</p>
-      </section>
+      <p className="feature-summary">{summary}</p>
+      <div className="feature-steps">
+        <section>
+          <span className="guide-icon">
+            <ListChecks />
+          </span>
+          <h2>Plan the first version</h2>
+          <p>{first}</p>
+        </section>
+        <section>
+          <span className="guide-icon">
+            <ClipboardCheck />
+          </span>
+          <h2>Check the result</h2>
+          <p>{test}</p>
+        </section>
+        <Link className="feature-docs" to="/docs?topic=check-a-build">
+          How to review a build <ArrowRight />
+        </Link>
+      </div>
       <form
         onSubmit={(e) => {
           e.preventDefault();
@@ -33,6 +44,9 @@ export function FeatureGuide({
             void launch.start(brief, name === 'Automations' ? 'automation' : 'app');
         }}
       >
+        <span className="guide-icon">
+          <SquarePen />
+        </span>
         <label>
           Try this brief
           <textarea

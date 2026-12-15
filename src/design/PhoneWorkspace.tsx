@@ -15,9 +15,6 @@ import {
   Puzzle,
   Sun,
   Moon,
-  Search,
-  ListFilter,
-  X,
   Clapperboard,
   LayoutTemplate,
 } from 'lucide-react';
@@ -42,19 +39,17 @@ export function PhoneBar({
   const initial = user.avatar ? <SkyAvatar avatar={user.avatar} /> : name.charAt(0).toUpperCase();
   return (
     <>
-      {home && (
-        <header className="phone-mast">
-          <button
-            aria-label="Open navigation"
-            onClick={() => window.dispatchEvent(new Event('runly:nav'))}
-          >
-            <Menu />
-          </button>
-          <button aria-label="Account menu" onClick={() => setSheet('account')}>
-            {initial}
-          </button>
-        </header>
-      )}
+      <header className="phone-mast">
+        <button
+          aria-label="Open navigation"
+          onClick={() => window.dispatchEvent(new Event('runly:nav'))}
+        >
+          <Menu />
+        </button>
+        <button aria-label="Account menu" onClick={() => setSheet('account')}>
+          {initial}
+        </button>
+      </header>
       <nav
         className="phone-dock"
         aria-label="Main navigation"
@@ -131,62 +126,5 @@ export function PhoneBar({
         </Modal>
       )}
     </>
-  );
-}
-
-export function ListControls({
-  name,
-  query,
-  search,
-  archived,
-  filter,
-}: {
-  name: string;
-  query: string;
-  search: (text: string) => void;
-  archived: boolean;
-  filter: (value: boolean) => void;
-}) {
-  const [open, setOpen] = useState(false);
-  return (
-    <header className="phone-list-title">
-      {open ? (
-        <input
-          type="search"
-          autoFocus
-          aria-label={'Find ' + name}
-          placeholder={'Search ' + name.toLowerCase()}
-          value={query}
-          onChange={(e) => search(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === 'Escape') {
-              setOpen(false);
-              search('');
-            }
-          }}
-        />
-      ) : (
-        <h1>
-          {archived ? 'Archived ' : ''}
-          {name}
-        </h1>
-      )}
-      <button
-        aria-label={open ? 'Close search' : 'Find ' + name}
-        onClick={() => {
-          if (open) search('');
-          setOpen(!open);
-        }}
-      >
-        {open ? <X /> : <Search />}
-      </button>
-      <button
-        aria-label={archived ? 'Show active' : 'Show archived'}
-        aria-pressed={archived}
-        onClick={() => filter(!archived)}
-      >
-        <ListFilter />
-      </button>
-    </header>
   );
 }

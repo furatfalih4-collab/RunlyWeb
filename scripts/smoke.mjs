@@ -279,7 +279,7 @@ try {
         .locator('.project-rows')
         .getByRole('link', { name: /Launch research/ })
         .waitFor();
-      assert.equal(await page.locator('.project-rows li').count(), 1);
+      await page.waitForFunction(() => document.querySelectorAll('.project-rows li').length === 1);
       await page
         .locator('.project-rows')
         .getByRole('link', { name: /Launch research/ })

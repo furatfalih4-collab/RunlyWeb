@@ -40,7 +40,6 @@ import {
 } from 'lucide-react';
 import { Agreement, SocialSignIn } from './pages/WaitlistAuth';
 import { policyVersion } from '../shared/access';
-import { gsap } from 'gsap';
 
 import { api, post } from './api';
 import { readIntent, saveIntent, clearIntent } from './intake';
@@ -60,10 +59,12 @@ import './design/studio.css';
 import { Atmosphere, savedTheme, useSurfaceMotion } from './design/Atmosphere';
 import { PhoneBar } from './design/PhoneWorkspace';
 import { ProjectIcon } from './pages/ProjectIcon';
+import { useOption } from './pages/WaitlistSettings';
 import { pageTitles } from './pages/guideRoutes';
 import Waitlist from './pages/Waitlist';
 import './design/continuity.css';
 import './design/finish.css';
+import './design/refinement.css';
 import type { Queue } from './pages/WaitlistRoster';
 const isGuest = !!document.querySelector('meta[name="runly-entry"][content="guest"]');
 const ProjectForm = lazy(() =>
@@ -91,6 +92,16 @@ type Context = {
 };
 const AppContext = createContext<Context>(null!);
 export const useApp = () => useContext(AppContext);
+type AppearanceOption = ReturnType<typeof useOption>;
+const AppearanceContext = createContext<{
+  theme: string;
+  setTheme: (theme: string) => void;
+  reduceMotion: AppearanceOption;
+  plainBackground: AppearanceOption;
+  skyMotion: AppearanceOption;
+}>(null!);
+export const useAppearance = () => useContext(AppearanceContext);
+
 function workspaceReturn(state: unknown) {
   const from = (state as { from?: unknown } | null)?.from;
   return typeof from === 'string' &&
@@ -377,38 +388,25 @@ function Shell({ children }: { children: ReactNode }) {
     [chats, setChats] = useState<any[]>([]),
     [projects, setProjects] = useState<any[]>([]),
     [theme, setTheme] = useState(() => savedTheme());
-  const surface = useSurfaceMotion(location.pathname);
+  const reduceMotion = useOption('runly-reduce-motion', false);
+  const plainBackground = useOption('runly-plain', false);
+  const skyMotion = useOption('runly-sky-motion', true);
+  const surface = useSurfaceMotion(location.pathname, reduceMotion[0]);
+
   const [creating, setCreating] = useState(false),
     [adding, setAdding] = useState(''),
-    [drawer, setDrawer] = useState(false),
     [created, setCreated] = useState('');
   const { refresh } = useApp();
   const phoneMain = ['/workspace', '/projects', '/chats'].includes(location.pathname);
   const isChat = location.pathname.startsWith('/chat/');
   const isProject = location.pathname === '/projects' || location.pathname.startsWith('/project/');
   const [narrow, setNarrow] = useState(() => matchMedia('(max-width:760px)').matches);
-  const sidebarAction = narrow
-    ? 'Close navigation'
-    : collapsed
-      ? 'Pin navigation'
-      : 'Collapse navigation';
-  const sidebar = useRef<HTMLElement>(null);
+  const sidebarAction = narrow ? 'Close navigation' : 'Collapse navigation';
+  const expandToggle = useRef<HTMLButtonElement>(null);
+  const movingFocus = useRef(false);
   useLayoutEffect(() => {
-    const el = sidebar.current;
-    if (!el || el.inert || el.closest('[data-reduce=true]')) return;
-    const media = gsap.matchMedia();
-    media.add('(prefers-reduced-motion:no-preference)', () => {
-      gsap.from(el.querySelectorAll('.side-nav a,.folder-heading'), {
-        x: -6,
-        opacity: 0,
-        duration: 0.23,
-        stagger: 0.025,
-        ease: 'power3.out',
-        clearProps: 'transform,opacity',
-      });
-    });
-    return () => media.revert();
-  }, [mobile, narrow, collapsed, drawer]);
+    if (!location.hash) window.scrollTo({ top: 0, behavior: 'instant' });
+  }, [location.pathname, location.hash]);
   const mobileTrigger = useRef<HTMLElement>(null);
   const drawerToggle = useRef<HTMLButtonElement>(null);
   const openNavigation = useCallback((trigger = document.activeElement) => {
@@ -416,9 +414,9 @@ function Shell({ children }: { children: ReactNode }) {
     setMobile(true);
   }, []);
   useLayoutEffect(() => {
-    if (mobile) drawerToggle.current?.focus();
+    if (mobile) drawerToggle.current?.focus({ preventScroll: true });
     else {
-      mobileTrigger.current?.focus();
+      mobileTrigger.current?.focus({ preventScroll: true });
       mobileTrigger.current = null;
     }
   }, [mobile]);
@@ -470,7 +468,6 @@ function Shell({ children }: { children: ReactNode }) {
   useEffect(() => {
     mobileTrigger.current = null;
     setMobile(false);
-    setDrawer(false);
     document
       .querySelectorAll<HTMLDetailsElement>('.profile-menu[open]')
       .forEach((d) => (d.open = false));
@@ -484,7 +481,6 @@ function Shell({ children }: { children: ReactNode }) {
       }
       if (e.key === 'Escape') {
         setMobile(false);
-        setDrawer(false);
       }
     };
     if (narrow) window.addEventListener('runly:nav', nav);
@@ -494,50 +490,40 @@ function Shell({ children }: { children: ReactNode }) {
       window.removeEventListener('keydown', key);
     };
   }, [navigate, narrow, openNavigation]);
-  const [floating, setFloating] = useState(false);
-  useEffect(() => {
-    if (!drawer && floating) {
-      const timer = window.setTimeout(() => setFloating(false), 240);
-      return () => window.clearTimeout(timer);
-    }
-  }, [drawer, floating]);
-  const closeTimer = useRef<number>(undefined);
-  const hold = () => window.clearTimeout(closeTimer.current);
-  function leave() {
-    hold();
-    closeTimer.current = window.setTimeout(() => {
-      if (!document.querySelector('.app-sidebar:hover,.open-drawer:hover,.choice-list:hover'))
-        setDrawer(false);
-    }, 180);
-  }
-  useEffect(() => () => window.clearTimeout(closeTimer.current), []);
+  useLayoutEffect(() => {
+    if (narrow || !movingFocus.current) return;
+    movingFocus.current = false;
+    if (collapsed) expandToggle.current?.focus({ preventScroll: true });
+    else drawerToggle.current?.focus({ preventScroll: true });
+  }, [collapsed, narrow]);
   function collapse() {
-    hold();
-    setDrawer(false);
-    setCollapsed((v) => {
-      localStorage.setItem('runly-sidebar', v ? 'open' : 'collapsed');
-      return !v;
-    });
+    movingFocus.current = true;
+    localStorage.setItem('runly-sidebar', collapsed ? 'open' : 'collapsed');
+    setCollapsed(!collapsed);
   }
   return (
     <div
       ref={surface}
       data-theme={theme}
-      data-reduce={localStorage.getItem('runly-reduce-motion') === 'yes'}
-      data-plain={localStorage.getItem('runly-plain') === 'yes'}
+      data-reduce={reduceMotion[0]}
+      data-plain={plainBackground[0]}
       data-phone={phoneMain ? location.pathname.slice(1) : undefined}
       data-home={location.pathname === '/workspace'}
       className={
         'runly-app' +
         (collapsed && !narrow ? ' tucked' : '') +
-        (floating ? ' floating' : '') +
-        (drawer ? ' drawer-open' : '') +
         (mobile ? ' nav-open' : '') +
         (isChat ? ' conversation-route' : '') +
         (isProject ? ' project-route' : '')
       }
     >
-      {(isChat || location.pathname === '/workspace') && <Atmosphere theme={theme} />}
+      {(isChat || location.pathname === '/workspace') && (
+        <Atmosphere
+          theme={theme}
+          plain={plainBackground[0]}
+          paused={!skyMotion[0] || reduceMotion[0]}
+        />
+      )}
       {creating && (
         <Suspense fallback={null}>
           <ProjectForm
@@ -556,40 +542,29 @@ function Shell({ children }: { children: ReactNode }) {
           <button
             className="open-drawer icon-button"
             aria-label="Expand navigation"
-            aria-expanded={drawer}
-            onPointerEnter={(e) => {
-              if (e.pointerType === 'mouse') {
-                hold();
-                setFloating(true);
-                setDrawer(true);
-              }
-            }}
-            onPointerLeave={leave}
+            ref={expandToggle}
+            aria-controls="workspace-navigation"
+            aria-expanded={false}
             onClick={collapse}
           >
             <PanelLeftOpen />
           </button>
         </>
       )}
-      {mobile && (
+      {narrow && (
         <button
           className="app-scrim"
           aria-label="Dismiss navigation"
           tabIndex={-1}
+          inert={!mobile}
           onClick={() => setMobile(false)}
         />
       )}
       <aside
         className="app-sidebar"
-        ref={sidebar}
         id="workspace-navigation"
-        onPointerEnter={hold}
-        onPointerLeave={leave}
-        onBlur={(e) => {
-          if (!e.currentTarget.contains(e.relatedTarget)) leave();
-        }}
         aria-label="Workspace navigation"
-        inert={narrow ? !mobile : collapsed && !drawer}
+        inert={narrow ? !mobile : collapsed}
       >
         <div className="side-brand">
           <Link className="side-new" to="/workspace" title="New chat">
@@ -602,9 +577,11 @@ function Shell({ children }: { children: ReactNode }) {
               className="icon-button"
               onClick={narrow ? () => setMobile(false) : collapse}
               aria-label={sidebarAction}
+              aria-controls="workspace-navigation"
+              aria-expanded
               title={narrow ? undefined : sidebarAction}
             >
-              {collapsed && !narrow ? <PanelLeftOpen /> : <PanelLeftClose />}
+              <PanelLeftClose />
             </button>
           </div>
         </div>
@@ -612,9 +589,10 @@ function Shell({ children }: { children: ReactNode }) {
           {[
             [Search, 'Search', '/chats'],
             [Blocks, 'Connectors', '/connect'],
+            [Puzzle, 'Plugins', '/plugins'],
             [Workflow, 'Automations', '/automations'],
           ].map(([Icon, label, path]: any) => (
-            <NavLink key={path} to={path}>
+            <NavLink key={path} to={path} end>
               <Icon />
               <span>{label}</span>
             </NavLink>
@@ -821,7 +799,11 @@ function Shell({ children }: { children: ReactNode }) {
               <SignOut />
             </div>
           ) : (
-            children
+            <AppearanceContext.Provider
+              value={{ theme, setTheme, reduceMotion, plainBackground, skyMotion }}
+            >
+              {children}
+            </AppearanceContext.Provider>
           )}
         </main>
       </div>

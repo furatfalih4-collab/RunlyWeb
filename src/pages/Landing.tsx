@@ -1,5 +1,6 @@
 import { useState, useRef } from 'react';
-import { Link } from 'react-router-dom';
+import { SearchField } from '../design/SearchField';
+import { Link, useSearchParams } from 'react-router-dom';
 import {
   ArrowUp,
   CalendarDays,
@@ -77,32 +78,45 @@ const guides = [
     'Track a run',
     'Open the run history in your conversation. Check individual steps before trying a failed operation again. Stopping a run leaves the conversation in place.',
   ],
+  [
+    'Enable a plugin',
+    'Open Plugins and read the permission on the tool’s card before enabling it. Open the plus menu in a conversation to choose which enabled tools Runly can use there.',
+  ],
+  [
+    'Schedule a post',
+    'Connect a publishing account in Connectors. In Automations choose New content draft, enter the post and choose the account. Saving with a schedule authorizes publishing at that time. A draft without a schedule stays unpublished.',
+  ],
 ];
 export function Documentation() {
-  const [term, search] = useState(''),
-    [index, select] = useState(0);
+  const [term, search] = useState('');
+  const [params, setParams] = useSearchParams();
+  const topicId = (title: string) => title.toLowerCase().replaceAll(' ', '-');
+  const current = guides.find((g) => topicId(g[0]) === params.get('topic')) ?? guides[0];
   const found = guides.filter((parts) =>
     parts.join(' ').toLowerCase().includes(term.toLowerCase()),
   );
-  const active = found.includes(guides[index]) ? guides[index] : found[0];
+  const active = found.includes(current) ? current : found[0];
   return (
     <div className="guide-reader">
-      <input
-        type="search"
-        aria-label="Search documentation"
-        placeholder="Search documentation"
+      <SearchField
+        label="Search documentation"
+        placeholder="Search accounts, projects, previews…"
         value={term}
-        onChange={(e) => search(e.target.value)}
+        onChange={search}
       />
-      <nav>
+      <nav aria-label="Documentation topics">
         {found.map((g) => (
-          <button key={g[0]} aria-pressed={g === active} onClick={() => select(guides.indexOf(g))}>
+          <button
+            key={g[0]}
+            aria-pressed={g === active}
+            onClick={() => setParams({ topic: topicId(g[0]) })}
+          >
             {g[0]}
           </button>
         ))}
       </nav>
       {active ? (
-        <article>
+        <article key={active[0]} className="guide-article">
           <h2>{active[0]}</h2>
           {active.slice(1).map((text) => (
             <p key={text}>{text}</p>

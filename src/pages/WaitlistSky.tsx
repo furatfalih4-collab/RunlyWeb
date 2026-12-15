@@ -125,6 +125,7 @@ export function SkyMenu({ show }: { show: (panel: Guide) => void }) {
   useEffect(() => () => clearTimeout(timer.current), []);
   const [open, setOpen] = useState(''),
     [index, select] = useState(0);
+  const menuVisible = !!open;
   const host = useRef<HTMLDivElement>(null),
     toggle = useRef<HTMLButtonElement | null>(null);
   useEffect(() => {
@@ -134,8 +135,9 @@ export function SkyMenu({ show }: { show: (panel: Guide) => void }) {
     };
     const key = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
+        cancel();
         setOpen('');
-        toggle.current?.focus();
+        toggle.current?.focus({ preventScroll: true });
       }
     };
     document.addEventListener('pointerdown', outside);
@@ -153,15 +155,14 @@ export function SkyMenu({ show }: { show: (panel: Guide) => void }) {
     const media = gsap.matchMedia();
     media.add('(prefers-reduced-motion:no-preference)', () => {
       gsap.from(menu, {
-        opacity: 0,
-        y: -6,
-        duration: 0.22,
+        opacity: 0.92,
+        duration: 0.18,
         ease: 'power3.out',
         clearProps: 'opacity,transform',
       });
     });
     return () => media.revert();
-  }, [open]);
+  }, [menuVisible]);
   function go(panel: Guide) {
     setOpen('');
     toggle.current?.focus();
@@ -191,25 +192,15 @@ export function SkyMenu({ show }: { show: (panel: Guide) => void }) {
           <div
             key={label}
             className="sky-navigation"
-            onPointerEnter={(e) => {
-              if (e.pointerType !== 'mouse') return;
+            onPointerEnter={cancel}
+            onPointerLeave={(event) => {
+              if (event.pointerType !== 'mouse') return;
               cancel();
-              toggle.current = e.currentTarget.querySelector('button');
-              if (open !== label) {
-                openedByHover.current = true;
-                select(0);
-                setOpen(label);
-              }
-            }}
-            onPointerLeave={(e) => {
-              if (e.pointerType === 'mouse') {
-                cancel();
-                const navigation = e.currentTarget;
-                timer.current = window.setTimeout(() => {
-                  if (!navigation.contains(document.activeElement))
-                    setOpen((value) => (value === label ? '' : value));
-                }, 180);
-              }
+              const group = event.currentTarget;
+              timer.current = window.setTimeout(() => {
+                if (!group.contains(document.activeElement))
+                  setOpen((value) => (value === label ? '' : value));
+              }, 200);
             }}
             onBlur={(e) => {
               if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget))
@@ -219,6 +210,16 @@ export function SkyMenu({ show }: { show: (panel: Guide) => void }) {
             <button
               className="sky-toggle"
               aria-label={label}
+              onPointerEnter={(event) => {
+                if (event.pointerType !== 'mouse') return;
+                cancel();
+                if (open !== label) {
+                  toggle.current = event.currentTarget;
+                  openedByHover.current = true;
+                  select(0);
+                  setOpen(label);
+                }
+              }}
               aria-expanded={open === label}
               aria-controls={open === label ? 'sky-menu' : undefined}
               onClick={(e) => {
