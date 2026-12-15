@@ -1,9 +1,10 @@
+import { ArrowUpRight, Moon, Sun } from 'lucide-react';
 import { Loading } from '../components';
 import { preference, savePreference } from '../consent';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api, post } from '../api';
-import { useApp, SignOut } from '../App';
+import { useApp, useAppearance, SignOut } from '../App';
 import type { subscriptions } from '../../shared/subscriptions';
 import './waitlist-roster.css';
 import { avatars } from '../../shared/avatars';
@@ -11,11 +12,13 @@ import { SkyAvatar } from './SkyAvatar';
 import { guidePaths } from './guideRoutes';
 import { policyTitles } from './Policies';
 import { ErrorNotice, PasswordField } from '../components';
-import { setReplay } from '../telemetry';
+import { identifyCrashReports, initializeTelemetry, setReplay } from '../telemetry';
 import { PageHeading } from './Library';
 export function Settings() {
   const { user, localMode, config, refresh, notify } = useApp();
+  const { theme, setTheme, reduceMotion, plainBackground, skyMotion } = useAppearance();
   const [avatar, choose] = useState(user.avatar);
+  const [optional, setOptional] = useState(() => preference() === 'optional');
   const [error, setError] = useState(''),
     [busy, setBusy] = useState(false),
     [replay, setReplayChoice] = useState(false);
@@ -32,8 +35,21 @@ export function Settings() {
           <p>Your profile, security, and workspace preferences.</p>
         </div>
       </header>
+      <nav className="settings-nav" aria-label="Settings sections">
+        {[
+          ['profile', 'Profile'],
+          ['security', 'Security'],
+          ['appearance', 'Appearance'],
+          ['workspace-tools', 'Workspace'],
+          ['privacy', 'Privacy'],
+        ].map(([id, label]) => (
+          <a key={id} href={'#' + id}>
+            {label}
+          </a>
+        ))}
+      </nav>
       {error && <ErrorNotice message={error} />}
-      <section className="account-section">
+      <section className="account-section" id="profile">
         <h2>Profile</h2>
         <form
           onSubmit={async (e) => {
@@ -83,7 +99,7 @@ export function Settings() {
           </button>
         </form>
       </section>
-      <section className="account-section">
+      <section className="account-section" id="security">
         <h2>Security</h2>
         {localMode ? (
           <p>This development workspace is restricted to your computer.</p>
@@ -129,25 +145,84 @@ export function Settings() {
           </form>
         )}
       </section>
-      <section className="account-section">
-        <h2>Workspace</h2>
-        <p>
-          Open the account menu to switch between light and dark. Tool permissions are managed in
-          Plugins. Subscription details and activity are available in Usage & billing.
-        </p>
-        <div className="account-links">
-          <Link to="/plugins">Plugin permissions</Link>
-          <Link to="/usage">Usage & billing</Link>
-          <Link to="/connect">Connected accounts</Link>
+      <section className="account-section" id="appearance">
+        <h2>Appearance</h2>
+        <div className="appearance-settings">
+          <div className="theme-options" role="group" aria-label="Color theme">
+            <button
+              className="button"
+              aria-pressed={theme === 'light'}
+              onClick={() => setTheme('light')}
+            >
+              <Sun /> Light
+            </button>
+            <button
+              className="button"
+              aria-pressed={theme === 'dark'}
+              onClick={() => setTheme('dark')}
+            >
+              <Moon /> Dark
+            </button>
+          </div>
+          <label className="replay-choice">
+            <input
+              type="checkbox"
+              checked={plainBackground[0]}
+              onChange={(e) => plainBackground[1](e.target.checked)}
+            />{' '}
+            Plain workspace background
+          </label>
+          <label className="replay-choice">
+            <input
+              type="checkbox"
+              checked={skyMotion[0]}
+              disabled={plainBackground[0] || reduceMotion[0]}
+              onChange={(e) => skyMotion[1](e.target.checked)}
+            />{' '}
+            Animate the workspace sky
+          </label>
+          <label className="replay-choice">
+            <input
+              type="checkbox"
+              checked={reduceMotion[0]}
+              onChange={(e) => reduceMotion[1](e.target.checked)}
+            />{' '}
+            Reduce interface motion
+          </label>
         </div>
+      </section>
+      <section className="account-section" id="workspace-tools">
+        <h2>Workspace</h2>
+        <div className="account-links">
+          <Link to="/plugins">
+            Plugin permissions <ArrowUpRight />
+          </Link>
+          <Link to="/usage">
+            Usage &amp; billing <ArrowUpRight />
+          </Link>
+          <Link to="/connect">
+            Connected accounts <ArrowUpRight />
+          </Link>
+          <Link to="/automations">
+            Automations <ArrowUpRight />
+          </Link>
+        </div>
+      </section>
+      <section className="account-section" id="privacy">
+        <h2>Privacy</h2>
         <label className="replay-choice">
           <input
             type="checkbox"
-            checked={preference() === 'optional'}
+            checked={optional}
             onChange={(e) => {
               try {
-                savePreference(e.target.checked ? 'optional' : 'essential');
-                window.location.reload();
+                const enabled = e.target.checked;
+                savePreference(enabled ? 'optional' : 'essential');
+                setOptional(enabled);
+                if (enabled) {
+                  void initializeTelemetry(user.id).catch(() => {});
+                  void identifyCrashReports(user.id);
+                }
               } catch (e) {
                 setError((e as Error).message);
               }
@@ -158,8 +233,8 @@ export function Settings() {
         <label className="replay-choice">
           <input
             type="checkbox"
-            disabled={preference() !== 'optional'}
-            checked={preference() === 'optional' && replay}
+            disabled={!optional}
+            checked={optional && replay}
             onChange={async (e) => {
               const enabled = e.target.checked;
               try {

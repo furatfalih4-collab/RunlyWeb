@@ -1,8 +1,8 @@
+import { SearchField } from '../design/SearchField';
 import { Field } from '../design/Field';
-import { ListControls } from '../design/PhoneWorkspace';
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { Archive, FileText, MessageSquare, MoreHorizontal, Pin, Plus, Search } from 'lucide-react';
+import { Archive, FileText, MessageSquare, MoreHorizontal, Pin, Plus } from 'lucide-react';
 import { api, post } from '../api';
 import { useApp } from '../App';
 import { ErrorNotice, Loading, Modal } from '../components';
@@ -144,17 +144,7 @@ function ProjectIndex() {
     return () => abort.abort();
   }, [archive, revision]);
   return (
-    <section className="projects-page">
-      <ListControls
-        name="Projects"
-        query={term}
-        search={setTerm}
-        archived={archive}
-        filter={(v) => {
-          setLoading(true);
-          setArchive(v);
-        }}
-      />
+    <section className="projects-page projects-index">
       <header className="projects-heading">
         <div>
           <h1>Projects</h1>
@@ -165,6 +155,7 @@ function ProjectIndex() {
           New project
         </button>
       </header>
+      <SearchField label="Search projects" value={term} onChange={setTerm} />
       <nav className="project-tabs" aria-label="Project views">
         {(['Active', 'Archived'] as const).map((label) => (
           <button
@@ -467,21 +458,12 @@ function ProjectDetail({ id }: { id: string }) {
               Archive
             </button>
           </div>
-          <label className="project-search">
-            <Search aria-hidden="true" />
-            <input
-              aria-label="Search conversations in this project"
-              placeholder="Search conversations"
-              maxLength={200}
-              value={query}
-              onChange={(event) => {
-                if (query !== event.target.value) {
-                  setLoadingChats(true);
-                  setQuery(event.target.value);
-                }
-              }}
-            />
-          </label>
+          <SearchField
+            label="Search conversations in this project"
+            placeholder="Search titles and messages"
+            value={query}
+            onChange={setQuery}
+          />
           <div aria-busy={loadingChats}>
             {loadingChats ? (
               <Loading />

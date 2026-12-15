@@ -364,13 +364,18 @@ function Conversation({ chatId }: { chatId?: string }) {
               aria-label="Conversation options"
               title="Conversation options"
             >
-              <span className="mobile-only">{chat?.name || project.name}</span>
+              <span className="mobile-only mobile-chat-title">
+                {!chat?.is_workspace && chat?.name !== project.name && (
+                  <small>{project.name}</small>
+                )}
+                <strong>{chat?.name || project.name}</strong>
+              </span>
               <ChevronDown />
             </summary>
             <div>
               {!chat?.is_workspace && (
                 <Link className="mobile-only" to={'/project/' + id}>
-                  {project.name}
+                  Open project
                 </Link>
               )}{' '}
               {jobs.length > 0 && !media && (

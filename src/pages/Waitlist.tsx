@@ -135,7 +135,7 @@ export default function Waitlist({
       if (elements?.length)
         gsap.from(elements, {
           y: 10,
-          opacity: 0,
+          opacity: 0.92,
           duration: 0.46,
           ease: 'power3.out',
           stagger: 0.045,
@@ -143,7 +143,7 @@ export default function Waitlist({
         });
     });
     return () => mm.revert();
-  }, [pathname, scene, data?.open, limitMotion]);
+  }, [pathname, scene, limitMotion]);
   return (
     <div
       ref={frame}

@@ -458,7 +458,16 @@ try {
   await page.locator('summary').first().click();
   await shot('sky-help');
   await go('/pricing', '.plan-page');
-  await button('Product').click();
+  const product = button('Product');
+  await product.hover();
+  const productMenu = page.locator('.sky-menu');
+  await productMenu.waitFor();
+  const triggerBox = await product.boundingBox();
+  const menuBox = await productMenu.boundingBox();
+  const pointerX = triggerBox.x + triggerBox.width / 2;
+  await page.mouse.move(pointerX, menuBox.y + 8, { steps: 10 });
+  await page.waitForTimeout(225);
+  assert.equal(await product.getAttribute('aria-expanded'), 'true');
   await shot('sky-menu');
   const automationExample = page.getByRole('link', { name: /Automations/ });
   await automationExample.hover();

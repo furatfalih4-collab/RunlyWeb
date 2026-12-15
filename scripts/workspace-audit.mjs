@@ -81,9 +81,20 @@ try {
     await go('/workspace', '.phone-dock');
     const avatar = button('Account menu');
     await avatar.locator('[data-avatar=evergreen]').waitFor({ state: 'attached' });
-    assert.equal(
-      await avatar.evaluate((el) => getComputedStyle(el).backgroundColor),
-      'rgb(255, 255, 255)',
+    assert.deepEqual(
+      await avatar.evaluate((el) => {
+        const style = getComputedStyle(el);
+        const picture = el.querySelector('.sky-avatar');
+        return [
+          style.backgroundColor,
+          style.borderTopWidth,
+          el.offsetWidth,
+          el.offsetHeight,
+          picture.offsetWidth,
+          picture.offsetHeight,
+        ];
+      }),
+      ['rgba(0, 0, 0, 0)', '0px', 44, 44, 40, 40],
     );
     await page.setViewportSize({ width: 320, height: 568 });
     const composer = await page.locator('.welcome-composer').boundingBox();
@@ -135,7 +146,6 @@ try {
     await page.getByRole('dialog').waitFor();
     await page.keyboard.press('Escape');
     await dock.getByLabel('Chats').click();
-    await button('Find Chats').click();
     await page.getByRole('searchbox').fill('journal');
     const row = page.locator('.hub-item a').first();
     await row.click();
@@ -309,8 +319,15 @@ try {
     await page.keyboard.press('Escape');
     assert.equal(await page.locator('.phone-dock').count(), 0);
     await button('Collapse navigation').click();
-    await button('Expand navigation').hover();
+    const expand = button('Expand navigation');
+    await expand.hover();
+    assert.equal(await expand.getAttribute('aria-expanded'), 'false');
+    await expand.click();
     await page.locator('.app-sidebar').waitFor();
+    assert.equal(
+      await button('Collapse navigation').evaluate((el) => el === document.activeElement),
+      true,
+    );
     await page.locator('.profile-menu summary').click();
     await shot('drawer-new');
     await button('Sign out').click();
@@ -353,7 +370,6 @@ try {
     await button('Save profile').click();
     await page.getByText('Profile saved').waitFor();
     await page.reload();
-    await button('Expand navigation').click();
     await page.locator('.profile-menu [data-avatar=evergreen] svg').waitFor();
     await shot('avatar-saved');
     assert.equal(await button('evergreen').getAttribute('aria-pressed'), 'true');

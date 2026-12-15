@@ -176,12 +176,12 @@
   border-radius: 22px;
 }
 @media (min-width: 761px) {
-  .runly-app:not(.floating) .app-sidebar {
+  .runly-app .app-sidebar {
     left: 8px;
     top: 8px;
     height: calc(100dvh - 16px);
   }
-  .runly-app.tucked:not(.floating) .app-sidebar {
+  .runly-app.tucked .app-sidebar {
     transform: translateX(calc(-100% - 24px));
   }
   .runly-app.tucked:not(.conversation-route) .app-content:not(:has(.new-chat-page)) {

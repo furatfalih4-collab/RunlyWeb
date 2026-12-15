@@ -1,0 +1,652 @@
+/* Stable navigation, scroll areas, and page controls */
+@media (min-width: 761px) {
+  html {
+    scrollbar-gutter: stable;
+  }
+  .runly-app .app-main {
+    min-width: 0;
+  }
+  .runly-app.tucked {
+    grid-template-columns: 56px minmax(0, 1fr);
+  }
+  .runly-app.tucked:not(.conversation-route) .app-content:not(:has(.new-chat-page)) {
+    padding-top: 0;
+  }
+  .runly-app.tucked .open-drawer {
+    left: 12px;
+    top: 14px;
+    width: 36px;
+    height: 36px;
+    border-radius: 12px;
+    background: var(--surface);
+    color: var(--secondary);
+    box-shadow: var(--lift);
+  }
+  .runly-app.tucked .conversation-toolbar {
+    padding-left: 0;
+  }
+  .night .night-bar nav[aria-label='Waitlist navigation'] {
+    display: flex;
+    flex: 1;
+    min-width: 0;
+    align-items: center;
+    justify-content: flex-end;
+    gap: clamp(2px, 0.7vw, 10px);
+  }
+  .night .night-bar .center-nav {
+    position: relative;
+    left: auto;
+    translate: none;
+    align-items: center;
+    margin-inline: auto;
+  }
+  .night
+    .night-bar
+    nav[aria-label='Waitlist navigation']
+    > :is(.night-pill, .settings-trigger, .help-trigger) {
+    flex: none;
+  }
+  .night .center-nav .sky-menu {
+    top: calc(100% + 8px);
+    right: auto;
+    left: 50%;
+    translate: -50% 0;
+    width: min(674px, 88vw);
+    border-radius: 22px;
+    transition: none;
+  }
+  .night .center-nav .sky-toggle {
+    border-radius: 12px;
+  }
+  .night .center-nav .sky-toggle[aria-expanded='true'] {
+    background: var(--surface);
+    color: var(--focus);
+    box-shadow: var(--lift);
+  }
+  .night .center-nav .sky-detail {
+    min-height: 85px;
+  }
+  .night .sky-columns a:is(:hover, :focus-visible, [data-preview='true']) {
+    color: var(--focus);
+    background: var(--raised);
+  }
+}
+.runly-app :is(.side-history, .profile-popover, .conversation-scroll, .data-table-wrap),
+.night :is(.phone-scroll, .sky-menu, .sheet-scroll) {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--muted) 42%, transparent) transparent;
+  overscroll-behavior: contain;
+}
+.runly-app .side-history {
+  scrollbar-gutter: stable;
+}
+.runly-app .side-footer .profile-popover {
+  width: 100%;
+  max-height: min(62dvh, 440px);
+  scrollbar-gutter: stable;
+  border-radius: 16px;
+}
+.runly-app .profile-popover a:hover {
+  text-decoration: none;
+}
+.runly-app .app-sidebar .profile-menu summary .avatar {
+  overflow: hidden;
+  box-shadow: none;
+  outline: 0;
+}
+.runly-app .history-chat[aria-current='page'] {
+  box-shadow: inset 2px 0 var(--focus);
+}
+.runly-app .history-project > summary[data-current='true'] .folder-name {
+  color: var(--focus);
+}
+.runly-app .workspace-menu summary .mobile-chat-title {
+  min-width: 0;
+  text-align: left;
+}
+.mobile-chat-title :is(strong, small) {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mobile-chat-title small {
+  font-size: 11px;
+  color: var(--muted);
+  font-weight: 520;
+}
+.mobile-chat-title strong {
+  font-size: 14px;
+  font-weight: 600;
+}
+.runly-app .workspace .workspace-menu[open] summary {
+  background: var(--raised);
+}
+.runly-app .workspace .workspace-menu > div {
+  border-radius: 16px;
+  padding: 6px;
+}
+.runly-app .admin-list .credit-action {
+  min-height: 40px;
+  color: var(--focus);
+  border-color: transparent;
+  background: var(--raised);
+  white-space: nowrap;
+}
+.runly-app .admin-list .credit-action:hover {
+  background: var(--app-selected);
+}
+
+.search-field {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  width: min(100%, 560px);
+  padding-inline: 14px 6px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+  color: var(--muted);
+  transition:
+    border-color 0.2s ease,
+    box-shadow 0.2s ease;
+}
+.search-field > svg,
+.search-field button svg {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  pointer-events: none;
+}
+.search-field:focus-within {
+  border-color: var(--focus);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--focus) 20%, transparent);
+}
+.runly-app .search-field input,
+.night .support-page .search-field input {
+  min-width: 0;
+  flex: 1;
+  padding: 8px 0;
+  min-height: 46px;
+  color: var(--text);
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  outline: none;
+  font-size: 16px;
+  text-overflow: ellipsis;
+}
+.search-field input::-webkit-search-cancel-button {
+  appearance: none;
+}
+.search-field button {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  flex: none;
+  border: 0;
+  border-radius: 10px;
+  color: var(--muted);
+}
+.search-field button:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+.runly-app .connections-page > .search-field {
+  margin-bottom: 24px;
+}
+.runly-app .projects-page > .search-field {
+  margin: 12px 0 20px;
+}
+.runly-app .hub-toolbar {
+  gap: 10px;
+  margin-bottom: 20px;
+}
+.runly-app .hub-toolbar > .button {
+  flex: none;
+  min-height: 44px;
+}
+.runly-app .list-status {
+  font-size: 13px;
+  color: var(--muted);
+  margin: 0 0 12px;
+  min-height: 20px;
+}
+.runly-app .chats-page .chat-list {
+  display: grid;
+  gap: 6px;
+}
+.runly-app .chats-page .hub-item {
+  margin: 0;
+  outline: 0;
+  border: 0;
+}
+.runly-app .chats-page .chat-row-title h2 {
+  font-size: 15px;
+  font-weight: 620;
+}
+.runly-app .chats-page .chat-row-title p {
+  font-size: 12px;
+}
+.runly-app .chats-page .hub-item:hover {
+  box-shadow: var(--lift);
+  background: var(--raised);
+}
+
+.runly-app .plugin-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 265px), 1fr));
+  gap: 14px;
+}
+.runly-app .plugin-card {
+  grid-template-columns: 44px minmax(0, 1fr);
+  align-content: start;
+  grid-template-rows: auto auto 1fr auto auto;
+  column-gap: 12px;
+  row-gap: 8px;
+  padding: 18px;
+  background: var(--surface);
+  border: 1px solid var(--soft-line);
+  border-radius: 18px;
+  box-shadow: var(--lift);
+}
+.runly-app .plugin-card :is(.plugin-category, h2) {
+  margin: 0;
+  grid-column: 2;
+}
+.runly-app .plugin-card :is(p, .plugin-permission) {
+  margin: 0;
+  grid-column: 1/-1;
+  max-width: none;
+  font-size: 13px;
+}
+.runly-app .plugin-card p {
+  line-height: 1.55;
+}
+.runly-app .plugin-card .plugin-category {
+  font-size: 12px;
+  color: var(--muted);
+}
+.runly-app .plugin-art {
+  grid-row: 1/3;
+  width: 44px;
+  height: 44px;
+  margin: 0;
+  background: var(--raised);
+  color: var(--focus);
+  border-radius: 12px;
+}
+.runly-app .plugin-card > .button {
+  grid-row: auto;
+  grid-column: 1/-1;
+  justify-self: start;
+  margin-top: 6px;
+}
+.runly-app
+  :is(.plugin-card, .hub-toolbar, .post-filters, .theme-options)
+  button[aria-pressed='true'] {
+  background: var(--app-selected);
+  color: var(--focus);
+  border-color: transparent;
+}
+.runly-app .plugin-grid > .empty {
+  grid-column: 1/-1;
+}
+.post-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 4px 0 16px;
+}
+.post-filters span {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.runly-app .content-posts {
+  gap: 10px;
+}
+.runly-app .content-posts article {
+  background: var(--bg);
+  border: 0;
+  border-radius: 14px;
+  padding: 16px;
+  overflow-wrap: anywhere;
+}
+.runly-app .content-posts article :is(time, .status) {
+  font-size: 12px;
+}
+.runly-app .automations-page .content-desk .empty {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+  padding: 22px;
+  background: var(--bg);
+  border-radius: 14px;
+}
+.runly-app .automations-page .content-desk .empty > * {
+  margin: 0;
+}
+
+.runly-app .account-page .hub-heading {
+  max-width: 960px;
+}
+.runly-app .account-section {
+  margin: 0 0 16px;
+  max-width: 960px;
+  grid-template-columns: minmax(105px, 150px) minmax(0, 1fr);
+  gap: 14px 22px;
+  padding: clamp(18px, 3vw, 32px);
+}
+.runly-app .account-section h2 {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 620;
+}
+.runly-app .account-section form {
+  max-width: 540px;
+  gap: 16px;
+}
+.runly-app .account-section :is(.account-links, .replay-choice, .appearance-settings) {
+  font-size: 14px;
+}
+.runly-app .account-section .replay-choice {
+  margin: 0;
+  min-height: 40px;
+}
+.runly-app .account-section .replay-choice input {
+  width: 17px;
+  height: 17px;
+  flex: none;
+  accent-color: var(--focus);
+}
+.runly-app .account-section .field-note {
+  font-size: 13px;
+  line-height: 1.55;
+}
+.runly-app .account-section :is(.account-links, .appearance-settings) {
+  grid-column: 2;
+  min-width: 0;
+}
+.runly-app .account-section .account-links {
+  display: grid;
+  gap: 6px;
+}
+.runly-app .account-links a {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 42px;
+  border-radius: 11px;
+  background: var(--bg);
+  padding: 8px 12px;
+  font-size: 14px;
+  text-decoration: none;
+}
+.runly-app .account-links a:hover {
+  background: var(--raised);
+  color: var(--focus);
+}
+.runly-app .account-links svg {
+  width: 16px;
+  height: 16px;
+}
+.settings-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 0 20px;
+  max-width: 960px;
+}
+.settings-nav a {
+  display: flex;
+  align-items: center;
+  padding: 8px 13px;
+  min-height: 40px;
+  border-radius: 11px;
+  background: var(--surface);
+  color: var(--secondary);
+  font-size: 14px;
+}
+.settings-nav a:hover {
+  background: var(--raised);
+  color: var(--focus);
+}
+.runly-app .account-section:target {
+  outline: 1px solid color-mix(in srgb, var(--focus) 52%, transparent);
+  scroll-margin-top: 18px;
+}
+.theme-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.runly-app .profile-pictures button {
+  padding: 3px;
+  border-radius: 50%;
+  box-shadow: none;
+  border: 1px solid transparent;
+}
+.runly-app .profile-pictures button[aria-pressed='true'] {
+  background: var(--app-selected);
+  border-color: var(--focus);
+}
+.runly-app .profile-pictures .sky-avatar {
+  display: block;
+}
+
+.night .support-page > h1,
+.runly-app .hub-heading h1 {
+  font-optical-sizing: auto;
+  line-height: 1.1;
+  text-wrap: balance;
+}
+.night .support-page .guide-reader {
+  grid-template-columns: minmax(190px, 0.65fr) minmax(0, 2fr);
+  gap: 16px 24px;
+}
+.guide-reader .search-field {
+  grid-column: 1/-1;
+  margin-bottom: 4px;
+}
+.night .guide-reader nav {
+  border-radius: 16px;
+  background: var(--surface);
+  padding: 8px;
+  gap: 4px;
+  box-shadow: var(--lift);
+}
+.night .guide-reader nav button {
+  min-height: 42px;
+  font-size: 14px;
+  text-wrap: pretty;
+}
+.night .support-page .guide-reader article {
+  max-width: none;
+  min-height: 240px;
+  font-size: 16px;
+}
+.guide-reader article a,
+.feature-docs {
+  color: var(--focus);
+  font-weight: 550;
+}
+.night .feature-guide {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+  align-items: start;
+  gap: 18px;
+}
+.night .feature-guide > form {
+  grid-column: 2;
+  background: var(--surface);
+  border-radius: 20px;
+  padding: clamp(18px, 3vw, 30px);
+}
+.night .feature-guide .feature-steps {
+  display: grid;
+  gap: 12px;
+  grid-column: 1;
+}
+.night .feature-guide .feature-summary {
+  font-size: clamp(18px, 3vw, 24px);
+  margin-bottom: 12px;
+  line-height: 1.38;
+}
+.guide-icon {
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  background: var(--raised);
+  color: var(--focus);
+  border-radius: 12px;
+  margin-bottom: 14px;
+}
+.guide-icon svg,
+.feature-docs svg {
+  width: 18px;
+  height: 18px;
+}
+.feature-docs {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 40px;
+  padding-inline: 10px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  :root:has(.runly-app[data-reduce='false']) {
+    scroll-behavior: smooth;
+  }
+  .night[data-reduce='false'] .guide-article {
+    animation: guide-enter 0.24s ease-out both;
+  }
+  @keyframes guide-enter {
+    from {
+      opacity: 0.92;
+      translate: 0 4px;
+    }
+  }
+}
+@media (max-width: 760px) {
+  .runly-app .chats-page .hub-heading {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 16px;
+    gap: 8px;
+  }
+  .runly-app[data-phone='chats'] .chats-page .hub-heading > div {
+    display: block;
+  }
+  .runly-app[data-phone='chats'] .chats-page .hub-heading > .button {
+    position: static;
+    translate: none;
+  }
+  .runly-app[data-phone='chats'] .chats-page .hub-toolbar {
+    display: flex;
+    gap: 6px;
+  }
+  .runly-app .hub-toolbar > .button {
+    padding-inline: 8px;
+  }
+  .runly-app .account-section {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .runly-app
+    .account-section
+    > :is(
+      form,
+      p,
+      .account-links,
+      .appearance-settings,
+      .replay-choice,
+      .account-policies,
+      .button
+    ) {
+    grid-column: 1;
+  }
+  .night .support-page .guide-reader,
+  .night .feature-guide {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .night .feature-guide > form {
+    grid-column: 1;
+  }
+  .night .guide-reader nav {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+  .night .guide-reader nav button {
+    min-height: 38px;
+  }
+}
+
+.runly-app .account-section .replay-choice input {
+  appearance: none;
+  width: 36px;
+  height: 21px;
+  border: 0;
+  border-radius: 20px;
+  background: var(--raised);
+  box-shadow: inset 0 0 0 1px var(--line);
+  margin: 0;
+  position: relative;
+  cursor: pointer;
+  transition: background 0.18s ease;
+}
+.runly-app .account-section .replay-choice input::after {
+  content: '';
+  position: absolute;
+  inset: 3px auto auto 3px;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  background: var(--surface);
+  box-shadow: 0 1px 3px #0004;
+  transition: translate 0.18s ease;
+}
+.runly-app .account-section .replay-choice input:checked {
+  background: var(--focus);
+}
+.runly-app .account-section .replay-choice input:checked::after {
+  translate: 15px;
+}
+.runly-app .account-section .replay-choice input:disabled {
+  opacity: 0.48;
+  cursor: default;
+}
+@media (max-width: 760px) {
+  .runly-app[data-phone='chats'] .chats-page .hub-toolbar {
+    flex-wrap: nowrap;
+  }
+  .runly-app[data-phone='chats'] .chats-page :is(.hub-item, .hub-item:last-child) {
+    border-radius: 14px;
+  }
+}
+
+@media (max-width: 760px) {
+  .runly-app[data-phone='projects'] .projects-index .projects-heading {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 8px;
+  }
+  .runly-app[data-phone='projects'] .projects-index .projects-heading > div {
+    display: block;
+  }
+  .runly-app[data-phone='projects'] .projects-index .projects-heading p {
+    display: none;
+  }
+  .runly-app[data-phone='projects'] .projects-index .projects-heading > .button {
+    position: static;
+    translate: none;
+  }
+  .runly-app[data-phone='projects'] .projects-index .project-tabs {
+    display: flex;
+  }
+}

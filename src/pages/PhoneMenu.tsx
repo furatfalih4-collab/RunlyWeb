@@ -56,17 +56,13 @@ export function PhoneMenu({ avatar, access, show, signedIn, busy, reduced, logou
       if (!animated()) return;
       gsap
         .timeline({ defaults: { ease: 'power3.out' } })
-        .from(sheet, { opacity: 0, y: -8, duration: 0.26, clearProps: 'transform,opacity' })
+        .from('.phone-top', { y: -5, duration: 0.24, clearProps: 'transform' })
         .from(
           '.phone-row',
-          { y: -9, opacity: 0, duration: 0.32, stagger: 0.026, clearProps: 'transform,opacity' },
+          { y: 8, opacity: 0.88, duration: 0.24, stagger: 0.025, clearProps: 'transform,opacity' },
           0.045,
         )
-        .from(
-          '.phone-bottom',
-          { y: 12, opacity: 0, duration: 0.33, clearProps: 'transform,opacity' },
-          0.11,
-        );
+        .from('.phone-bottom', { y: 8, duration: 0.26, clearProps: 'transform' }, 0.11);
     }, sheet);
     return () => {
       ctx.revert();
@@ -88,9 +84,9 @@ export function PhoneMenu({ avatar, access, show, signedIn, busy, reduced, logou
       done();
       return;
     }
-    closing.current = gsap.to(dialog.current, {
-      y: -8,
-      opacity: 0,
+    closing.current = gsap.to(dialog.current.querySelector('.phone-scroll'), {
+      y: -6,
+      opacity: 0.85,
       ease: 'power2.inOut',
       duration: 0.17,
       overwrite: true,

@@ -1543,12 +1543,21 @@
     transition-delay: 0s;
     transform: translateX(0);
   }
-  .nav-open .app-scrim {
+  .runly-app .app-scrim {
     display: block;
+    visibility: hidden;
+    opacity: 0;
+    transition:
+      opacity 0.24s var(--ease),
+      visibility 0.24s;
     position: fixed;
     inset: 0;
     background: #0008;
     z-index: 35;
+  }
+  .runly-app.nav-open .app-scrim {
+    opacity: 1;
+    visibility: visible;
   }
   .app-topbar {
     height: 52px;
