@@ -373,9 +373,7 @@
   outline: 2px solid currentColor;
   outline-offset: 3px;
 }
-.runly-app
-  :is(.studio-switch b, .profile-menu .avatar, .phone-mast button, .phone-mast b)
-  .sky-avatar {
+.runly-app :is(.studio-switch b, .profile-menu .avatar) .sky-avatar {
   width: 100%;
   height: 100%;
   max-width: 38px;

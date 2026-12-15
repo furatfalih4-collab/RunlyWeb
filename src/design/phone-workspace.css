@@ -55,32 +55,43 @@
     height: 14px;
     color: var(--muted);
   }
-  .phone-mast b,
-  .phone-mast button:last-child {
-    background: #ad185d;
-    border-radius: 50%;
-    border: 1px solid #fff3;
-    color: #fff;
+  .phone-mast .phone-account {
     display: grid;
     place-items: center;
-    width: 32px;
-    height: 32px;
-    font-size: 16px;
-    flex: none;
-    font-weight: 480;
-  }
-  .phone-mast button:last-child {
     width: 44px;
     height: 44px;
-    font-size: 22px;
-  }
-  .phone-mast b:has(.sky-avatar) {
+    padding: 0;
+    flex: none;
+    border-radius: 50%;
+    border: 0;
     background: transparent;
-    border-color: transparent;
+    box-shadow: none;
   }
-  .phone-mast button:last-child:has(.sky-avatar) {
-    background: var(--control);
-    border-color: var(--edge);
+  .phone-account :is(.sky-avatar, .phone-account-initial) {
+    display: grid;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    box-shadow: none;
+  }
+  .phone-account-initial {
+    background: #ad185d;
+    color: #fff;
+    font-size: 18px;
+    font-weight: 600;
+  }
+  .phone-account:focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .runly-app[data-reduce='false'] .phone-account > * {
+      transition: scale 0.18s var(--ease);
+    }
+    .runly-app[data-reduce='false'] .phone-account:active > * {
+      scale: 0.94;
+    }
   }
   .phone-dock {
     position: fixed;

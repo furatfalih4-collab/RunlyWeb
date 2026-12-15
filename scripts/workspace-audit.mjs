@@ -81,9 +81,20 @@ try {
     await go('/workspace', '.phone-dock');
     const avatar = button('Account menu');
     await avatar.locator('[data-avatar=evergreen]').waitFor({ state: 'attached' });
-    assert.equal(
-      await avatar.evaluate((el) => getComputedStyle(el).backgroundColor),
-      'rgb(255, 255, 255)',
+    assert.deepEqual(
+      await avatar.evaluate((el) => {
+        const style = getComputedStyle(el);
+        const picture = el.querySelector('.sky-avatar');
+        return [
+          style.backgroundColor,
+          style.borderTopWidth,
+          el.offsetWidth,
+          el.offsetHeight,
+          picture.offsetWidth,
+          picture.offsetHeight,
+        ];
+      }),
+      ['rgba(0, 0, 0, 0)', '0px', 44, 44, 40, 40],
     );
     await page.setViewportSize({ width: 320, height: 568 });
     const composer = await page.locator('.welcome-composer').boundingBox();

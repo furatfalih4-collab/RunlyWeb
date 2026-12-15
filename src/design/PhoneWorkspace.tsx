@@ -36,7 +36,6 @@ export function PhoneBar({
   const [sheet, setSheet] = useState<'account'>();
   useEffect(() => setSheet(undefined), [pathname]);
   const home = pathname === '/workspace';
-  const initial = user.avatar ? <SkyAvatar avatar={user.avatar} /> : name.charAt(0).toUpperCase();
   return (
     <>
       <header className="phone-mast">
@@ -46,8 +45,20 @@ export function PhoneBar({
         >
           <Menu />
         </button>
-        <button aria-label="Account menu" onClick={() => setSheet('account')}>
-          {initial}
+        <button
+          type="button"
+          className="phone-account"
+          aria-label="Account menu"
+          aria-haspopup="dialog"
+          onClick={() => setSheet('account')}
+        >
+          {user.avatar ? (
+            <SkyAvatar avatar={user.avatar} />
+          ) : (
+            <span className="phone-account-initial" aria-hidden="true">
+              {name.charAt(0).toUpperCase()}
+            </span>
+          )}
         </button>
       </header>
       <nav
