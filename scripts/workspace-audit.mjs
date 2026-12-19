@@ -73,7 +73,110 @@ try {
       break;
     await page.waitForTimeout(100);
   }
-  if (process.argv.includes('--preview')) {
+  if (process.argv.includes('--tools')) {
+    await post('auth/local', {});
+    await go('/workspace', '.side-nav');
+    const nav = page.locator('.side-nav');
+    const menu = page.locator('.profile-menu summary');
+    await menu.click();
+    await page.locator('.account-balance').waitFor();
+    await shot('tools-account');
+    await page.keyboard.press('Escape');
+    await page.getByRole('link', { name: 'Search chats' }).click();
+    await page.getByRole('searchbox').waitFor();
+    assert.ok(await page.getByRole('searchbox').evaluate((el) => document.activeElement === el));
+    await nav.getByText('Automations').click();
+    await page.locator('.routine-starters').waitFor();
+    await shot('tools-automations');
+    await page.getByText('Weekly recap', { exact: true }).click();
+    await button('Create automation').click();
+    await button('Pause').click();
+    await button('Resume').click();
+    await button('Pause').waitFor();
+    await button('Delete Weekly recap').click();
+    await button('Delete automation').click();
+    await page.locator('.routine-list article').waitFor({ state: 'detached' });
+    await nav.getByText('Schedule').click();
+    await page.locator('.first-post').waitFor();
+    await shot('tools-schedule');
+    await page.getByLabel('Post', { exact: true }).fill('Private draft');
+    await button('Save draft').click();
+    await page.locator('.content-posts').waitFor();
+    await nav.getByText('Connectors').click();
+    await page.locator('.connection-card').first().waitFor();
+    await shot('tools-connect');
+    await page.getByLabel('Search connectors').fill('drive');
+    assert.equal(await page.locator('.connection-card').count(), 1);
+    await nav.getByText('Plugins').click();
+    await page.locator('.plugin-card').first().waitFor();
+    await shot('tools-plugins');
+    const toggle = page.locator('.plugin-controls button').first();
+    if ((await toggle.getAttribute('aria-pressed')) !== 'true') await toggle.click();
+    await page.getByText('Try in chat').first().click();
+    await page.locator('.welcome-composer').waitFor();
+    assert.ok(await page.locator('.welcome-composer textarea').inputValue());
+    await menu.click();
+    await button('Dark appearance').click();
+    await shot('tools-dark');
+    const sizes = [
+      [960, 580],
+      [820, 800],
+      [390, 844],
+      [320, 568],
+    ];
+    for (const [path, marker] of [
+      ['connect', '.connection-card'],
+      ['plugins', '.plugin-card'],
+      ['automations', '.routine-flow'],
+      ['schedule', '.content-posts'],
+    ]) {
+      await go('/' + path, marker);
+      for (const [width, height] of sizes) {
+        await page.setViewportSize({ width, height });
+        await page.waitForTimeout(300);
+        await fits();
+        if (width === 390 || width === 820) await shot('tools-' + path + width);
+      }
+    }
+    for (const [width, height] of sizes) {
+      await page.setViewportSize({ width, height });
+      await page.waitForTimeout(300);
+      if (width <= 760) await button('Open navigation').click();
+      await page.waitForTimeout(350);
+      assert.ok(
+        await nav.evaluate((el) => {
+          const rect = el.closest('aside').getBoundingClientRect();
+          return (
+            Math.abs(rect.left) < 1 &&
+            rect.top === 0 &&
+            Math.abs(rect.bottom - innerHeight) < 1 &&
+            [...el.children].every((a) => a.scrollWidth <= a.clientWidth + 1)
+          );
+        }),
+        'Sidebar fills the left edge with no clipped labels at ' + width,
+      );
+      await menu.click();
+      await page.locator('.account-balance').waitFor();
+      await shot('tools-menu' + width);
+      assert.ok(
+        await page.locator('.profile-popover').evaluate((el) => {
+          const rect = el.getBoundingClientRect(),
+            side = el.closest('aside').getBoundingClientRect();
+          return (
+            rect.left >= side.left &&
+            rect.right <= side.right &&
+            rect.top >= 0 &&
+            rect.bottom <= innerHeight &&
+            el.scrollWidth <= el.clientWidth + 1
+          );
+        }),
+      );
+      await page.keyboard.press('Escape');
+      if (width <= 760 && (await button('Close navigation').isVisible()))
+        await button('Close navigation').click();
+    }
+    console.log('Workspace tools verified');
+  } else if (process.argv.includes('--preview')) {
     await post('auth/local', {});
     const chat = await post('chats', { name: 'Preview check' });
     for (const [path, content] of Object.entries({
@@ -491,6 +594,11 @@ try {
     await go('/chat/' + target.id, '.runly-player');
     await button('Play video').click();
     await button('Pause video').click();
+    assert.ok(
+      await page
+        .locator('.run-composer')
+        .evaluate((el) => innerHeight - el.getBoundingClientRect().bottom >= 14),
+    );
     await shot('video-player');
     await page
       .getByLabel('Attach project text file or picture')
@@ -500,7 +608,21 @@ try {
     await button('Enlarge Reference: frost-grain.png').click();
     await button('Close picture').click();
     await shot('video-result');
-    await go('/workspace', '.home-tools nav');
+    await go('/workspace', '.activity-toggle');
+    assert.equal(await page.locator('.home-tools nav').count(), 0);
+    const apps = page.getByRole('navigation', { name: 'Studio apps' });
+    assert.equal(await apps.locator('a').count(), 12);
+    assert.ok(
+      await apps.evaluate(
+        (nav) =>
+          nav.closest('.app-sidebar') &&
+          [...nav.children].every(
+            (link) =>
+              link.scrollWidth <= link.clientWidth &&
+              link.getBoundingClientRect().bottom <= nav.getBoundingClientRect().bottom,
+          ),
+      ),
+    );
     await button('Activity').click();
     await shot('workspace-clouds');
     const size = execFileSync(
@@ -601,7 +723,7 @@ try {
     await menu.getByRole('button', { name: 'Delete chat' }).click();
     await page.waitForURL('**/workspace');
     assert.equal((await page.request.get('/api/chats/' + solo.id)).status(), 404);
-    await go('/automations', '.first-post');
+    await go('/schedule', '.first-post');
     await shot('post-first');
     await page.getByLabel('Post', { exact: true }).fill('Bread is ready');
     await button('Save draft').click();
@@ -624,7 +746,7 @@ try {
     await option('Delete chat').click();
     await menu.getByRole('button', { name: 'Delete chat' }).click();
     await page.getByText('No chats yet').waitFor();
-    await go('/automations', '.content-posts');
+    await go('/schedule', '.content-posts');
     await button('New post').click();
     await page.locator('textarea[name=content]').waitFor();
     await fits();
@@ -644,7 +766,7 @@ try {
       submitted = route.request().postDataJSON();
       return route.fulfill({ json: { id: 'test-schedule' } });
     });
-    await go('/automations', '.first-post');
+    await go('/schedule', '.first-post');
     await page.getByLabel('Post', { exact: true }).fill('Schedule test');
     await button('Choose a time').click();
     await button('In one hour').click();
@@ -815,8 +937,9 @@ try {
     await page.reload();
     await page.locator('.plugin-card').first().waitFor();
     assert.notEqual(await permission.getAttribute('aria-pressed'), initial);
-    await go('/automations', '.first-post');
+    await go('/schedule', '.first-post');
     await shot('new-automations');
+    await button('Hide calendar').click();
     await button('Show calendar').click();
     await button('Next week').click();
     await page.locator('.publishing-week button[aria-pressed]').first().click();
@@ -851,7 +974,8 @@ try {
       for (const [path, marker] of [
         ['studio', '#studio-prompt'],
         ['plugins', '.plugin-card'],
-        ['automations', '.first-post'],
+        ['schedule', '.first-post'],
+        ['automations', '.routine-starters'],
         ['settings', '.settings-layout'],
         ['solutions/creators', '.ceramics'],
         ['about', '.company-page'],
@@ -1358,7 +1482,7 @@ try {
     await page.locator('.projects-page').waitFor();
     assert.equal(await page.locator('iframe,.artifact-panel').count(), 0);
     await page.keyboard.press('Escape');
-    await page.getByRole('link', { name: 'Automations', exact: true }).click();
+    await page.getByRole('link', { name: 'Schedule', exact: true }).click();
     if (!(await page.locator('.first-post').count())) await button('New post').click();
     await page.locator('textarea[name=content]').fill('Draft for the workspace check');
     await button('Save draft').click();

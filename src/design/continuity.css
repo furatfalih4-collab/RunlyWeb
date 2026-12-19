@@ -203,7 +203,7 @@
     grid-template-columns: 276px minmax(0, 1fr);
   }
   .runly-app .app-sidebar {
-    width: 260px;
+    width: 276px;
     position: fixed;
     left: 0;
     top: 0;

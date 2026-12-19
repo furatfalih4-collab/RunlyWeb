@@ -4,9 +4,6 @@ import { PluginArt, PublishingWeek, localDate } from './DeskTools';
 import './desk-tools.css';
 import { NetworkIcon } from './NetworkIcon';
 import {
-  Clapperboard,
-  Settings2,
-  Layers,
   Sparkles,
   CalendarDays,
   CalendarClock,
@@ -22,7 +19,7 @@ import { PostComposer, type SocialDraft } from './PostComposer';
 import { Choice, modes } from '../design/Choice';
 import { Dictation, Prompt, ModelChoice } from '../Composer';
 import { useState, useEffect, useRef, useCallback } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams, useLocation } from 'react-router-dom';
 import {
   Plus,
   ShieldCheck,
@@ -51,11 +48,12 @@ import { ErrorNotice, Loading, Empty, Modal, Status } from '../components';
 export default function Hub({
   section,
 }: {
-  section: 'new' | 'chats' | 'plugins' | 'connect' | 'automations';
+  section: 'new' | 'chats' | 'plugins' | 'connect' | 'schedule';
 }) {
   const navigate = useNavigate(),
     { user, refresh, revision, notify } = useApp();
   const { open } = useHistoryMenu();
+  const location = useLocation();
   const [items, setItems] = useState<any[]>([]),
     [projects, setProjects] = useState<any[]>([]),
     [loading, setLoading] = useState(true),
@@ -135,8 +133,8 @@ export default function Hub({
       window.clearTimeout(timer);
     };
   }, [query, archived, section, revision]);
-  if (section === 'connect' || section === 'automations')
-    return <Connections key={section} schedule={section === 'automations'} />;
+  if (section === 'connect' || section === 'schedule')
+    return <Connections key={section} schedule={section === 'schedule'} />;
   if (section === 'new')
     return (
       <div className="new-chat-page">
@@ -194,7 +192,7 @@ export default function Hub({
             ))}
           </div>
         </div>
-        <StudioDock />
+        <ActivityTray />
       </div>
     );
   const filtered =
@@ -209,12 +207,20 @@ export default function Hub({
               .includes(query.trim().toLowerCase()),
         );
   return (
-    <div className={'hub-page' + (section === 'chats' ? ' chats-page' : ' plugins-page')}>
+    <div
+      className={'hub-page' + (section === 'chats' ? ' chats-page' : ' plugins-page tools-page')}
+    >
       <header className="hub-heading">
         <div>
           <h1>{section === 'plugins' ? 'Plugins' : 'Chats'}</h1>
           {section === 'plugins' && <p>Choose which tools Runly can use in your conversations.</p>}
         </div>
+        {section === 'plugins' && (
+          <Link className="button" to="/connect">
+            <Link2 />
+            Manage connectors
+          </Link>
+        )}
         {section !== 'plugins' && (
           <button className="button primary" disabled={busy} onClick={() => void newChat()}>
             <Plus />
@@ -225,6 +231,9 @@ export default function Hub({
       {error && <ErrorNotice message={error} />}
       <div className="hub-toolbar">
         <SearchField
+          focusKey={
+            section === 'chats' && location.search === '?search=1' ? location.key : undefined
+          }
           label={section === 'plugins' ? 'Search plugins' : 'Search chats'}
           placeholder={section === 'plugins' ? 'Search plugins' : 'Search titles and messages'}
           value={query}
@@ -289,43 +298,60 @@ export default function Hub({
                 <ShieldCheck />
                 {p.permission}
               </div>
-              <button
-                className={'button ' + (p.enabled ? 'subtle' : 'primary')}
-                aria-label={p.name + ' plugin'}
-                aria-pressed={p.enabled}
-                disabled={busy}
-                onClick={async () => {
-                  setBusy(true);
-                  try {
-                    await api('/plugins/' + p.id, {
-                      method: 'PATCH',
-                      body: JSON.stringify({ enabled: !p.enabled }),
-                    });
-                    setItems((previous) =>
-                      previous.map((item) =>
-                        item.id === p.id ? { ...item, enabled: !item.enabled } : item,
-                      ),
-                    );
-                    notify(p.enabled ? 'Tool disabled' : 'Tool enabled for conversations');
-                  } catch (e) {
-                    setError((e as Error).message);
-                  } finally {
-                    setBusy(false);
-                  }
-                }}
-              >
-                {p.enabled ? (
-                  <>
-                    <Check />
-                    Enabled
-                  </>
-                ) : (
-                  <>
-                    <Plus />
-                    Enable tool
-                  </>
+              <div className="plugin-controls">
+                <button
+                  className={'button ' + (p.enabled ? 'subtle' : 'primary')}
+                  aria-label={p.name + ' plugin'}
+                  aria-pressed={p.enabled}
+                  disabled={busy}
+                  onClick={async () => {
+                    setBusy(true);
+                    try {
+                      await api('/plugins/' + p.id, {
+                        method: 'PATCH',
+                        body: JSON.stringify({ enabled: !p.enabled }),
+                      });
+                      setItems((previous) =>
+                        previous.map((item) =>
+                          item.id === p.id ? { ...item, enabled: !item.enabled } : item,
+                        ),
+                      );
+                      notify(p.enabled ? 'Tool disabled' : 'Tool enabled for conversations');
+                    } catch (e) {
+                      setError((e as Error).message);
+                    } finally {
+                      setBusy(false);
+                    }
+                  }}
+                >
+                  {p.enabled ? (
+                    <>
+                      <Check />
+                      Enabled
+                    </>
+                  ) : (
+                    <>
+                      <Plus />
+                      Enable tool
+                    </>
+                  )}
+                </button>
+                {p.enabled && (
+                  <Link
+                    to="/workspace"
+                    state={{
+                      toolPrompt:
+                        p.id === 'project-search'
+                          ? 'Search my project files for '
+                          : p.id === 'data-inspector'
+                            ? 'Summarize the columns in my CSV file '
+                            : 'Write a private social post draft about ',
+                    }}
+                  >
+                    Try in chat <ExternalLink />
+                  </Link>
                 )}
-              </button>
+              </div>
             </article>
           ))}
         </div>
@@ -363,7 +389,8 @@ export default function Hub({
   );
 }
 function NewComposer({ projects }: { projects: any[] }) {
-  const [prompt, setPrompt] = useState(''),
+  const { state } = useLocation();
+  const [prompt, setPrompt] = useState<string>(state?.toolPrompt ?? ''),
     [model, setModel] = useState('auto'),
     [projectId, setProjectId] = useState(''),
     [mode, setMode] = useState('auto'),
@@ -554,7 +581,8 @@ function Connections({ schedule }: { schedule: boolean }) {
     [busy, setBusy] = useState(false),
     [draft, setDraft] = useState(false),
     [editing, setEditing] = useState<SocialDraft>(),
-    [showWeek, setShowWeek] = useState(false),
+    [showWeek, setShowWeek] = useState(true),
+    [disconnect, setDisconnect] = useState<Account>(),
     [day, setDay] = useState(''),
     [postFilter, setPostFilter] = useState('All posts'),
     [query, setQuery] = useState(''),
@@ -638,14 +666,14 @@ function Connections({ schedule }: { schedule: boolean }) {
     );
   });
   return (
-    <div className={'hub-page connections-page' + (schedule ? ' automations-page' : '')}>
+    <div className={'hub-page connections-page tools-page' + (schedule ? ' automations-page' : '')}>
       <header className="hub-heading">
         <div>
-          <h1>{schedule ? 'Automations' : 'Connectors'}</h1>
+          <h1>{schedule ? 'Schedule' : 'Connectors'}</h1>
           <p>
             {schedule
-              ? 'Write a post and choose when Runly should share it.'
-              : 'Connect your tools and review deliveries before anything leaves Runly.'}
+              ? 'Plan your week, review drafts and choose when to publish.'
+              : 'Manage the accounts Runly can use to share your work.'}
           </p>
         </div>
         {schedule ? (
@@ -661,8 +689,8 @@ function Connections({ schedule }: { schedule: boolean }) {
             {showWeek ? 'Hide calendar' : 'Show calendar'}
           </button>
         ) : (
-          <Link className="button" to="/automations">
-            Open automations
+          <Link className="button" to="/schedule">
+            <CalendarDays /> Open schedule
           </Link>
         )}
       </header>
@@ -716,21 +744,7 @@ function Connections({ schedule }: { schedule: boolean }) {
                             <button
                               className="text-button"
                               disabled={busy}
-                              onClick={() => {
-                                if (
-                                  window.confirm(
-                                    'Disconnect ' +
-                                      a.account_name +
-                                      '? Scheduled posts will return to drafts.',
-                                  )
-                                )
-                                  void act(async () => {
-                                    const r = await api('/connections/' + a.id, {
-                                      method: 'DELETE',
-                                    });
-                                    notify(r.message);
-                                  });
-                              }}
+                              onClick={() => setDisconnect(a)}
                             >
                               Disconnect
                             </button>
@@ -755,7 +769,7 @@ function Connections({ schedule }: { schedule: boolean }) {
                             </button>
                           )
                         ) : (
-                          <span className="connection-unavailable">Not configured</span>
+                          <span className="connection-unavailable">Setup required</span>
                         )}
                       </article>
                     );
@@ -788,15 +802,6 @@ function Connections({ schedule }: { schedule: boolean }) {
               </div>
             </div>
           )}
-          {first && (
-            <section className="first-post">
-              <div className="post-heading">
-                <CalendarClock />
-                <h2>Schedule your first post</h2>
-              </div>
-              {editor}
-            </section>
-          )}
           {schedule && showWeek && (
             <PublishingWeek
               posts={posts}
@@ -806,6 +811,21 @@ function Connections({ schedule }: { schedule: boolean }) {
                 setPostFilter('All posts');
               }}
             />
+          )}
+          {schedule && (
+            <Link className="schedule-routine" to="/automations">
+              <Workflow /> Automations <span>Create recurring drafts</span>
+              <ExternalLink />
+            </Link>
+          )}
+          {first && (
+            <section className="first-post">
+              <div className="post-heading">
+                <CalendarClock />
+                <h2>Write your first post</h2>
+              </div>
+              {editor}
+            </section>
           )}
           {first && day && <p role="status">Nothing scheduled for this day</p>}
           {schedule && !first && (
@@ -942,6 +962,32 @@ function Connections({ schedule }: { schedule: boolean }) {
           )}
         </>
       )}
+      {disconnect && (
+        <Modal
+          title={'Disconnect ' + disconnect.account_name + '?'}
+          close={() => setDisconnect(undefined)}
+        >
+          <p>Runly will lose access to this account. Scheduled posts will return to drafts.</p>
+          <div className="modal-actions">
+            <button className="button" onClick={() => setDisconnect(undefined)}>
+              Cancel
+            </button>
+            <button
+              className="button primary"
+              disabled={busy}
+              onClick={() => {
+                setDisconnect(undefined);
+                void act(async () => {
+                  const result = await api('/connections/' + disconnect.id, { method: 'DELETE' });
+                  notify(result.message);
+                });
+              }}
+            >
+              Disconnect account
+            </button>
+          </div>
+        </Modal>
+      )}
       {draft && (
         <Modal title={editing ? 'Edit draft' : 'New post'} close={() => setDraft(false)}>
           {editor}
@@ -951,19 +997,7 @@ function Connections({ schedule }: { schedule: boolean }) {
   );
 }
 
-const studioApps = [
-  ['Chats', MessageCircle, '/chats', '#22be6a'],
-  ['Build', Code2, '/templates', '#138edf'],
-  ['Images', Image, '/studio', '#fa8f24'],
-  ['Video', Clapperboard, '/editor?view=projects', '#fa4468'],
-  ['Assets', FolderOpen, '/editor?view=assets', '#3184f6'],
-  ['Templates', Layers, '/editor?view=templates', '#8758ea'],
-  ['Connectors', Link2, '/connect', '#11adab'],
-  ['Schedule', CalendarClock, '/automations', '#eb6558'],
-  ['Plugins', Puzzle, '/plugins', '#5b65df'],
-  ['Settings', Settings2, '/settings', '#636f84'],
-] as const;
-function StudioDock() {
+function ActivityTray() {
   const [history, set] = useState<{ id: string; name: string; updated_at: number }[]>([]);
   const [activity, toggle] = useState(false);
   const [error, report] = useState('');
@@ -1022,16 +1056,6 @@ function StudioDock() {
           </Link>
         </aside>
       )}
-      <nav aria-label="Studio apps">
-        {studioApps.map(([label, Icon, to, color]) => (
-          <Link key={to} to={to}>
-            <span style={{ backgroundColor: color }}>
-              <Icon />
-            </span>
-            {label}
-          </Link>
-        ))}
-      </nav>
     </div>
   );
 }

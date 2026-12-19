@@ -128,8 +128,17 @@
 .runly-app label.icon-button:focus-within {
   outline: 2px solid var(--focus);
 }
-.runly-app .run-composer {
-  margin-bottom: 0;
+.runly-app .workspace .conversation-only .run-composer {
+  margin-bottom: calc(clamp(14px, 3dvh, 32px) + env(safe-area-inset-bottom, 0px));
+}
+.runly-app .run-composer > .error-notice {
+  border: 0;
+  border-radius: 14px;
+  padding: 9px 12px;
+  background: color-mix(in srgb, var(--error) 7%, transparent);
+  font-size: 13px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
 }
 .runly-app .run-cost {
   margin: 8px 20px 12px;

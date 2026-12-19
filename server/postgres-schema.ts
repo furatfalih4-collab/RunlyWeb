@@ -178,3 +178,13 @@ CREATE TABLE IF NOT EXISTS film_reactions(
  member TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
  kind TEXT NOT NULL,PRIMARY KEY(template,member,kind)
 );`;
+
+export const routineSchema = `
+CREATE TABLE IF NOT EXISTS draft_routines (
+  id TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  title TEXT NOT NULL, content TEXT NOT NULL, days INTEGER NOT NULL CHECK(days IN (1,7)),
+  next_at BIGINT NOT NULL, active INTEGER NOT NULL DEFAULT 1, last_at BIGINT
+);
+CREATE INDEX IF NOT EXISTS draft_due ON draft_routines(active,next_at);
+CREATE INDEX IF NOT EXISTS draft_owner ON draft_routines(user_id);
+`;
