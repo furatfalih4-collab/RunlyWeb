@@ -1,14 +1,16 @@
 import {
   guidePaths,
+  knownPage,
   guides,
   features,
   featurePath,
   pageTitles,
   type GuideName,
 } from './guideRoutes';
+import { GuideArt } from './GuideArt';
 import { FeatureGuide, Directory } from './FeatureGuide';
 import { gsap } from 'gsap';
-import { HolidayBar, HolidayGift } from './Holiday';
+import { HolidayBar, HolidayGift, ChristmasSnow } from './Holiday';
 import { Blog, Tour, Security } from './WaitlistGuide';
 import { Sky, SkyMenu, CookieNotice, CookieChoice } from './WaitlistSky';
 
@@ -23,9 +25,10 @@ import { Preferences, useOption } from './WaitlistSettings';
 import type { Queue } from './WaitlistRoster';
 import { Activity, Roster, useQueue } from './WaitlistRoster';
 import { PhoneMenu, usePhoneMenu } from './PhoneMenu';
-import { SocialLinks, Help, Policies, policyTitles } from './Policies';
+import { SocialLinks, Help, Policies, PolicyLayout, policyTitles } from './Policies';
 import './waitlist.css';
 import './waitlist-guide.css';
+import './reading.css';
 import { Pricing } from './Pricing';
 import { clearIntent } from '../intake';
 import { Landing, Documentation, type Launch } from './Landing';
@@ -54,6 +57,7 @@ export default function Waitlist({
     document.documentElement.dataset.theme = day ? 'light' : 'dark';
   }, [day]);
   const motion = useOption('runly-sky-motion', true);
+  const snow = useOption('runly-snow', true);
   const plain = useOption('runly-plain', false);
   const compact = useOption('runly-compact-list', false);
   const dates = useOption('runly-join-dates', true);
@@ -114,8 +118,9 @@ export default function Waitlist({
     window.scrollTo({ top: 0, behavior: 'instant' });
   }, [pathname]);
   const data = queue.data;
-  const scene =
-    pathname === '/pricing'
+  const scene = !knownPage(pathname)
+    ? 'missing'
+    : pathname === '/pricing'
       ? 'pricing'
       : pageTitles.has(pathname)
         ? 'guide'
@@ -126,19 +131,34 @@ export default function Waitlist({
             : 'home';
   const discover = scene === 'home';
   useLayoutEffect(() => {
+    const bar = frame.current?.querySelector<HTMLElement>('.night-bar');
+    if (!bar) return;
+    let active = false;
+    const update = () => {
+      const next = window.scrollY > (active ? 8 : 26);
+      if (active === next) return;
+      active = next;
+      bar.toggleAttribute('data-scrolled', next);
+    };
+    bar.removeAttribute('data-scrolled');
+    update();
+    window.addEventListener('scroll', update, { passive: true });
+    return () => window.removeEventListener('scroll', update);
+  }, [pathname]);
+  useLayoutEffect(() => {
     if (limitMotion) return;
     const mm = gsap.matchMedia();
     mm.add('(prefers-reduced-motion:no-preference)', () => {
       const elements = frame.current?.querySelectorAll(
-        '.invite-copy>*:not(.sky-signature),.night-auth>form,.member-card>*,.support-page>h1,.support-page>.feature-guide,.support-page>.policy-copy',
+        '.invite-copy>*:not(.sky-signature),.night-auth>form,.member-card>*,.support-page>h1,.feature-steps>*,.feature-guide>form,.support-page>.policy-copy>*,.post-grid>button,.guide-directory>a,.lost-route>*,.sky-settings>section,.policy-reader>section',
       );
       if (elements?.length)
         gsap.from(elements, {
           y: 10,
-          opacity: 0.92,
-          duration: 0.46,
+          opacity: 0.78,
+          duration: 0.32,
           ease: 'power3.out',
-          stagger: 0.045,
+          stagger: { amount: 0.12 },
           clearProps: 'transform,opacity',
         });
     });
@@ -157,7 +177,10 @@ export default function Waitlist({
       {scene === 'pricing' || scene === 'guide' ? null : plain[0] ? (
         <div className="sky" aria-hidden />
       ) : (
-        <Sky day={day} paused={!motion[0] || limitMotion} />
+        <>
+          <Sky day={day} paused={!motion[0] || limitMotion} />
+          {snow[0] && motion[0] && !limitMotion && <ChristmasSnow />}
+        </>
       )}
       {(scene === 'home' || scene === 'member') && (
         <HolidayBar open={() => setPanel('A holiday avatar for your spot')} />
@@ -206,12 +229,36 @@ export default function Waitlist({
         )}
       </header>
       <main>
-        {scene === 'guide' ? (
-          <article key={pathname} className="support-page">
+        {scene === 'missing' ? (
+          <section className="lost-route">
+            <div aria-hidden className="lost-art">
+              4
+              <svg viewBox="0 0 120 120" fill="none" stroke="currentColor">
+                <circle cx="60" cy="60" r="49" strokeWidth="9" />
+                <circle cx="60" cy="60" r="40" strokeDasharray="1 6.854" strokeWidth="5" />
+                <g className="north">
+                  <path d="M60 25 71 60H49Z" fill="currentColor" />
+                  <path d="M60 95 71 60H49Z" fill="currentColor" opacity=".32" />
+                </g>
+              </svg>
+              4
+            </div>
+            <h1>
+              <span className="sr-only">404 </span>Page not found
+            </h1>
+            <p>The link may be out of date. Check the address or head back to Runly.</p>
+            <Link className="night-pill" to={access ? '/workspace' : '/'}>
+              {access ? 'Open workspace' : 'Back home'}
+            </Link>
+          </section>
+        ) : scene === 'guide' ? (
+          <article key={pathname} className="support-page" data-guide={guide}>
             <h1>
               {guide && guide in policyTitles
                 ? policyTitles[guide as keyof typeof policyTitles]
-                : pageTitles.get(pathname)}
+                : guide === 'Cookies'
+                  ? 'Cookie Policy'
+                  : pageTitles.get(pathname)}
             </h1>
             {feature ? (
               <FeatureGuide feature={feature} launch={launch} waiting={!!user && !access} />
@@ -222,13 +269,16 @@ export default function Waitlist({
             ) : guide === 'Documentation' ? (
               <Documentation />
             ) : guide === 'Community' ? (
-              <div className="policy-copy">
+              <div className="policy-copy company-page">
+                <GuideArt name="Community" />
+                <h2>Show us what you’re building.</h2>
+                <p>Share a preview on Discord, ask for feedback, or follow Runly for updates.</p>
                 <div className="help-links">
                   <SocialLinks />
                 </div>
               </div>
             ) : guide === 'What’s new' ? (
-              <div className="policy-copy">
+              <div className="policy-copy release-notes">
                 <h3>Beta waitlist</h3>
                 <p>
                   Choose a public name or hide it on the roster. You can change your avatar and
@@ -241,16 +291,25 @@ export default function Waitlist({
                 </p>
               </div>
             ) : guide === 'About' ? (
-              <div className="policy-copy">
+              <div className="policy-copy company-page">
+                <GuideArt name="About" />
+                <h2>Keep the idea and the work together.</h2>
                 <p>
                   Runly is a workspace for turning a conversation into a working site or app. A
                   project holds the brief and shared files. Each chat keeps its own drafts, so you
                   can try a different direction without replacing the original.
                 </p>
+                <div className="help-links">
+                  <Link to="/product">Explore the tools</Link>
+                  <Link to="/docs">Read the guide</Link>
+                  <Link to="/community">Join the community</Link>
+                </div>
               </div>
             ) : guide === 'Careers' ? (
-              <div className="policy-copy">
-                <p>There are no openings listed here. Follow Runly for hiring updates.</p>
+              <div className="policy-copy company-page">
+                <GuideArt name="Careers" />
+                <h2>Working at Runly</h2>
+                <p>There are no open roles right now. Follow Runly for hiring updates.</p>
                 <div className="help-links">
                   <SocialLinks />
                 </div>
@@ -262,14 +321,20 @@ export default function Waitlist({
             ) : guide === 'How it works' ? (
               <Tour />
             ) : guide === 'Cookies' ? (
-              <CookieChoice settings={() => show('Settings')} privacy={() => show('Privacy')} />
+              <PolicyLayout section="Cookies">
+                <CookieChoice settings={() => show('Settings')} />
+              </PolicyLayout>
             ) : guide === 'Settings' ? (
               <>
+                <p className="device-note">
+                  Display and privacy choices are saved in this browser.
+                </p>
                 <Preferences
                   adminAccess={initial?.adminAccess}
                   avatar={data?.avatar}
                   day={[day, setTheme]}
                   plain={plain}
+                  snow={snow}
                   motion={motion}
                   compact={compact}
                   dates={dates}

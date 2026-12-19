@@ -4,6 +4,6 @@
 @plugin 'daisyui' {
   themes: false;
   prefix: 'daisy-';
-  exclude: rootscrollgutter;
+  exclude: rootscrollgutter, scrollbar;
   logs: false;
 }

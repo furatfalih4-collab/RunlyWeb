@@ -1,0 +1,494 @@
+:root {
+  --quick: 160ms var(--settle);
+}
+/* A non-auto scrollbar-color overrides Chromium's thumb, track and button styles. */
+@supports selector(::-webkit-scrollbar) {
+  :root {
+    scrollbar-color: auto;
+    scrollbar-width: auto;
+  }
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  ::-webkit-scrollbar-track,
+  ::-webkit-scrollbar-corner {
+    background: transparent;
+  }
+  ::-webkit-scrollbar-track:vertical {
+    margin-block: 12px;
+  }
+  ::-webkit-scrollbar-track:horizontal {
+    margin-inline: 12px;
+  }
+  ::-webkit-scrollbar-button,
+  ::-webkit-scrollbar-button:single-button {
+    display: none;
+    width: 0;
+    height: 0;
+  }
+  ::-webkit-scrollbar-thumb {
+    border: 3px solid transparent;
+    background: color-mix(in srgb, var(--text, #586880) 32%, transparent) padding-box;
+    border-radius: 20px;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    border-width: 2px;
+    background-color: color-mix(in srgb, var(--text, #586880) 52%, transparent);
+  }
+}
+@supports not selector(::-webkit-scrollbar) {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in srgb, var(--text) 32%, transparent) transparent;
+  }
+}
+
+/* Navigation stays transparent. The current example can remain readable when the pointer leaves. */
+.night
+  .night-bar
+  .center-nav
+  :is(.sky-toggle, .price-link, button:not(.sky-menu button)):is(:hover, [aria-expanded='true']) {
+  background: transparent;
+  color: var(--text);
+  box-shadow: none;
+}
+.night .center-nav .sky-navigation::after {
+  content: '';
+  position: absolute;
+  inset: auto 6% -9px;
+  height: 10px;
+  pointer-events: none;
+}
+.night .center-nav .sky-navigation:has(.sky-menu)::after {
+  pointer-events: auto;
+}
+
+.guide-symbol {
+  width: 18px;
+  height: 18px;
+  stroke-width: 1.65;
+}
+
+/* Let the ribbon scroll away. Keep one full-bleed backdrop behind the navigation. */
+.night[data-theme] {
+  padding-top: 0;
+  --nav-height: 68px;
+}
+.night[data-theme]:has(.holiday-bar) {
+  padding-top: var(--ribbon);
+}
+.night[data-theme] .night-bar {
+  --header-frost: rgb(36 36 39 / 79%);
+  --header-hairline: rgb(255 255 255 / 16%);
+  --header-sheen: rgb(255 255 255 / 6%);
+  position: sticky;
+  top: 0;
+  z-index: 11;
+  min-height: var(--nav-height);
+  border-radius: 0;
+}
+.night[data-theme='light'] .night-bar {
+  --header-frost: rgb(248 251 255 / 55%);
+  --header-hairline: rgb(33 53 83 / 16%);
+  --header-sheen: rgb(255 255 255 / 27%);
+}
+/* A negative stacking level can leave the sticky backdrop sampling an empty
+   layer in Chromium. Keep the glass at zero and the flex items above it. */
+.night .night-bar > * {
+  z-index: 1;
+}
+.night .night-bar::before,
+.night .night-bar::after {
+  content: '';
+  position: absolute;
+  inset: 0 calc(50% - 50vw);
+  z-index: 0;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 200ms var(--ease);
+}
+.night .night-bar::before {
+  background: linear-gradient(transparent 25%, var(--header-sheen)), var(--header-frost);
+  border-bottom: 1px solid var(--header-hairline);
+  box-shadow:
+    inset 0 -1px 0 var(--header-sheen),
+    0 2px 8px #08142308;
+  -webkit-backdrop-filter: blur(30px) saturate(145%);
+  backdrop-filter: blur(30px) saturate(145%);
+}
+.night .night-bar::after {
+  background: url('/landing/frost-grain.png') repeat;
+}
+.night .night-bar[data-scrolled]::before {
+  opacity: 1;
+}
+.night .night-bar[data-scrolled]::after {
+  opacity: 0.04;
+}
+.night[data-theme='dark'] .night-bar[data-scrolled] {
+  --button: #fff;
+  --button-text: #151517;
+  --button-hover: #e7e7eb;
+}
+.night[data-theme='dark'] .night-bar[data-scrolled] .center-nav {
+  color: #c6c6ce;
+}
+.night.discovery .discover-hero {
+  min-height: calc(100svh - var(--nav-height));
+}
+.night.discovery:has(.holiday-bar) .discover-hero {
+  min-height: calc(100svh - var(--nav-height) - var(--ribbon));
+}
+.night .policy-layout nav {
+  top: calc(var(--nav-height) + 18px);
+}
+.night :is(.explainer, .support-page) :is(section, h2, textarea, summary) {
+  scroll-margin-top: calc(var(--nav-height) + 16px);
+}
+@media (max-width: 760px) {
+  .night[data-theme] {
+    --nav-height: calc(58px + env(safe-area-inset-top));
+  }
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .night .night-bar::before {
+    background: var(--surface);
+  }
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .night .night-bar::before {
+    background: var(--surface);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  .night .night-bar::after {
+    display: none;
+  }
+}
+@media (min-width: 761px) {
+  .night.discovery .night-bar {
+    width: min(100%, 1320px);
+    padding-inline: clamp(20px, 5vw, 48px);
+  }
+  .night .night-bar .center-nav {
+    height: var(--nav-height);
+  }
+  .night .night-bar .sky-navigation {
+    display: flex;
+    align-items: center;
+    height: 100%;
+  }
+  .night .night-bar .center-nav .sky-menu {
+    --wide-menu: 684px;
+    --tint: color-mix(in srgb, var(--surface) 91%, #719ecf);
+    top: calc(100% + 3px);
+    left: 0;
+    translate: none;
+    width: max-content;
+    overflow: hidden;
+    border: 0;
+    border-radius: 20px;
+    box-shadow:
+      0 18px 42px #06182d20,
+      0 4px 10px #06182d10,
+      0 0 0 1px #081d3908;
+    background: var(--tint);
+    max-height: none;
+  }
+  .night .sky-panel {
+    width: min(544px, calc(100vw - 44px));
+    max-height: calc(100dvh - var(--nav-height) - 18px);
+    overflow: auto;
+    overscroll-behavior: contain;
+  }
+  .night:has(.holiday-bar) .night-bar:not([data-scrolled]) .sky-panel {
+    max-height: calc(100dvh - var(--nav-height) - var(--ribbon) - 18px);
+  }
+  .night .sky-menu[data-panel='Resources'] .sky-panel {
+    width: var(--wide-menu);
+  }
+  .night .center-nav .sky-columns {
+    background: var(--surface);
+    gap: 12px;
+    padding: 16px 18px 18px;
+    border-radius: 0 0 18px 18px;
+  }
+  .night .center-nav .sky-columns-single section {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0 12px;
+  }
+  .sky-columns-single h2 {
+    grid-column: 1/-1;
+  }
+  .night .sky-columns h2 {
+    font-size: 12px;
+    margin: 6px 11px 4px;
+    font-weight: 520;
+    color: var(--muted);
+  }
+  .night .center-nav .sky-columns a {
+    padding: 9px 11px;
+    font-size: 13px;
+    line-height: 1.38;
+    text-wrap: pretty;
+    color: var(--muted);
+    border-radius: 10px;
+  }
+  .night .sky-columns a strong {
+    font-size: 15px;
+    font-weight: 560;
+    letter-spacing: -0.02em;
+  }
+  .night .center-nav .sky-columns a:is(:hover, :focus-visible) {
+    background: color-mix(in srgb, var(--text) 5%, transparent);
+    color: var(--secondary);
+  }
+  .night .center-nav .sky-detail {
+    padding: 8px 22px 8px 28px;
+    gap: 16px;
+    font-size: 13px;
+    background: transparent;
+    min-height: 48px;
+  }
+  .night .center-nav .sky-detail p[role='status'] {
+    animation: prompt-change 0.2s var(--settle);
+    min-height: 2.9em;
+    align-content: center;
+  }
+  @keyframes prompt-change {
+    from {
+      translate: 0 2px;
+      opacity: 0.55;
+    }
+  }
+  .night .center-nav .sky-detail p {
+    color: var(--muted);
+    min-height: 0;
+    line-height: 1.45;
+  }
+  .night .center-nav .sky-detail strong {
+    display: inline;
+    margin: 0 8px 0 0;
+    font-size: 13px;
+    font-weight: 560;
+  }
+  .night .center-nav .sky-detail button,
+  .night .center-nav .sky-detail button:enabled:hover {
+    background: none;
+    color: var(--text);
+    box-shadow: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 6px 0;
+    font-size: 13px;
+    min-height: 32px;
+    font-weight: 500;
+  }
+  .sky-detail button svg {
+    width: 14px;
+    height: 14px;
+    transition: translate 0.24s var(--settle);
+  }
+  .sky-detail button:hover svg {
+    translate: 3px;
+  }
+}
+@media (min-width: 761px) and (max-width: 960px) {
+  .night.discovery .night-bar {
+    padding-inline: 16px;
+  }
+}
+@media (min-width: 1231px) {
+  .night .night-bar nav[aria-label='Waitlist navigation'] {
+    position: static;
+  }
+  .night .night-bar .center-nav {
+    position: absolute;
+    left: 50%;
+    translate: -50% 0;
+  }
+}
+.runly-app.tucked .open-drawer.icon-button:is(:hover, :focus-visible) {
+  background: color-mix(in srgb, var(--text) 8%, transparent);
+}
+.runly-app :is(.open-drawer, .side-brand .icon-button) svg {
+  width: 20px;
+  height: 20px;
+  stroke-width: 1.7;
+}
+.runly-app .workspace .workspace-menu > div {
+  background: var(--surface);
+  border: 1px solid var(--soft-line);
+  box-shadow: var(--shadow-menu);
+  width: min(248px, 90vw);
+  max-height: calc(100dvh - 88px);
+  overflow: auto;
+}
+.runly-app .workspace .workspace-menu > div > :is(button, a) {
+  border-radius: 10px;
+  min-height: 40px;
+  color: var(--text);
+  font-size: 14px;
+  transition: background-color var(--quick);
+}
+.runly-app .workspace .workspace-menu > div svg {
+  width: 17px;
+  height: 17px;
+  color: var(--secondary);
+}
+.runly-app .workspace .workspace-menu > div > button.delete-chat,
+.runly-app .workspace .workspace-menu > div > button.delete-chat svg {
+  color: var(--error);
+}
+.runly-app .workspace-menu summary > svg {
+  transition: rotate 0.24s var(--settle);
+}
+.runly-app .workspace-menu[open] summary > svg {
+  rotate: 180deg;
+}
+@media (min-width: 761px) {
+  .runly-app .workspace .conversation-toolbar {
+    gap: 4px;
+  }
+  .runly-app .workspace .workspace-menu > summary.icon-button {
+    width: 28px;
+    height: 28px;
+    min-height: 28px;
+    border-radius: 50%;
+    background: transparent;
+    box-shadow: none;
+    border: 0;
+  }
+  .runly-app .workspace .workspace-menu[open] > summary.icon-button,
+  .runly-app .workspace .workspace-menu > summary.icon-button:hover {
+    background: color-mix(in srgb, var(--text) 8%, transparent);
+  }
+  .runly-app .workspace .conversation-title h1 {
+    font-size: 16px;
+    font-weight: 580;
+    line-height: 1.4;
+    letter-spacing: -0.02em;
+  }
+}
+.runly-app .workspace .message {
+  font-size: clamp(15px, 1.1vw, 16px);
+  line-height: 1.62;
+  letter-spacing: -0.008em;
+  overflow-wrap: anywhere;
+}
+.runly-app .workspace .message .markdown {
+  font-size: inherit;
+  line-height: inherit;
+}
+
+/* Retain native checkboxes for forms and keyboard input. */
+:root
+  :is(.night .sky-setting, .runly-app .admin-switch, .runly-app .account-section .replay-choice)
+  input[type='checkbox'] {
+  appearance: none;
+  display: block;
+  position: relative;
+  box-sizing: border-box;
+  flex: 0 0 42px;
+  width: 42px;
+  height: 25px;
+  min-height: 25px;
+  border: 0;
+  border-radius: 99px;
+  padding: 0;
+  margin: 0;
+  cursor: pointer;
+  background: color-mix(in srgb, var(--text) 24%, transparent);
+  box-shadow: none;
+  transition: background 0.24s var(--settle);
+}
+:root
+  :is(.night .sky-setting, .runly-app .admin-switch, .runly-app .account-section .replay-choice)
+  input[type='checkbox']::before {
+  content: '';
+  position: absolute;
+  left: 2px;
+  top: 2px;
+  width: 21px;
+  height: 21px;
+  background: white;
+  border: 0;
+  box-shadow: 0 1px 4px #0003;
+  border-radius: 50%;
+  transform: none;
+  transition: transform 0.26s var(--settle);
+}
+:root
+  :is(.night .sky-setting, .runly-app .admin-switch, .runly-app .account-section .replay-choice)
+  input[type='checkbox']:checked {
+  background: #2878e1;
+}
+:root
+  :is(.night .sky-setting, .runly-app .admin-switch, .runly-app .account-section .replay-choice)
+  input[type='checkbox']:checked::before {
+  transform: translateX(17px);
+}
+:root
+  :is(.night .sky-setting, .runly-app .admin-switch, .runly-app .account-section .replay-choice)
+  input[type='checkbox']:disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
+}
+@media (forced-colors: active) {
+  :root
+    :is(.night .sky-setting, .runly-app .admin-switch, .runly-app .account-section .replay-choice)
+    input[type='checkbox'] {
+    appearance: auto;
+  }
+  :root
+    :is(.night .sky-setting, .runly-app .admin-switch, .runly-app .account-section .replay-choice)
+    input[type='checkbox']::before {
+    content: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root :is(.night, .runly-app) *::before,
+  :root :is(.night, .runly-app) *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+:root [data-reduce='true'] *::before,
+:root [data-reduce='true'] *::after {
+  animation: none !important;
+  transition: none !important;
+}
+
+:where(.runly-app, .night) :is(button, summary, a) {
+  touch-action: manipulation;
+}
+:where(.runly-app, .night)
+  :is(
+    .settings-nav a,
+    .publishing-week button,
+    .brief-add,
+    .post-filters button,
+    .segmented button,
+    .workspace-menu button
+  ) {
+  transition:
+    background-color var(--quick),
+    color var(--quick),
+    scale var(--quick);
+}
+:where(.runly-app, .night)
+  :is(
+    .settings-nav a,
+    .publishing-week button,
+    .brief-add,
+    .post-filters button,
+    .segmented button,
+    .workspace-menu button
+  ):active {
+  scale: 0.975;
+  transition-duration: 70ms;
+}

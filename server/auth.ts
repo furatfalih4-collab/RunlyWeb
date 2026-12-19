@@ -1,3 +1,4 @@
+import { syncBudget } from './budget.js';
 import { enroll, waitingRoom } from './waitlist.js';
 import { randomBytes, scrypt as scryptCallback, timingSafeEqual, createHash } from 'node:crypto';
 import { promisify } from 'node:util';
@@ -88,6 +89,20 @@ export function sessionUser(req: Request): User | null {
       )
     : undefined;
   if (!user || (!localMode && user.id === 'local') || user.suspended) return null;
+  if (
+    one(
+      'SELECT 1 FROM budget_wallets WHERE user_id=? AND resets<=? UNION ALL SELECT 1 FROM budget_terms t WHERE user_id=? AND starts<=? AND ends>? AND NOT EXISTS (SELECT 1 FROM budget_wallets w WHERE w.user_id=t.user_id AND w.cycle IS NOT NULL) LIMIT 1',
+      user.id,
+      Date.now(),
+      user.id,
+      Date.now(),
+      Date.now(),
+    )
+  ) {
+    const w = syncBudget(user.id);
+    user.plan = w.plan;
+    user.credits = Math.floor(w.balance / 10000000);
+  }
   const result = publicUser(user);
   if (
     eligibleOwner(result) &&

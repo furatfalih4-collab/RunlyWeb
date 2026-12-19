@@ -162,11 +162,11 @@ export function refreshAlerts() {
       Date.now(),
     );
   for (const row of all(
-    'SELECT user_id,SUM(-amount) consumed FROM ledger WHERE amount<0 AND created_at>? GROUP BY user_id HAVING SUM(-amount)>?',
+    'SELECT user_id,SUM(charged)/10000000.0 consumed FROM budget_runs WHERE settled_at>? GROUP BY user_id HAVING SUM(charged)/10000000.0>?',
     since,
     Number(process.env.ALERT_USER_DAILY_CREDITS || 2000),
   ))
-    add('consumption', row.user_id, `${row.consumed} credits reserved in the last 24 hours`);
+    add('consumption', row.user_id, `${row.consumed} credits used in the last 24 hours`);
   const costs = one('SELECT SUM(cost_usd) total FROM usage WHERE created_at>?', since)?.total || 0;
   if (costs > Number(process.env.ALERT_DAILY_COST_USD || 50))
     add(
@@ -207,6 +207,14 @@ export function operations() {
   });
   return {
     daily,
+    finances: one(`SELECT
+      (SELECT COALESCE(SUM(amount_minor),0) FROM revenue WHERE lower(currency)='usd') receipts,
+      (SELECT COUNT(*) FROM revenue WHERE lower(currency)<>'usd') foreign_receipts,
+      (SELECT COUNT(*) FROM usage WHERE cost_usd IS NULL) missing,
+      (SELECT COUNT(*) FROM infrastructure_usage i WHERE cost_usd IS NULL AND NOT EXISTS (SELECT 1 FROM usage s WHERE s.job_id=i.job_id AND s.provider='e2b')) missing_infra,
+      (SELECT COALESCE(SUM(cost_usd),0) FROM infrastructure_usage i WHERE NOT EXISTS (SELECT 1 FROM usage s WHERE s.job_id=i.job_id AND s.provider='e2b')) historical_infra,
+      (SELECT COALESCE(SUM(charged),0) FROM budget_runs) spent,
+      (SELECT COALESCE(SUM(held),0) FROM budget_runs WHERE charged IS NULL) pending`),
     snapshotAt: Date.now(),
     inbox: one(
       'SELECT (SELECT COUNT(*) FROM waitlist) waiting, (SELECT COUNT(*) FROM member_requests WHERE resolved_at IS NULL) unresolved,(SELECT COUNT(*) FROM users WHERE suspended=1) suspended',
@@ -215,13 +223,16 @@ export function operations() {
       `SELECT (SELECT COUNT(*) FROM users) users,(SELECT COUNT(DISTINCT e.user_id) FROM product_events e JOIN users u ON u.id=e.user_id WHERE e.created_at>?) "activeUsers",
          (SELECT COUNT(*) FROM jobs) requests,(SELECT COALESCE(SUM(input_tokens+output_tokens),0) FROM usage) tokens,
          (SELECT COALESCE(SUM(cost_usd),0) FROM usage WHERE cost_basis<>'credits') "recordedCost",
-         (SELECT COALESCE(SUM(-amount),0) FROM ledger WHERE amount<0) "reservedCredits",
+
          (SELECT AVG(finished_at-started_at) FROM jobs WHERE finished_at IS NOT NULL AND started_at IS NOT NULL) "responseMs"`,
       Date.now() - 30 * 86400000,
     ),
 
     byUser: all(
-      'SELECT u.id,u.name,COUNT(DISTINCT j.id) requests,COALESCE(SUM(s.cost_usd),0) cost_usd,COALESCE(SUM(s.input_tokens+s.output_tokens),0) tokens FROM users u LEFT JOIN jobs j ON j.user_id=u.id LEFT JOIN usage s ON s.job_id=j.id GROUP BY u.id',
+      `SELECT u.id,u.name,COALESCE(s.requests,0) requests,COALESCE(s.cost,0) cost_usd,COALESCE(s.tokens,0) tokens,COALESCE(b.spent,0) spent
+      FROM users u LEFT JOIN (SELECT user_id,COUNT(*) requests,SUM(cost_usd) cost,SUM(input_tokens+output_tokens) tokens FROM usage WHERE cost_basis<>'credits' GROUP BY user_id) s ON s.user_id=u.id
+      LEFT JOIN (SELECT user_id,SUM(charged) spent FROM budget_runs GROUP BY user_id) b ON b.user_id=u.id
+      ORDER BY cost_usd DESC`,
     ),
     byProject: all(
       'SELECT p.id,p.name,COALESCE(SUM(u.cost_usd),0) cost_usd,COALESCE(SUM(u.input_tokens+u.output_tokens),0) tokens FROM projects p LEFT JOIN jobs j ON j.project_id=p.id LEFT JOIN usage u ON u.job_id=j.id GROUP BY p.id ORDER BY cost_usd DESC LIMIT 100',

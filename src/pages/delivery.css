@@ -1,0 +1,43 @@
+.delivery-form {
+  display: grid;
+  gap: 16px;
+  padding-block: 12px;
+  overflow-wrap: anywhere;
+}
+.delivery-form :is(video, img) {
+  width: 100%;
+  max-height: 32vh;
+  object-fit: contain;
+  border-radius: 12px;
+}
+.delivery-form input {
+  width: 100%;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  padding: 10px;
+  border-radius: 12px;
+  min-width: 0;
+}
+.delivery-desk,
+.delivery-line {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-block: 12px;
+}
+.delivery-desk {
+  flex-wrap: wrap;
+}
+.delivery-desk :is(p, .delivery-line) {
+  width: 100%;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.delivery-line {
+  justify-content: space-between;
+}
+.delivery-line span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

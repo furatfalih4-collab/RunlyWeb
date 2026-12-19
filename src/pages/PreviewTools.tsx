@@ -1,9 +1,15 @@
 import { Choice } from '../design/Choice';
-import { useEffect, useState, useRef } from 'react';
+import { useLayoutEffect, useEffect, useState, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import {
+  Maximize2,
+  Minimize2,
   Check,
   Globe,
+  MousePointer2,
+  MessageSquareText,
+  Folder,
+  CheckCheck,
   Code2,
   FileText,
   Layers,
@@ -28,6 +34,8 @@ const modes = [
   ['more', 'More', Layers],
 ] as const;
 type Tools = {
+  expanded: boolean;
+  expand: () => void;
   tab: string;
   change: (mode: string) => void;
   device: string;
@@ -119,6 +127,8 @@ function PageChooser({ page, pages, navigate }: Pick<Tools, 'page' | 'pages' | '
   );
 }
 export function PreviewTools({
+  expanded,
+  expand,
   tab,
   change,
   device,
@@ -132,10 +142,73 @@ export function PreviewTools({
   publish,
   media,
 }: Tools) {
+  const toolbar = useRef<HTMLDivElement>(null);
+  const before = useRef<DOMRect[]>([]);
+  const animations = useRef<Animation[]>([]);
+  function selectMode(mode: string) {
+    const group = toolbar.current?.querySelector('.preview-modes');
+    if (group) {
+      before.current = [group, ...group.querySelectorAll('button')].map((el) =>
+        el.getBoundingClientRect(),
+      );
+    }
+    change(mode);
+  }
+  useLayoutEffect(() => {
+    const root = toolbar.current,
+      group = root?.querySelector('.preview-modes');
+    const from = before.current;
+    before.current = [];
+    if (
+      !root ||
+      !group ||
+      !from.length ||
+      matchMedia('(prefers-reduced-motion: reduce)').matches ||
+      root.closest('[data-reduce=true]')
+    )
+      return;
+    animations.current.forEach((a) => a.cancel());
+    const options = { duration: 290, easing: 'cubic-bezier(.22,.82,.24,1)' };
+    const dest = [group, ...group.querySelectorAll('button')].map((el) =>
+      el.getBoundingClientRect(),
+    );
+    const delta = from[0].left - dest[0].left;
+    const slide = (el: Element, x: number) =>
+      el.animate([{ translate: x + 'px 0' }, { translate: '0px 0' }], options);
+    const running = [slide(group, delta)];
+    group.querySelectorAll('button').forEach((btn, i) => {
+      const prev = from[i + 1],
+        next = dest[i + 1];
+      if (!prev || !next) return;
+      running.push(slide(btn, prev.left - next.left - delta));
+    });
+    root
+      .querySelectorAll('.preview-tools,.studio-actions,.selected span,[aria-label="Close view"]')
+      .forEach((el) => {
+        running.push(
+          el.animate(
+            [
+              { opacity: 0, translate: '-4px 0' },
+              { opacity: 1, translate: '0px 0' },
+            ],
+            { ...options, duration: 220 },
+          ),
+        );
+      });
+    animations.current = running;
+  }, [tab, media]);
   const active = tab === 'runs' ? 'more' : tab;
   const Screen = device === 'mobile' ? Smartphone : device === 'tablet' ? Tablet : Monitor;
   return (
-    <div className="preview-toolbar">
+    <div ref={toolbar} className="preview-toolbar" data-view={media ? 'media' : tab}>
+      <button
+        className="expand-view"
+        aria-label={expanded ? 'Restore split view' : 'Expand preview'}
+        title={expanded ? 'Restore split view (Esc)' : 'Expand preview'}
+        onClick={expand}
+      >
+        {expanded ? <Minimize2 /> : <Maximize2 />}
+      </button>
       {media ? (
         <strong>Generated media</strong>
       ) : (
@@ -145,13 +218,13 @@ export function PreviewTools({
               <button
                 key={id}
                 className={active === id ? 'selected' : ''}
-                onClick={() => change(id)}
+                onClick={() => selectMode(id)}
                 aria-pressed={active === id}
                 aria-label={label}
                 title={label}
               >
                 <Icon />
-                {active === id && <span>{label}</span>}
+                {active === id && <span>{tab === 'runs' ? 'Run history' : label}</span>}
               </button>
             ))}
           </div>
@@ -175,7 +248,19 @@ export function PreviewTools({
                   aria-label="Refresh preview"
                   title="Refresh preview"
                   disabled={!page}
-                  onClick={refresh}
+                  onClick={(e) => {
+                    refresh();
+                    if (
+                      !matchMedia('(prefers-reduced-motion: reduce)').matches &&
+                      localStorage.getItem('runly-reduce-motion') !== 'yes'
+                    )
+                      e.currentTarget
+                        .querySelector('svg')
+                        ?.animate([{ transform: 'rotate(0)' }, { transform: 'rotate(360deg)' }], {
+                          duration: 440,
+                          easing: 'cubic-bezier(.2,.8,.22,1)',
+                        });
+                  }}
                 >
                   <RefreshCw />
                 </button>
@@ -200,10 +285,7 @@ export function PreviewTools({
           )}
           {tab !== 'preview' && (
             <>
-              <strong className="view-title">
-                {tab === 'runs' ? 'Run history' : modes.find((m) => m[0] === tab)?.[1]}
-              </strong>
-              <button onClick={() => change('preview')} aria-label="Close view">
+              <button onClick={() => selectMode('preview')} aria-label="Close view">
                 <X />
               </button>
             </>
@@ -238,12 +320,9 @@ const tips = [
     'Follow the build',
     'Open More, then Runs, to see which steps have finished and which are still running.',
   ],
-  [
-    'Talk through a change',
-    'Switch from Build to Discuss to ask a question before editing your site.',
-  ],
+  ['Talk through a change', 'Use Chat to explore ideas before asking Runly to build them.'],
 ];
-export function PreviewTips() {
+export function PreviewTips({ building }: { building: boolean }) {
   const [slide, setSlide] = useState(0),
     [paused, setPaused] = useState(
       () =>
@@ -256,8 +335,42 @@ export function PreviewTips() {
     return () => clearTimeout(id);
   }, [slide, paused]);
   return (
-    <div className="preview-tips">
+    <div className="preview-tips" data-paused={paused}>
       <section>
+        <div className="tip-stage" aria-hidden="true">
+          <div className="tip-window">
+            <div className="tip-bar">
+              <i />
+              <i />
+              <i />
+            </div>
+            <div className="tip-landscape">
+              <div className="tip-sun" />
+              <div className="tip-hill" />
+              <div className="tip-hill near" />
+            </div>
+            <div className="tip-lines">
+              <b />
+              <b />
+              <b />
+            </div>
+          </div>
+          <div key={slide} className="tip-symbol">
+            {slide === 0 ? (
+              <Smartphone />
+            ) : slide === 1 ? (
+              <Folder />
+            ) : slide === 2 ? (
+              <CheckCheck />
+            ) : (
+              <MessageSquareText />
+            )}
+          </div>
+          <MousePointer2 className="tip-cursor" fill="currentColor" />
+        </div>
+        <span className="tip-status">
+          {building ? 'Build in progress' : 'Waiting for a preview'}
+        </span>
         <div key={slide}>
           <h3>{tips[slide][0]}</h3>
           <p>{tips[slide][1]}</p>

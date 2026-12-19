@@ -9,7 +9,14 @@ export const HistoryMessage = memo(
   function HistoryMessage({ item }: { item: Message }) {
     return (
       <article className={'message ' + item.role}>
-        <div className="sr-only">{item.role === 'assistant' ? 'Runly' : 'You'}</div>
+        {item.role === 'assistant' ? (
+          <div className="reply-by">
+            <span />
+            Runly
+          </div>
+        ) : (
+          <span className="sr-only">You</span>
+        )}
         <div className="markdown">
           <ReactMarkdown remarkPlugins={[remarkGfm]}>{item.content}</ReactMarkdown>
         </div>

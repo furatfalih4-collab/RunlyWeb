@@ -1,3 +1,4 @@
+import { monthlyBudget } from '../shared/subscriptions.js';
 import { credential } from './policy.js';
 export type ModelSpec = {
   id: string;
@@ -72,12 +73,30 @@ export const models: ModelSpec[] = [
     output: 0,
     key: 'MOONSHOT_API_KEY',
   },
+  {
+    id: 'opencode',
+    provider: 'opencode',
+    model: 'claude-haiku-5-5',
+    tier: 'economy',
+    input: 0.1,
+    output: 0.5,
+    key: 'OPENCODE_API_KEY',
+  },
+  {
+    id: 'haiku',
+    provider: 'anthropic',
+    model: 'claude-haiku-5-5',
+    tier: 'economy',
+    input: 0.1,
+    output: 0.5,
+    key: 'ANTHROPIC_API_KEY',
+  },
 ];
 export const plans = {
   free: { name: 'Personal', monthlyCredits: 0, premium: false },
-  starter: { name: 'Plus', monthlyCredits: 2500, premium: false },
-  studio: { name: 'Pro', monthlyCredits: 5000, premium: true },
-  pro: { name: 'Max', monthlyCredits: 8500, premium: true },
+  starter: { name: 'Plus', monthlyCredits: monthlyBudget.starter * 100, premium: false },
+  studio: { name: 'Pro', monthlyCredits: monthlyBudget.studio * 100, premium: true },
+  pro: { name: 'Max', monthlyCredits: monthlyBudget.pro * 100, premium: true },
   local: { name: 'Local workspace', monthlyCredits: 0, premium: true },
 };
 export const operationCredits = { chat: 10, agent: 120, image: 30, video: 180 };
@@ -85,15 +104,33 @@ export function availableModels() {
   const disabled = (process.env.RUNLY_DISABLED_MODELS || '').split(',').map((id) => id.trim());
   return models.filter((m) => !disabled.includes(m.id) && m.model && credential(m.key));
 }
-export function selectModel(selection = 'auto', kind = 'chat', plan = 'free') {
+export function selectModel(
+  selection = 'auto',
+  kind = 'chat',
+  plan = 'free',
+  prompt = '',
+  credits = Infinity,
+) {
   const enabled = availableModels();
   const preferred =
     (kind === 'agent' ? process.env.RUNLY_AGENT_MODEL : process.env.RUNLY_CHAT_MODEL)?.trim() || '';
+  const complex =
+    prompt.length > 6000 ||
+    /\b(architect\w*|distributed|migrat\w*|concurren\w*|multi[- ]tenant|security audit|redesign the entire)\b/i.test(
+      prompt,
+    );
+  const simple =
+    prompt.length < 450 &&
+    !complex &&
+    (/\b(typo|rename|spelling|translate|summari[sz]e|rephrase)\b/i.test(prompt) ||
+      (kind === 'chat' &&
+        !/\b(code|implement|debug|build|design|refactor|api|function|error)\b/i.test(prompt)));
+  const route = credits < 6 || simple ? 'haiku' : complex && credits >= 20 ? 'deep' : 'thoughtful';
   const candidates =
     selection === 'auto'
       ? kind === 'agent'
-        ? [preferred, 'thoughtful', 'balanced', 'versatile']
-        : [preferred, 'quick', 'balanced', 'thoughtful', 'versatile']
+        ? [preferred, route, 'thoughtful', 'haiku', 'balanced', 'versatile', 'opencode']
+        : [preferred, route, 'thoughtful', 'haiku', 'quick', 'balanced', 'versatile', 'opencode']
       : [selection];
   const model = candidates
     .map((id) =>
@@ -114,7 +151,7 @@ export function selectModel(selection = 'auto', kind = 'chat', plan = 'free') {
       },
     );
   if (model.tier === 'premium' && !plans[plan as keyof typeof plans]?.premium)
-    throw Object.assign(new Error('This model requires Studio or Pro'), { status: 403 });
+    throw Object.assign(new Error('This model requires Pro or Max'), { status: 403 });
   return model;
 }
 export function providerStatuses() {
@@ -135,7 +172,19 @@ export function providerStatuses() {
       id: 'google',
       name: 'Google',
       configured: !!credential('GEMINI_API_KEY'),
+      capabilities: ['Text', 'Code', 'Images'],
+    },
+    {
+      id: 'opencode',
+      name: 'OpenCode',
+      configured: !!credential('OPENCODE_API_KEY'),
       capabilities: ['Text', 'Code'],
+    },
+    {
+      id: 'fal',
+      name: 'Kling 4.0 via fal',
+      configured: !!credential('FAL_KEY'),
+      capabilities: ['Video'],
     },
     {
       id: 'xai',

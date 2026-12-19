@@ -144,7 +144,7 @@
 .runly-app :is(.admin-list li, .hub-item, .project-rows li) {
   transition: background-color 0.19s var(--ease);
 }
-.runly-app :is(.admin-list li, .hub-item, .project-rows li):hover {
+.runly-app :is(.admin-list li:not(.audit-row), .hub-item, .project-rows li):hover {
   background: var(--hover);
 }
 .beta-control .queue-list small {
@@ -353,4 +353,240 @@
     bottom: 51%;
     width: 9vw;
   }
+}
+
+.sky .daylight {
+  background: linear-gradient(174deg, #63a3ec 1%, #87baf2 49%, #badcf9);
+}
+.sky .daylight .wisps {
+  opacity: 0.85;
+  filter: blur(1.25px);
+  will-change: transform;
+}
+.sky .daylight .wisps.layer-0 {
+  width: clamp(570px, 77vw, 1340px);
+  left: -27%;
+  bottom: -24%;
+}
+.sky .daylight .wisps.layer-1 {
+  width: clamp(560px, 69vw, 1260px);
+  right: -27%;
+  bottom: -8%;
+  rotate: -14deg;
+}
+.sky .daylight .wisps.layer-2 {
+  width: clamp(370px, 52vw, 990px);
+  left: 28%;
+  bottom: -31%;
+  opacity: 0.64;
+}
+.sky .daylight .wisps.layer-3 {
+  width: clamp(430px, 49vw, 810px);
+  right: -19%;
+  top: -20%;
+  bottom: auto;
+  opacity: 0.49;
+}
+.runly-app.conversation-route .sky .daylight .wisps.layer-0 {
+  left: -18%;
+  bottom: -6%;
+}
+.runly-app.conversation-route .sky .daylight .wisps.layer-1 {
+  right: -14%;
+  bottom: -14%;
+}
+.runly-app.conversation-route .sky .daylight .wisps.layer-2 {
+  bottom: 36%;
+  left: 6%;
+  opacity: 0.5;
+}
+@media (max-width: 650px) {
+  .sky .daylight .wisps.layer-0 {
+    left: -64%;
+    bottom: -6%;
+  }
+  .sky .daylight .wisps.layer-1 {
+    right: -82%;
+    bottom: 14%;
+  }
+  .sky .daylight .wisps.layer-2 {
+    bottom: -12%;
+  }
+}
+
+.home-tools {
+  display: none;
+}
+@media (min-width: 761px) and (min-height: 520px) {
+  .runly-app .new-chat-page:has(.home-tools) {
+    position: relative;
+    min-height: 100dvh;
+    padding: 54px 22px 22px;
+    transition: padding-right 0.26s var(--ease);
+  }
+  .runly-app .new-chat-page:has(.home-tools aside) {
+    padding-right: clamp(286px, 25vw, 372px);
+  }
+  .runly-app .new-chat-page:has(.home-tools aside) .new-chat-center {
+    max-width: 100%;
+    min-width: 0;
+  }
+  .runly-app .new-chat-page:has(.home-tools aside) .starter-prompts {
+    flex-wrap: wrap;
+  }
+  @media (max-width: 1030px) {
+    .runly-app .new-chat-page:has(.home-tools aside) {
+      padding-right: 22px;
+    }
+    .home-tools:has(aside) {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      width: 100%;
+    }
+    .home-tools.home-tools aside {
+      position: static;
+      width: 100%;
+      max-height: 190px;
+    }
+  }
+  .home-tools nav a:focus-visible {
+    outline-offset: -1px;
+  }
+  .home-tools {
+    display: block;
+    max-width: 100%;
+    color: var(--text);
+  }
+  .home-tools nav {
+    display: flex;
+    align-items: center;
+    gap: clamp(4px, 0.65vw, 14px);
+    padding: 11px 15px 9px;
+    max-width: 100%;
+    overflow: auto;
+    scrollbar-width: none;
+    background: color-mix(in srgb, var(--surface) 56%, transparent);
+    backdrop-filter: blur(17px) saturate(1.4);
+    border: 1px solid #ffffff55;
+    box-shadow:
+      0 10px 38px #13396620,
+      inset 0 1px 3px #fff2;
+    border-radius: 24px;
+  }
+  .home-tools nav a {
+    display: grid;
+    justify-items: center;
+    gap: 6px;
+    min-width: 48px;
+    color: inherit;
+    text-decoration: none;
+    font-size: 11px;
+    font-weight: 550;
+  }
+  .home-tools nav span {
+    width: 41px;
+    aspect-ratio: 1;
+    display: grid;
+    place-items: center;
+    background-image: linear-gradient(#ffffff45, transparent 66%);
+    border-radius: 12px;
+    box-shadow:
+      inset 0 1px 3px #fff7,
+      0 2px 4px #17487520;
+    color: white;
+    transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .home-tools nav svg {
+    stroke-width: 1.75;
+    width: 23px;
+    height: 23px;
+  }
+  .home-tools nav a:is(:hover, :focus-visible) span {
+    transform: translateY(-4px) scale(1.09);
+  }
+  .home-tools .activity-toggle,
+  .home-tools aside {
+    position: absolute;
+    right: 22px;
+    top: 16px;
+    border: 1px solid #ffffff35;
+    background: color-mix(in srgb, var(--surface) 75%, transparent);
+    border-radius: 24px;
+    backdrop-filter: blur(22px);
+    color: inherit;
+  }
+  .home-tools .activity-toggle {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 13px;
+    padding: 9px 14px;
+    cursor: pointer;
+  }
+  .home-tools aside {
+    width: clamp(244px, calc(25vw - 42px), 330px);
+    top: 62px;
+    padding: 16px;
+    z-index: 10;
+    box-shadow: 0 16px 60px #13294623;
+    max-height: 70dvh;
+    overflow: auto;
+  }
+  .home-tools aside :is(header, a) {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    text-decoration: none;
+    color: inherit;
+    padding: 11px 8px;
+    font-size: 14px;
+    border-radius: 11px;
+  }
+  .home-tools aside header {
+    font-weight: 600;
+    justify-content: space-between;
+  }
+  .home-tools aside a:hover {
+    background: var(--hover);
+  }
+  .home-tools aside span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .home-tools aside time {
+    margin-left: auto;
+    font-size: 12px;
+    white-space: nowrap;
+    color: var(--secondary);
+  }
+  .home-tools aside button {
+    background: none;
+    border: 0;
+    color: inherit;
+    cursor: pointer;
+  }
+}
+.runly-app .profile-menu .profile-popover .account-balance {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+  padding: 12px;
+  margin: 5px 2px;
+  background: var(--raised);
+  border-radius: 14px;
+  width: auto;
+}
+.account-balance progress {
+  accent-color: #247aff;
+  height: 6px;
+  width: 100%;
+}
+.account-balance small {
+  color: var(--secondary);
+}
+.runly-app .app-sidebar .profile-popover {
+  max-height: calc(100dvh - 100px);
+  overflow: auto;
 }

@@ -1,3 +1,5 @@
+import { isPicture, preparePicture, Thumbnail } from '../design/Picture';
+import './canvas.css';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
@@ -64,7 +66,7 @@ export function Home() {
   const [kind, setKind] = useState<ProjectKind>('app');
   const [prompt, setPrompt] = useState('');
   const [model, setModel] = useState('auto');
-  const [attachment, setAttachment] = useState<{ name: string; content: string } | null>(null);
+  const [attachment, setAttachment] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [projects, setProjects] = useState<Project[]>([]);
@@ -80,15 +82,17 @@ export function Home() {
     setBusy(true);
     setError('');
     try {
-      const p = await post<Project>('/projects', {
+      const upload = attachment && isPicture(attachment) ? await preparePicture(attachment) : null;
+      const p = await post<Project & { chatId: string }>('/projects', {
         name: prompt.trim().split('\n')[0].slice(0, 64),
         kind,
         description: prompt,
       });
-      if (attachment)
+      if (upload) await upload(p.id, p.chatId);
+      else if (attachment)
         await api('/projects/' + p.id + '/files', {
           method: 'PUT',
-          body: JSON.stringify({ path: attachment.name, content: attachment.content }),
+          body: JSON.stringify({ path: attachment.name, content: await attachment.text() }),
         });
       navigate('/project/' + p.id, { state: { model } });
     } catch (e) {
@@ -140,7 +144,7 @@ export function Home() {
         />
         {attachment && (
           <div className="attachment">
-            <FileText />
+            {isPicture(attachment) ? <Thumbnail file={attachment} /> : <FileText />}
             {attachment.name}
             <button
               className="icon-button"
@@ -153,20 +157,21 @@ export function Home() {
         )}
         <div className="composer-footer">
           <div>
-            <label className="icon-button attach-button" title="Attach a text reference">
+            <label className="icon-button attach-button" title="Attach text or a picture">
               <Paperclip />
-              <span className="sr-only">Attach a text reference</span>
+              <span className="sr-only">Attach text or a picture</span>
               <input
                 type="file"
-                accept=".txt,.md,.html,.css,.js,.ts,.json,.csv"
+                accept="image/png,image/jpeg,image/webp,.txt,.md,.html,.css,.js,.ts,.json,.csv"
                 onChange={async (e) => {
                   const f = e.target.files?.[0];
                   if (f) {
-                    if (f.size > 200000) {
+                    if (!isPicture(f) && f.size > 200000) {
                       setError('Text references must be under 200 KB');
                       return;
                     }
-                    setAttachment({ name: f.name, content: await f.text() });
+                    setAttachment(f);
+                    e.target.value = '';
                   }
                 }}
               />
@@ -542,6 +547,7 @@ export function Templates() {
 }
 export function Studio() {
   const [type, setType] = useState<'image' | 'video'>('image');
+  const limit = type === 'image' ? 4000 : 1000;
   const [prompt, setPrompt] = useState('');
   const [busy, setBusy] = useState(false);
   const [projects, setProjects] = useState<Project[]>([]);
@@ -556,70 +562,93 @@ export function Studio() {
     <div className="page studio-page">
       <PageHeading
         title="Creative studio"
-        description="The image, the motion, the next iteration. Keep them together."
+        description="Start with a prompt, then refine the result in a conversation."
       />
+      <Link className="button" to="/editor">
+        <Clapperboard />
+        Edit an MP4
+      </Link>
       <div className="studio-create">
-        <div className="studio-copy">
-          <span className="eyebrow">A new direction</span>
-          <h2>{type === 'image' ? 'Give the idea a form.' : 'Put the scene in motion.'}</h2>
-          <p>
-            {type === 'image'
-              ? 'Describe a subject and a point of view. Generate an image, then use it as a reference for your next version.'
-              : 'Describe a five-second scene. Add an image reference inside the project to guide the first frame.'}
-          </p>
+        <div className="studio-landscape" data-kind={type} aria-hidden="true">
+          <svg viewBox="0 0 480 340" preserveAspectRatio="xMidYMid slice">
+            <circle cx="305" cy="115" r="53" fill="#fff8de" />
+            <path
+              fill="#b5cfe5"
+              d="M0 210 105 161 160 182 260 134 300 151 355 129 480 177V340H0Z"
+            />
+            <path fill="#759ecd" d="M0 160 Q80 169 167 209T480 158V340H0Z" />
+            <path fill="#4a72a9" d="M0 267Q104 245 193 231T480 182V340H0Z" />
+            <path fill="#294470" d="M0 210Q80 202 222 270T480 265V340H0Z" />
+            <path fill="#152844" d="M0 314 Q85 323 254 294 T480 229V340H0Z" />
+          </svg>
           <div className="studio-spec">
-            <span>{type === 'image' ? 'PNG image' : 'MP4 video'}</span>
-            <span>{type === 'image' ? '3 aspect ratios' : '5 seconds · 720p'}</span>
+            <span>{type === 'image' ? 'Still image' : 'MP4 video'}</span>
+            <span>{type === 'image' ? '3 aspect ratios' : 'Video clip'}</span>
           </div>
         </div>
         <div className="studio-form">
           <div className="segmented">
-            <button className={type === 'image' ? 'active' : ''} onClick={() => setType('image')}>
+            <button
+              aria-pressed={type === 'image'}
+              className={type === 'image' ? 'active' : ''}
+              onClick={() => setType('image')}
+            >
               <Image />
               Image
             </button>
-            <button className={type === 'video' ? 'active' : ''} onClick={() => setType('video')}>
+            <button
+              aria-pressed={type === 'video'}
+              className={type === 'video' ? 'active' : ''}
+              onClick={() => setType('video')}
+            >
               <Clapperboard />
               Video
             </button>
           </div>
-          <label className="sr-only" htmlFor="studio-prompt">
-            Creative brief
-          </label>
+          <label htmlFor="studio-prompt">Creative brief</label>
           <textarea
             id="studio-prompt"
             value={prompt}
             onChange={(e) => setPrompt(e.target.value)}
-            maxLength={type === 'video' ? 1000 : 4000}
+            maxLength={limit}
+            aria-describedby="studio-count"
+            aria-invalid={prompt.length > limit}
             placeholder={
               type === 'image'
                 ? 'A close-up of a ceramic cup, soft window light, a quiet grey background…'
                 : 'A slow pan across a desk at first light. Shadows move across an open notebook…'
             }
           />
-          <button
-            className="button primary"
-            disabled={busy || !prompt.trim()}
-            onClick={async () => {
-              setBusy(true);
-              try {
-                const p = await post<Project>('/projects', {
-                  name: prompt.slice(0, 64),
-                  kind: type,
-                  description: prompt,
-                });
-                const c = await post('/chats', { projectId: p.id, kind: type, name: p.name });
-                navigate('/chat/' + c.id, { state: { draft: prompt } });
-              } catch (e) {
-                setError((e as Error).message);
-              } finally {
-                setBusy(false);
-              }
-            }}
-          >
-            <Plus />
-            {busy ? 'Creating project' : 'Create ' + type + ' project'}
-          </button>
+          <div className="studio-actions">
+            <small id="studio-count">
+              {prompt.length > limit
+                ? 'Shorten by ' + (prompt.length - limit) + ' characters'
+                : prompt.length + ' / ' + limit}
+            </small>
+            <button
+              className="button primary"
+              disabled={busy || !prompt.trim() || prompt.length > limit}
+              onClick={async () => {
+                setBusy(true);
+                try {
+                  const p = await post<Project>('/projects', {
+                    name: prompt.slice(0, 64),
+                    kind: type,
+                    description: prompt,
+                  });
+                  const c = await post('/chats', { projectId: p.id, kind: type, name: p.name });
+                  navigate('/chat/' + c.id, { state: { draft: prompt } });
+                } catch (e) {
+                  setError((e as Error).message);
+                } finally {
+                  setBusy(false);
+                }
+              }}
+            >
+              <Plus />
+              {busy ? 'Creating project' : 'Create ' + type + ' project'}
+            </button>
+          </div>
         </div>
       </div>
       {error && <ErrorNotice message={error} />}
@@ -640,7 +669,7 @@ export function Studio() {
             <Image />
           </div>
           <div>
-            <h3>Room for your first frame</h3>
+            <h3>No studio projects yet</h3>
             <p>Your generated images and videos will be saved inside their projects.</p>
           </div>
         </div>

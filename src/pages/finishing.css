@@ -1,0 +1,248 @@
+.film .film-bin-content {
+  grid-template-columns: minmax(0, 1fr);
+}
+.film .film-bin-content > fieldset {
+  margin: 0;
+  align-self: start;
+}
+.film .film-rail {
+  gap: clamp(3px, 1.35vh, 16px);
+  scrollbar-width: none;
+}
+.film .film-rail button {
+  flex: none;
+  transition:
+    background 0.16s ease,
+    color 0.16s ease;
+}
+.film .film-rail button[aria-pressed='true'] {
+  background: #ffffff0b;
+  color: #60adff;
+}
+.film .film-bin fieldset button:hover:enabled,
+.film .film-store:hover {
+  background: #39393e;
+}
+.film .film-bin fieldset button {
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.3;
+  transition:
+    background 0.15s ease,
+    color 0.15s ease;
+}
+.film .film-bin fieldset button[aria-pressed='true'] {
+  color: #b6d6ff;
+  background: #203552;
+  border-color: transparent;
+}
+.film .fx-pair {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.film .fx-pair button {
+  flex: 1 1 58px;
+  gap: 4px;
+  padding: 6px;
+}
+.film .film-bin fieldset .fx-slider {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  font-size: 13px;
+}
+.fx-slider span {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 3px;
+  flex-wrap: wrap;
+}
+.fx-slider output {
+  color: #f0f0f1;
+  font-variant-numeric: tabular-nums;
+  font-size: 12px;
+}
+.fx-looks {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 78px), 1fr));
+  gap: 6px;
+}
+.film .film-bin .fx-looks button {
+  flex-direction: column;
+  padding: 5px 5px 8px;
+  gap: 6px;
+  font-size: 12px;
+  border-radius: 13px;
+}
+.fx-looks i {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1.54;
+  border-radius: 8px;
+  background:
+    radial-gradient(circle at 66% 34%, #fff4cc 0 7%, transparent 8%),
+    radial-gradient(ellipse 78% 60% at 90% 110%, #183250 0 90%, transparent 92%),
+    radial-gradient(ellipse 90% 75% at 8% 107%, #346173 0 80%, transparent 82%),
+    linear-gradient(#6aaaed, #ffc48c 70%);
+}
+.fx-colors {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.film .film-bin fieldset .fx-colors button {
+  height: 26px;
+  width: 26px;
+  min-height: 0;
+  border-radius: 50%;
+  border: 0;
+  padding: 0;
+}
+.film .fx-colors button[aria-pressed='true']:after {
+  content: '';
+  width: 5px;
+  height: 5px;
+  background: white;
+  border-radius: 50%;
+  mix-blend-mode: difference;
+}
+.film .film-bin fieldset input:not([type='range']) {
+  font-size: 14px;
+  line-height: 1.4;
+  background: #29292c;
+  border: 0;
+}
+.film .film-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: #525256 transparent;
+}
+.film .fx-track {
+  position: relative;
+  height: 33px;
+}
+.film .fx-track button {
+  position: absolute;
+  height: 29px;
+  padding: 0 8px;
+  justify-content: start;
+  white-space: nowrap;
+  overflow: hidden;
+  background: #24504f;
+  color: #cefff5;
+  font-size: 12px;
+  border-radius: 5px;
+}
+.film .fx-key {
+  position: absolute;
+  top: 32px;
+  height: 11px;
+  width: 11px;
+  rotate: 45deg;
+  translate: -50%;
+  background: #ffce6e;
+  border-radius: 2px;
+}
+.film .film-bin .film-store {
+  font-size: 12px;
+  line-height: 1.3;
+}
+@media (max-width: 840px) {
+  .film .film-rail {
+    gap: 0;
+    overflow-x: auto;
+    overflow-y: hidden;
+    justify-content: space-evenly;
+  }
+  .film .film-rail button {
+    width: clamp(34px, 10.6vw, 46px);
+    min-height: 38px;
+  }
+  .film .film-rail button svg {
+    width: 20px;
+    height: 20px;
+  }
+  .film .film-bin fieldset {
+    gap: 10px;
+  }
+  .film .film-bin fieldset :is(button, label) {
+    font-size: 12px;
+  }
+  .film .film-bin fieldset input:not([type='range']) {
+    font-size: 16px;
+  }
+  .film .film-bin-content {
+    padding-inline: 9px;
+  }
+  .film .fx-looks {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .film .film-bin .fx-looks button {
+    font-size: 10px;
+  }
+  .film .film-bin .film-store {
+    font-size: 11px;
+  }
+  .film .film-bin .fx-pair button {
+    padding: 4px;
+    flex: 1 1 36px;
+  }
+  .film .film-bin fieldset .fx-colors button {
+    width: 17px;
+    height: 17px;
+  }
+}
+
+.film-player[data-move='true'] [data-overlay] {
+  cursor: grab;
+  user-select: none;
+  pointer-events: auto;
+  touch-action: none;
+}
+.film-player[data-move='true'] [data-overlay]:hover {
+  box-shadow: 0 0 0 1px #ffffff8a;
+}
+.film .film-playhead {
+  left: 0;
+  right: auto;
+  width: 2px;
+  background: none;
+  transition: none;
+}
+.film .film-playhead:after {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 2px;
+  background: var(--blue);
+}
+.film .film-track .fx-edge {
+  pointer-events: auto;
+  position: absolute;
+  top: 0;
+  width: 12px;
+  background: #4eaeff33;
+  touch-action: none;
+  cursor: ew-resize;
+  display: flex;
+  align-items: center;
+}
+.film .film-track .fx-edge:after {
+  content: '';
+  width: 2px;
+  height: 18px;
+  background: #d5ecff;
+  border-radius: 1px;
+}
+.film .film-track .fx-edge.start {
+  left: 0;
+  border-radius: 6px 0 0 6px;
+}
+.film .film-track .fx-edge.end {
+  right: 0;
+  border-radius: 0 6px 6px 0;
+}
+.film .film-track .fx-edge:hover {
+  background: #398fea;
+}

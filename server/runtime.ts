@@ -1,3 +1,4 @@
+import { refreshTerms } from './budget.js';
 import { app } from './app.js';
 import { localMode } from './auth.js';
 import { db } from './db.js';
@@ -6,6 +7,9 @@ const port = Number(process.env.PORT || 3001);
 import { startContentWorker } from './connections.js';
 import { shutdownTelemetry } from './telemetry.js';
 import { startWelcomeWorker } from './welcome.js';
+refreshTerms();
+const renewals = setInterval(refreshTerms, 60000);
+renewals.unref();
 const stopContent = startContentWorker();
 const stopWorker = startWorker();
 const stopWelcome = startWelcomeWorker();
@@ -16,6 +20,7 @@ const server = app.listen(port, localMode ? '127.0.0.1' : process.env.HOST || '0
 );
 for (const signal of ['SIGINT', 'SIGTERM'])
   process.on(signal, () => {
+    clearInterval(renewals);
     stopWorker();
     stopContent();
     const closed = new Promise<void>((resolve) => server.close(() => resolve()));

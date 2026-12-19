@@ -9,6 +9,7 @@ export function Choice({
   change,
   children,
   className = 'choice-button',
+  menuClass,
 }: {
   label: string;
   value: string;
@@ -16,6 +17,7 @@ export function Choice({
   change: (value: string) => void;
   children?: ReactNode;
   className?: string;
+  menuClass?: string;
 }) {
   const [open, setOpen] = useState(false);
   const target = useRef<HTMLButtonElement>(null),
@@ -88,7 +90,7 @@ export function Choice({
             popover="manual"
             role="listbox"
             aria-label={label}
-            className="choice-list"
+            className={menuClass ? 'choice-list ' + menuClass : 'choice-list'}
             data-still={localStorage.getItem('runly-reduce-motion') === 'yes'}
             onKeyDown={(e) => {
               if (e.key === 'Escape' || e.key === 'Tab') {

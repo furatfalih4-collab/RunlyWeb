@@ -35,41 +35,42 @@
     Georgia,
     serif;
   letter-spacing: -0.038em;
-}
-.signature span {
   opacity: 0;
-  transform: translateY(-0.09em);
+  transform: translateY(-0.075em);
   transition:
-    opacity 0.19s ease-in,
-    transform 0.22s var(--ease);
+    opacity 180ms ease-out,
+    transform 240ms var(--ease);
 }
 .signature span.chosen {
   opacity: 1;
   transform: none;
-  animation: write-in 0.42s var(--ease);
+  transition:
+    opacity 300ms ease-in-out,
+    transform 410ms var(--ease);
 }
-@keyframes write-in {
-  0% {
-    opacity: 0;
-    transform: translateY(0.13em);
-  }
-  22% {
-    opacity: 0.16;
-  }
-  100% {
-    opacity: 1;
-    transform: none;
-  }
-}
-.signature span:nth-child(2) {
+
+.signature [data-face='hand'] {
   font:
     600 1.25em/1 'Caveat Variable',
     cursive;
   letter-spacing: -0.06em;
 }
-.signature span:nth-child(3) {
-  font: 660 1em/1 var(--display);
-  letter-spacing: -0.06em;
+.signature [data-face='wide'] {
+  font:
+    700 0.81em/1 'Unbounded',
+    sans-serif;
+  letter-spacing: -0.068em;
+}
+.signature [data-face='script'] {
+  font:
+    400 1.05em/1 'Lobster',
+    cursive;
+  letter-spacing: -0.016em;
+}
+@media (prefers-reduced-motion: reduce) {
+  .signature span {
+    transition: none;
+  }
 }
 .invite-copy > p {
   font-size: clamp(17px, 1.45vw, 23px);

@@ -201,6 +201,74 @@ test('server streams real deltas and tool activity, saves changes, and isolates 
     delete process.env.OPENAI_API_KEY;
   }
 });
+test('visual comments scope metadata to one authorized, current HTML page and pass it to the edit model', async () => {
+  const c = (await a.post('/api/chats').send({ name: 'Visual edits' }).expect(201)).body;
+  const base = '/api/chats/' + c.id;
+  await a
+    .put(base + '/files')
+    .send({ path: 'home.html', content: '<button id="go">Start</button>' })
+    .expect(200);
+  const file = (await a.get(base + '/files')).body[0];
+  const target = {
+    path: file.path,
+    revision: file.updated_at,
+    selector: '#go',
+    tag: 'button',
+    text: 'Start',
+    parent: 'body',
+    size: '80x30 at 390x844',
+    style: 'color: navy',
+  };
+  const body = { kind: 'agent', prompt: 'Round this button', config: { target } };
+  await b
+    .post(base + '/jobs')
+    .send(body)
+    .expect(404);
+  await a
+    .post(base + '/jobs')
+    .send({ ...body, config: { target: { ...target, revision: 0 } } })
+    .expect(409);
+  await a
+    .post(base + '/jobs')
+    .send({ ...body, config: { target: { ...target, path: 'other.html' } } })
+    .expect(409);
+  await a
+    .post(base + '/jobs')
+    .send({ ...body, config: { target, allowExecution: true } })
+    .expect(400);
+  await a
+    .post(base + '/jobs')
+    .send({ ...body, config: { target: { ...target, value: 'private' } } })
+    .expect(400);
+  assert.doesNotMatch((await a.get(base + '/preview')).text, /runly:picked/);
+  assert.match((await a.get(base + '/preview?inspect=1')).text, /runly:picked/);
+  let seen = '';
+  process.env.OPENAI_API_KEY = 'test-only';
+  globalThis.fetch = (async (_url: any, init: any) => {
+    seen = JSON.stringify(JSON.parse(init.body).input);
+    const events = [
+      { type: 'response.output_text.delta', delta: 'Selected the button.' },
+      { type: 'response.completed', response: { usage: { input_tokens: 20, output_tokens: 10 } } },
+    ];
+    return new Response(events.map((e) => 'data: ' + JSON.stringify(e) + '\n\n').join(''), {
+      headers: { 'content-type': 'text/event-stream' },
+    });
+  }) as typeof fetch;
+  try {
+    await a
+      .post(base + '/jobs')
+      .send(body)
+      .expect(202);
+    await processNext();
+    assert.match(seen, /#go/);
+    assert.match(seen, /home.html/);
+    assert.match(seen, /Round this button/);
+    assert.equal((await a.get(base + '/messages')).body[0].content, body.prompt);
+  } finally {
+    globalThis.fetch = originalFetch;
+    delete process.env.OPENAI_API_KEY;
+  }
+});
 test('provider configuration is absent from application APIs and ordinary users cannot access operations', async () => {
   const config = (await a.get('/api/config')).body;
   assert.equal(config.providers, undefined);
@@ -283,7 +351,16 @@ test('content drafts remain private and unscheduled drafts do not publish', asyn
     .post('/api/content/' + created.body.id + '/publish')
     .send({})
     .expect(404);
-  assert.equal(one('SELECT status FROM social_posts WHERE id=?', created.body.id)!.status, 'draft');
+  const path = '/api/content/' + created.body.id;
+  await b.post(path).send({ content: 'Unauthorized edit' }).expect(404);
+  await a
+    .post(path)
+    .send({ content: 'Cannot schedule', scheduledAt: Date.now() + 120000 })
+    .expect(400);
+  await a.post(path).send({ content: 'My revised draft' }).expect(200);
+  const saved = one('SELECT content,status FROM social_posts WHERE id=?', created.body.id)!;
+  assert.equal(saved.status, 'draft');
+  assert.equal(saved.content, 'My revised draft');
   await a
     .post('/api/content')
     .send({ content: 'Invalid schedule', scheduledAt: Date.now() + 120000 })
@@ -362,6 +439,17 @@ test('publishing requires an explicit action, refreshes expired credentials and 
     now,
     now,
   );
+  process.env.RUNLY_POST_X_USD = '0.025';
+  const scheduledAt = Date.now() + 3600000;
+  const scheduled = await a
+    .post('/api/content')
+    .send({ content: 'A scheduled post', connectionId: accountId, scheduledAt })
+    .expect(201);
+  const saved = one('SELECT status,scheduled_at FROM social_posts WHERE id=?', scheduled.body.id)!;
+  assert.equal(saved.status, 'scheduled');
+  assert.equal(saved.scheduled_at, scheduledAt);
+  await b.delete('/api/content/' + scheduled.body.id).expect(404);
+  await a.delete('/api/content/' + scheduled.body.id).expect(200);
   const postId = (
     await a
       .post('/api/content')
@@ -389,6 +477,10 @@ test('publishing requires an explicit action, refreshes expired credentials and 
       .send({})
       .expect(200);
     assert.equal(calls, 2);
+    assert.equal(
+      one('SELECT charged FROM budget_runs WHERE ref=?', 'publish:' + postId)!.charged,
+      25000000,
+    );
     assert.equal(
       one('SELECT remote_id FROM social_posts WHERE id=?', postId)!.remote_id,
       'provider-post-confirmation',

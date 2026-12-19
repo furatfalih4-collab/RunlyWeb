@@ -1,0 +1,123 @@
+.workspace .preview-panel:has(.visual-comment) {
+  position: relative;
+  isolation: isolate;
+}
+.workspace .visual-comment {
+  position: absolute;
+  z-index: 3;
+  left: 50%;
+  translate: -50% 0;
+  bottom: 14px;
+  width: max-content;
+  max-width: calc(100% - 24px);
+  font-size: 13px;
+  color: var(--text);
+}
+.workspace .visual-comment[data-top='true']:has(form) {
+  top: 14px;
+  bottom: auto;
+}
+.workspace .visual-comment :is(.pick-element, form) {
+  background: var(--surface);
+  border: 1px solid var(--edge);
+  box-shadow:
+    0 8px 36px #06112e24,
+    0 2px 6px #06112e10;
+}
+.workspace .visual-comment :is(button, form > div) {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.workspace .visual-comment button {
+  border: 0;
+  padding: 8px;
+  border-radius: 20px;
+  color: inherit;
+  background: transparent;
+  font-size: 13px;
+  font-weight: 520;
+}
+.workspace .visual-comment .pick-element {
+  padding: 10px 16px;
+  border-radius: 22px;
+}
+.workspace .visual-comment button:enabled:hover {
+  background: var(--hover);
+}
+.workspace .visual-comment .pick-element:hover {
+  background: var(--surface);
+  box-shadow: 0 4px 18px #06112e30;
+}
+.workspace
+  .visual-comment
+  :is(
+    button[aria-pressed='true'],
+    button[type='submit'],
+    button[type='submit']:hover,
+    button[aria-pressed='true']:hover
+  ) {
+  background: #155cd6;
+  color: white;
+  padding-inline: 14px;
+}
+.workspace .visual-comment svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+.workspace .visual-comment form {
+  width: min(350px, 100%);
+  max-height: 100%;
+  border-radius: 22px;
+  padding: 10px 12px;
+}
+.workspace .visual-comment:has(form) {
+  width: min(350px, calc(100% - 20px));
+  max-height: calc(100% - 28px);
+  overflow: auto;
+  border-radius: 22px;
+  box-shadow: 0 10px 40px #09132138;
+}
+.workspace .visual-comment strong {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  min-width: 0;
+  flex: 1;
+  font-weight: 550;
+}
+.workspace .visual-comment form > div:last-child {
+  justify-content: space-between;
+}
+.workspace .visual-comment textarea {
+  border: 0;
+  outline: none;
+  box-shadow: none;
+  resize: none;
+  display: block;
+  color: inherit;
+  background: transparent;
+  width: 100%;
+  font-size: 16px;
+  line-height: 1.4;
+  padding: 6px;
+  min-height: 0;
+  margin: 5px 0;
+}
+.workspace .visual-comment p {
+  margin: 6px;
+  color: var(--text);
+  font-size: 13px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .runly-app[data-reduce='false'] .visual-comment form {
+    animation: comment-in 0.18s ease-out;
+  }
+}
+@keyframes comment-in {
+  from {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+}

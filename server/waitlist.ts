@@ -50,7 +50,7 @@ function roster(offset: number, admin: boolean) {
   const members = all(
     `SELECT w.position,w.joined_at,${admin ? 'u.email, w.approved_at,' : ''}
        CASE WHEN (w.visible=1 AND ${databaseSql.substringPosition}(u.name,'@')=0) OR ?=1 THEN u.name ELSE a.name END AS name,
-       CASE WHEN (w.visible=1 AND ${databaseSql.substringPosition}(u.name,'@')=0) OR ?=1 THEN w.avatar ELSE NULL END AS avatar
+       CASE WHEN (w.visible=1 AND ${databaseSql.substringPosition}(u.name,'@')=0) OR ?=1 THEN COALESCE(w.avatar,u.profile_avatar) ELSE NULL END AS avatar
      FROM waitlist w JOIN users u ON u.id=w.user_id
      LEFT JOIN waitlist_aliases a ON a.position=w.position ORDER BY w.position LIMIT 20 OFFSET ?`,
     Number(admin),
@@ -143,7 +143,24 @@ queueRouter.post('/visibility', (req, res) => {
   const { visible } = z.strictObject({ visible: z.boolean() }).parse(req.body);
   if (visible && req.user.name.includes('@'))
     fail('An email address cannot be displayed in the waitlist.');
-  run('UPDATE waitlist SET visible=? WHERE user_id=?', Number(visible), req.user.id);
+  transaction(() => {
+    // Administrators skip enrollment. Only create a roster entry on explicit opt-in.
+    if (visible && !one('SELECT 1 FROM waitlist WHERE user_id=?', req.user.id)) {
+      run(
+        'INSERT INTO waitlist(user_id,joined_at,avatar) SELECT id,?,COALESCE(profile_avatar,?) FROM users WHERE id=?',
+        Date.now(),
+        'orbit',
+        req.user.id,
+      );
+    }
+    const updated = run(
+      'UPDATE waitlist SET visible=? WHERE user_id=?',
+      Number(visible),
+      req.user.id,
+    );
+    if (visible && !updated.changes) fail('Could not update your waitlist profile.', 409);
+    audit(req.user.id, 'profile.visibility', visible ? 'public' : 'private');
+  });
   notify();
   res.json({ visible });
 });

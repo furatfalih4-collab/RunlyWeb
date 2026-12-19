@@ -1,10 +1,21 @@
 import { avatars, type AvatarId } from '../../shared/avatars';
 import { SkyAvatar } from './SkyAvatar';
 import { useState } from 'react';
-import { Moon, Sun } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { christmasSeason } from './Holiday';
+import {
+  Moon,
+  Sun,
+  Check,
+  Snowflake,
+  SlidersHorizontal,
+  ShieldCheck,
+  ListOrdered,
+  ChevronRight,
+} from 'lucide-react';
 import { ErrorNotice } from '../components';
 import { post } from '../api';
-import { preference, savePreference } from '../consent';
+import { useConsent, savePreference } from '../consent';
 
 export function useOption(key: string, initial: boolean) {
   const [value, set] = useState(() => {
@@ -45,6 +56,7 @@ export function Preferences({
   day,
   plain,
   motion,
+  snow,
   compact,
   dates,
   reduced,
@@ -58,6 +70,7 @@ export function Preferences({
   day: Option;
   plain: Option;
   motion: Option;
+  snow: Option;
   compact: Option;
   dates: Option;
   reduced: Option;
@@ -72,7 +85,7 @@ export function Preferences({
   const [saving, setSaving] = useState(false);
   const [pick, setPick] = useState(avatar ?? 'orbit');
   const [draft, setDraft] = useState(name || '');
-  const [consent, setConsent] = useState(preference() === 'optional');
+  const consent = useConsent() === 'optional';
   return (
     <div className="sky-settings">
       {adminAccess && (
@@ -160,27 +173,54 @@ export function Preferences({
           </p>
         </section>
       )}
-      <section>
-        <h3>Appearance</h3>
+      <section className="device-display">
+        <h3>
+          <SlidersHorizontal />
+          Appearance
+        </h3>
         <div className="theme-picker">
           {['Light', 'Night'].map((label, i) => (
             <button key={label} aria-pressed={day[0] === (i === 0)} onClick={() => day[1](i === 0)}>
-              {i ? <Moon /> : <Sun />}
-              {label}
+              <span className={i ? 'night-sample' : 'day-sample'} aria-hidden>
+                <i />
+              </span>
+              <span>
+                {i ? <Moon /> : <Sun />}
+                {label}
+                {day[0] === (i === 0) && <Check />}
+              </span>
             </button>
           ))}
         </div>
         <Toggle label="Plain background" option={plain} />
         <Toggle label="Moving clouds and stars" option={motion} disabled={plain[0] || reduced[0]} />
+        {christmasSeason() && (
+          <div className="winter-setting">
+            <Snowflake />
+            <Toggle
+              label="Christmas snowfall"
+              option={snow}
+              disabled={plain[0] || reduced[0] || !motion[0]}
+            />
+          </div>
+        )}
         <Toggle label="Reduce interface motion" option={reduced} />
       </section>
-      <section>
-        <h3>Waitlist view</h3>
-        <Toggle label="Compact rows" option={compact} />
-        <Toggle label="Show join dates" option={dates} />
-      </section>
-      <section>
-        <h3>Privacy on this device</h3>
+      {name && (
+        <section>
+          <h3>
+            <ListOrdered />
+            Waitlist view
+          </h3>
+          <Toggle label="Compact rows" option={compact} />
+          <Toggle label="Show join dates" option={dates} />
+        </section>
+      )}
+      <section className="device-privacy">
+        <h3>
+          <ShieldCheck />
+          Privacy on this device
+        </h3>
         <Toggle
           label="Optional analytics and error reports"
           option={[
@@ -188,13 +228,23 @@ export function Preferences({
             (next) => {
               try {
                 savePreference(next ? 'optional' : 'essential');
-                setConsent(next);
+                setError('');
               } catch (e) {
                 setError((e as Error).message);
               }
             },
           ]}
         />
+        <p>
+          Allow Runly to measure feature use and collect browser errors. You can change this
+          anytime.
+        </p>
+        <Link to="/cookies">
+          Cookie Policy <ChevronRight />
+        </Link>
+        <Link to="/privacy">
+          Privacy Policy <ChevronRight />
+        </Link>
       </section>
       {error && <ErrorNotice message={error} />}
     </div>

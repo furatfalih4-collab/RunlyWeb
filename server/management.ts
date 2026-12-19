@@ -10,7 +10,7 @@ management.get('/management', (_req, res) => {
   res.set('Cache-Control', 'no-store').json({
     policy: policy(),
     users: all(
-      'SELECT id,name,email,role,credits,daily_limit,suspended,plan,stripe_customer IS NOT NULL AS billed FROM users ORDER BY created_at DESC',
+      'SELECT id,name,email,role,credits+COALESCE((SELECT fraction FROM budget_wallets WHERE user_id=users.id),0)/10000000.0 AS credits,daily_limit,suspended,plan,stripe_customer IS NOT NULL AS billed FROM users ORDER BY created_at DESC',
     ),
     resources: all(
       "SELECT p.id,p.name,u.email owner,'project' kind,p.archived,p.updated_at FROM projects p JOIN users u ON u.id=p.owner_id WHERE p.is_workspace=0 UNION ALL SELECT c.id,c.name,u.email,'chat',c.archived,c.updated_at FROM chats c JOIN users u ON u.id=c.owner_id ORDER BY updated_at DESC",

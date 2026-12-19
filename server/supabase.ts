@@ -181,7 +181,7 @@ export async function save(
       user = one('SELECT * FROM users WHERE id=?', userId);
     }
   }
-  if (grant && user.email.toLowerCase() !== remote.email.toLowerCase())
+  if ((grant || user.role === 'admin') && user.email.toLowerCase() !== remote.email.toLowerCase())
     throw Object.assign(new Error('Account identity conflict'), { status: 409 });
   reconcileGrant(user, grant);
   user = one('SELECT * FROM users WHERE id=?', user.id)!;
@@ -306,6 +306,8 @@ export async function verifySupabaseSession(req: Request) {
     )
       throw verified.error;
     if (verified.error || !identity?.email_confirmed_at || identity.id !== stored.auth_subject)
+      throw new Error('Session invalid');
+    if (stored.role === 'admin' && identity.email?.toLowerCase() !== stored.email.toLowerCase())
       throw new Error('Session invalid');
     if (
       stored.verified_admin &&

@@ -1,8 +1,8 @@
 import { SearchField } from '../design/SearchField';
-import { Field } from '../design/Field';
+import { HistoryOptions, useHistoryMenu } from '../design/HistoryMenu';
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { Archive, FileText, MessageSquare, MoreHorizontal, Pin, Plus } from 'lucide-react';
+import { Archive, FileText, MessageSquare, Pin, Plus } from 'lucide-react';
 import { api, post } from '../api';
 import { useApp } from '../App';
 import { ErrorNotice, Loading, Modal } from '../components';
@@ -122,6 +122,7 @@ export function ProjectForm({
 }
 
 function ProjectIndex() {
+  const { open } = useHistoryMenu();
   const navigate = useNavigate();
   const { refresh, revision } = useApp();
   const [projects, setProjects] = useState<Project[]>([]);
@@ -178,7 +179,7 @@ function ProjectIndex() {
       ) : visible.length ? (
         <ul className="project-rows">
           {visible.map((project) => (
-            <li key={project.id}>
+            <li key={project.id} onContextMenu={(e) => open(e, project)}>
               <Link to={projectUrl(project.id)} className="project-row-link">
                 <span className="project-row-icon">
                   <ProjectIcon name={project.icon} />
@@ -192,6 +193,7 @@ function ProjectIndex() {
                 </span>
                 <time>{stamp(project.activity_at || project.updated_at)}</time>
               </Link>
+              <HistoryOptions item={project} />
             </li>
           ))}
         </ul>
@@ -226,15 +228,13 @@ function ProjectIndex() {
   );
 }
 
-type Dialog =
-  { action: 'rename' | 'move' | 'delete'; chat: ProjectChat } | { action: 'deleteProject' };
 function ProjectDetail({ id }: { id: string }) {
-  const { user, refresh, notify } = useApp();
+  const { refresh, notify, revision } = useApp();
+  const { open } = useHistoryMenu();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const base = '/projects/' + id;
   const [project, setProject] = useState<Project>();
-  const [destinations, setDestinations] = useState<Project[]>([]);
   const [chats, setChats] = useState<ProjectChat[]>([]);
   const [files, setFiles] = useState<ProjectKnowledge[]>([]);
   const tab = searchParams.get('view') === 'knowledge' ? 'knowledge' : 'chats';
@@ -243,16 +243,11 @@ function ProjectDetail({ id }: { id: string }) {
   const settings = searchParams.get('view') === 'settings' && project?.role !== 'viewer';
   const setSettings = (editing: boolean) =>
     setSearchParams(editing ? { view: 'settings' } : {}, { replace: !editing });
-  const [dialog, setDialog] = useState<Dialog>();
   const [loadError, setLoadError] = useState('');
   const [error, setError] = useState('');
-  const [dialogError, setDialogError] = useState('');
   const [busy, setBusy] = useState(false);
   const [loadingChats, setLoadingChats] = useState(true);
-  const [revision, setRevision] = useState(0);
   const writable = project?.role !== 'viewer' && !project?.archived;
-  const owner = project?.role === 'owner';
-  const reload = () => setRevision((value) => value + 1);
   useEffect(() => {
     const abort = new AbortController();
     Promise.all([
@@ -331,16 +326,6 @@ function ProjectDetail({ id }: { id: string }) {
       notify('Knowledge file added');
     });
   }
-  async function openMove(chat: ProjectChat) {
-    await act(async () => {
-      const projects = await api<(Project & { owner_id: string })[]>('/projects');
-      setDestinations(
-        projects.filter((project) => project.id !== id && project.owner_id === user.id),
-      );
-      setDialogError('');
-      setDialog({ action: 'move', chat });
-    });
-  }
   if (!project)
     return (
       <section className="projects-page">
@@ -356,7 +341,7 @@ function ProjectDetail({ id }: { id: string }) {
         All projects
       </Link>
       <header className="projects-heading project-detail-heading">
-        <div className="project-identity">
+        <div className="project-identity" onContextMenu={(e) => open(e, project)}>
           <span className="project-emblem">
             <ProjectIcon name={project.icon} />
           </span>
@@ -372,42 +357,7 @@ function ProjectDetail({ id }: { id: string }) {
               New chat
             </button>
           )}
-          {project.role !== 'viewer' && (
-            <details className="project-menu" name="project-menu">
-              <summary className="icon-button" aria-label="Project options" title="Project options">
-                <MoreHorizontal />
-              </summary>
-              <div
-                onClick={(event) => {
-                  if ((event.target as HTMLElement).closest('button'))
-                    event.currentTarget.parentElement?.removeAttribute('open');
-                }}
-              >
-                <button
-                  disabled={busy}
-                  onClick={() =>
-                    void act(async () => {
-                      await update(base, { archived: !project.archived });
-                      reload();
-                      void refresh();
-                    })
-                  }
-                >
-                  {project.archived ? 'Restore project' : 'Archive project'}
-                </button>
-                {owner && (
-                  <button
-                    onClick={() => {
-                      setDialogError('');
-                      setDialog({ action: 'deleteProject' });
-                    }}
-                  >
-                    Delete project
-                  </button>
-                )}
-              </div>
-            </details>
-          )}
+          <HistoryOptions item={project} label="Project options" />
         </div>
       </header>
       {project.description && <p className="project-brief">{project.description}</p>}
@@ -470,7 +420,7 @@ function ProjectDetail({ id }: { id: string }) {
             ) : chats.length ? (
               <ul className="project-rows">
                 {chats.map((chat) => (
-                  <li key={chat.id}>
+                  <li key={chat.id} onContextMenu={(e) => open(e, chat)}>
                     <Link className="project-row-link" to={'/chat/' + chat.id}>
                       <span className="project-row-icon">
                         {chat.pinned ? (
@@ -482,67 +432,7 @@ function ProjectDetail({ id }: { id: string }) {
                       <strong>{chat.name}</strong>
                       <time>{stamp(chat.updated_at)}</time>
                     </Link>
-                    {writable && (
-                      <details className="project-menu" name="project-menu">
-                        <summary className="icon-button" aria-label={'Options for ' + chat.name}>
-                          <MoreHorizontal />
-                        </summary>
-                        <div
-                          onClick={(event) => {
-                            if ((event.target as HTMLElement).closest('button'))
-                              event.currentTarget.parentElement?.removeAttribute('open');
-                          }}
-                        >
-                          {!archived && (
-                            <button
-                              disabled={busy}
-                              onClick={() =>
-                                void act(async () => {
-                                  await update('/chats/' + chat.id, { pinned: !chat.pinned });
-                                  reload();
-                                  void refresh();
-                                })
-                              }
-                            >
-                              {chat.pinned ? 'Unpin chat' : 'Pin chat'}
-                            </button>
-                          )}
-                          <button
-                            onClick={() => {
-                              setDialogError('');
-                              setDialog({ action: 'rename', chat });
-                            }}
-                          >
-                            Rename chat
-                          </button>
-                          {owner && chat.owner_id === user.id && (
-                            <button disabled={busy} onClick={() => void openMove(chat)}>
-                              Move to project
-                            </button>
-                          )}
-                          <button
-                            disabled={busy}
-                            onClick={() =>
-                              void act(async () => {
-                                await update('/chats/' + chat.id, { archived: !chat.archived });
-                                reload();
-                                void refresh();
-                              })
-                            }
-                          >
-                            {chat.archived ? 'Restore chat' : 'Archive chat'}
-                          </button>
-                          <button
-                            onClick={() => {
-                              setDialogError('');
-                              setDialog({ action: 'delete', chat });
-                            }}
-                          >
-                            Delete chat
-                          </button>
-                        </div>
-                      </details>
-                    )}
+                    <HistoryOptions item={chat} />
                   </li>
                 ))}
               </ul>
@@ -644,106 +534,6 @@ function ProjectDetail({ id }: { id: string }) {
             </div>
           )}
         </section>
-      )}
-      {dialog && (
-        <Modal
-          title={
-            {
-              rename: 'Rename chat',
-              move: 'Move to project',
-              delete: 'Delete chat?',
-              deleteProject: 'Delete project?',
-            }[dialog.action]
-          }
-          close={() => setDialog(undefined)}
-        >
-          <form
-            className="project-form"
-            onSubmit={(event) => {
-              event.preventDefault();
-              const data = new FormData(event.currentTarget);
-              void act(async () => {
-                if (dialog.action === 'deleteProject') {
-                  await api(base, { method: 'DELETE' });
-                  navigate('/projects');
-                  void refresh();
-                  return;
-                }
-                const url = '/chats/' + dialog.chat.id;
-                if (dialog.action === 'rename') await update(url, { name: data.get('name') });
-                if (dialog.action === 'delete') await api(url, { method: 'DELETE' });
-                if (dialog.action === 'move')
-                  await post(url + '/move', { projectId: data.get('destination') });
-                setDialog(undefined);
-                reload();
-                void refresh();
-                if (dialog.action === 'move') notify('Conversation moved');
-              }, setDialogError);
-            }}
-          >
-            {dialog.action === 'rename' && (
-              <label>
-                Chat name
-                <input
-                  name="name"
-                  defaultValue={dialog.chat.name}
-                  required
-                  maxLength={100}
-                  autoFocus
-                />
-              </label>
-            )}
-            {dialog.action === 'move' &&
-              (destinations.length ? (
-                <>
-                  <label>
-                    Destination project
-                    <Field label="Destination project" required name="destination" defaultValue="">
-                      <option value="" disabled>
-                        Choose a project
-                      </option>
-                      {destinations.map((project) => (
-                        <option key={project.id} value={project.id}>
-                          {project.name}
-                        </option>
-                      ))}
-                    </Field>
-                  </label>
-                  <p className="project-note">
-                    Chat history and past runs move with the conversation. Shared files stay in this
-                    project. People with access to the destination can read the moved conversation.
-                  </p>
-                </>
-              ) : (
-                <p>Create another project you own to move this conversation.</p>
-              ))}
-            {dialog.action === 'delete' && (
-              <p>“{dialog.chat.name}” and its conversation history will be permanently deleted.</p>
-            )}
-            {dialog.action === 'deleteProject' && (
-              <p>“{project.name},” its conversations, and its files will be permanently deleted.</p>
-            )}
-            {dialogError && <ErrorNotice message={dialogError} />}
-            <div className="modal-actions">
-              <button className="button" type="button" onClick={() => setDialog(undefined)}>
-                Cancel
-              </button>
-              <button
-                className="button primary"
-                disabled={busy || (dialog.action === 'move' && !destinations.length)}
-              >
-                {
-                  {
-                    rename: 'Save name',
-                    move: 'Move chat',
-                    delete: 'Delete chat',
-                    deleteProject: 'Delete project',
-                  }[dialog.action]
-                }
-              </button>
-            </div>
-          </form>
-        </Modal>
       )}
     </section>
   );

@@ -69,6 +69,11 @@ try {
   });
   assert.equal(signup.status, 201);
   const cookie = signup.headers.getSetCookie()[0].split(';', 1)[0];
+  const budget = await fetch(origin + '/api/usage', { headers: { cookie } });
+  assert.equal(budget.status, 200);
+  const summary = await budget.json();
+  assert.equal(summary.available, summary.bonus);
+  assert.deepEqual(summary.history, []);
   const project = await (
     await fetch(origin + '/api/projects', {
       method: 'POST',
@@ -273,7 +278,8 @@ try {
       await page.getByRole('button', { name: 'Pin chat', exact: true }).click();
       await openNewChat();
       await page.waitForURL((url) => url.pathname.startsWith('/chat/') && url.href !== firstChat);
-      await page.locator('.project-chat-parent').click();
+      await page.getByLabel('Conversation options', { exact: true }).click();
+      await page.getByRole('link', { name: 'Open project', exact: true }).click();
       await page.getByLabel('Search conversations in this project').fill('Launch research');
       await page
         .locator('.project-rows')
@@ -285,7 +291,8 @@ try {
         .getByRole('link', { name: /Launch research/ })
         .click();
       await page.waitForURL(firstChat);
-      await page.locator('.project-chat-parent').click();
+      await page.getByLabel('Conversation options', { exact: true }).click();
+      await page.getByRole('link', { name: 'Open project', exact: true }).click();
       if (process.env.PROJECTS_SMOKE_SCREENSHOT) {
         const toast = page.getByRole('button', { name: 'Dismiss notification' });
         if (await toast.isVisible()) await toast.click();

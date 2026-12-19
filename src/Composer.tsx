@@ -52,7 +52,14 @@ export function ModelChoice({ value, change }: { value: string; change: (s: stri
         ['auto', 'Auto'],
         ...config.models.map((m: { id: string }): [string, string] => [
           m.id,
-          m.id.charAt(0).toUpperCase() + m.id.slice(1),
+          (
+            {
+              thoughtful: 'Claude Sonnet 5.5',
+              deep: 'Claude Opus 5.5',
+              opencode: 'OpenCode · Haiku 5.5',
+              haiku: 'Claude Haiku 5.5',
+            } as Record<string, string>
+          )[m.id] || m.id.charAt(0).toUpperCase() + m.id.slice(1),
         ]),
       ]}
     />

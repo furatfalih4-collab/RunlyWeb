@@ -138,3 +138,43 @@ CREATE TABLE runly_app.waitlist_aliases(
 );
 UPDATE runly_app.schema_version SET version=2 WHERE version=1;
 `;
+
+export const budgetSchema = `
+CREATE TABLE IF NOT EXISTS budget_terms(
+ invoice TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES users(id),subscription TEXT,
+ tier TEXT NOT NULL,starts BIGINT NOT NULL,ends BIGINT NOT NULL,months INTEGER NOT NULL,issued BIGINT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS budget_terms_user ON budget_terms(user_id,starts);
+CREATE TABLE IF NOT EXISTS budget_cancellations(subscription TEXT PRIMARY KEY,ended BIGINT NOT NULL);
+CREATE TABLE IF NOT EXISTS budget_wallets(
+ user_id TEXT PRIMARY KEY REFERENCES users(id),fraction BIGINT NOT NULL DEFAULT 0,
+ cycle TEXT,remaining BIGINT NOT NULL DEFAULT 0,resets BIGINT
+);
+CREATE TABLE IF NOT EXISTS budget_runs(
+ ref TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES users(id),kind TEXT NOT NULL,cycle TEXT,
+ held BIGINT NOT NULL,included BIGINT NOT NULL,charged BIGINT,created_at BIGINT NOT NULL,settled_at BIGINT
+);
+CREATE INDEX IF NOT EXISTS budget_history ON budget_runs(user_id,created_at);
+CREATE INDEX IF NOT EXISTS budget_daily ON budget_runs(created_at);
+CREATE INDEX IF NOT EXISTS usage_job ON usage(job_id);
+`;
+
+export const studioSchema = `
+ CREATE TABLE IF NOT EXISTS transfer_requests(
+ id TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+ connection_id TEXT NOT NULL REFERENCES connections(id) ON DELETE CASCADE,
+ job_id TEXT REFERENCES jobs(id) ON DELETE CASCADE,
+ title TEXT NOT NULL,status TEXT NOT NULL,remote_id TEXT,created_at BIGINT NOT NULL);
+ CREATE INDEX IF NOT EXISTS transfer_owner ON transfer_requests(user_id,created_at);
+`;
+
+export const filmSchema=`
+CREATE TABLE IF NOT EXISTS film_templates(
+ id TEXT PRIMARY KEY,owner TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+ name TEXT NOT NULL, category TEXT NOT NULL, style TEXT NOT NULL, created_at BIGINT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS film_reactions(
+ template TEXT NOT NULL REFERENCES film_templates(id) ON DELETE CASCADE,
+ member TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+ kind TEXT NOT NULL,PRIMARY KEY(template,member,kind)
+);`;

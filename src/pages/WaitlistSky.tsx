@@ -1,17 +1,18 @@
 import { featurePath, examples, solutions, type Guide, guidePaths } from './guideRoutes';
 import { Link } from 'react-router-dom';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { ChevronDown, Settings2, CircleHelp } from 'lucide-react';
+import { ChevronRight, ChevronDown, Settings2, CircleHelp } from 'lucide-react';
 import { gsap } from 'gsap';
-import { preference, savePreference, type Preference } from '../consent';
+import { useConsent, savePreference, type Preference } from '../consent';
 
 export function Sky({ day, paused }: { day: boolean; paused: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
   const motion = useRef<gsap.core.Timeline | null>(null);
   const stopped = useRef(paused);
+  const visible = useRef(true);
   useLayoutEffect(() => {
     stopped.current = paused;
-    motion.current?.paused(stopped.current || document.hidden);
+    motion.current?.paused(!visible.current || stopped.current || document.hidden);
   }, [paused]);
   useLayoutEffect(() => {
     const mm = gsap.matchMedia();
@@ -58,9 +59,9 @@ export function Sky({ day, paused }: { day: boolean; paused: boolean }) {
           tl.to(
             node,
             {
-              xPercent: [10, -12, 27, -16][i],
+              xPercent: [12, -11, 21, -21][i],
               yPercent: i % 2 ? 3 : -4,
-              duration: [18, 23, 22, 17][i],
+              duration: [34, 40, 42, 37][i],
               repeat: -1,
               yoyo: true,
               ease: 'sine.inOut',
@@ -71,10 +72,16 @@ export function Sky({ day, paused }: { day: boolean; paused: boolean }) {
       // Start partway through each glide, away from the stationary turnarounds.
       if (day) tl.time(6);
       const sync = () => {
-        tl.paused(document.hidden || stopped.current);
+        tl.paused(!visible.current || document.hidden || stopped.current);
       };
+      const observer = new IntersectionObserver(([entry]) => {
+        visible.current = entry.isIntersecting;
+        sync();
+      });
+      observer.observe(ref.current!);
       document.addEventListener('visibilitychange', sync);
       return () => {
+        observer.disconnect();
         motion.current = null;
         document.removeEventListener('visibilitychange', sync);
       };
@@ -105,10 +112,17 @@ export function Sky({ day, paused }: { day: boolean; paused: boolean }) {
           [0, 1, 2, 2].map((n, i) => (
             <img
               key={i}
-              className={'cloud-layer layer-' + i}
-              src={'/landing/cumulus-' + n + '.webp'}
-              width="1024"
-              height="512"
+              className={'cloud-layer wisps layer-' + i}
+              src={'/landing/cirrus-' + n + '.webp?v=2'}
+              decoding="async"
+              onError={({ currentTarget: img }) => {
+                if (!img.dataset.retry) {
+                  img.dataset.retry = 'yes';
+                  img.src = '/landing/cirrus-' + (n === 0 ? 1 : 0) + '.webp';
+                } else img.hidden = true;
+              }}
+              width="960"
+              height="690"
               alt=""
             />
           ))}
@@ -121,11 +135,27 @@ export type { Guide } from './guideRoutes';
 export function SkyMenu({ show }: { show: (panel: Guide) => void }) {
   const timer = useRef<number>(undefined);
   const openedByHover = useRef(false);
-  const cancel = () => clearTimeout(timer.current);
-  useEffect(() => () => clearTimeout(timer.current), []);
+  const previousBox = useRef<DOMRect | null>(null);
+  const focusFirst = useRef(false);
+
+  const exit = useRef<gsap.core.Tween | null>(null);
+  const cancel = () => {
+    clearTimeout(timer.current);
+    if (exit.current) {
+      exit.current.reverse();
+      exit.current = null;
+    }
+  };
+  useEffect(
+    () => () => {
+      clearTimeout(timer.current);
+      exit.current?.kill();
+    },
+    [],
+  );
   const [open, setOpen] = useState(''),
-    [index, select] = useState(0);
-  const menuVisible = !!open;
+    [index, select] = useState(-1);
+
   const host = useRef<HTMLDivElement>(null),
     toggle = useRef<HTMLButtonElement | null>(null);
   useEffect(() => {
@@ -149,20 +179,88 @@ export function SkyMenu({ show }: { show: (panel: Guide) => void }) {
       document.removeEventListener('keydown', key);
     };
   }, [open]);
-  useLayoutEffect(() => {
-    const menu = host.current?.querySelector('.sky-menu');
-    if (!menu || menu.closest('[data-reduce=true]')) return;
-    const media = gsap.matchMedia();
-    media.add('(prefers-reduced-motion:no-preference)', () => {
-      gsap.from(menu, {
-        opacity: 0.92,
-        duration: 0.18,
-        ease: 'power3.out',
-        clearProps: 'opacity,transform',
-      });
+
+  function dismiss(label: string, group: HTMLElement) {
+    const menu = group.querySelector<HTMLElement>('.sky-menu');
+    if (!menu || group.querySelector('.sky-menu :focus-visible')) return;
+    const hide = () => {
+      exit.current = null;
+      setOpen((value) => (value === label ? '' : value));
+    };
+    if (
+      menu.closest('[data-reduce=true]') ||
+      matchMedia('(prefers-reduced-motion:reduce)').matches
+    ) {
+      hide();
+      return;
+    }
+    exit.current = gsap.to(menu, {
+      opacity: 0,
+      y: -4,
+      duration: 0.13,
+      ease: 'power2.in',
+      onComplete: hide,
+      overwrite: 'auto',
     });
-    return () => media.revert();
-  }, [menuVisible]);
+  }
+  function reveal(label: string) {
+    previousBox.current = host.current?.querySelector('.sky-menu')?.getBoundingClientRect() ?? null;
+    select(-1);
+    setOpen(label);
+  }
+  useLayoutEffect(() => {
+    const menu = host.current?.querySelector<HTMLElement>('.sky-menu');
+    const panel = menu?.querySelector<HTMLElement>('.sky-panel');
+    if (!menu || !panel) return;
+    const previous = previousBox.current;
+    previousBox.current = null;
+    if (focusFirst.current) {
+      panel.querySelector<HTMLAnchorElement>('a')?.focus({ preventScroll: true });
+      focusFirst.current = false;
+    }
+    const place = () => {
+      const start = host.current!.getBoundingClientRect().left;
+      const space = document.documentElement.clientWidth - start - 16;
+      // Reserve room for the widest menu so the left edge stays fixed when switching.
+      const width = parseFloat(getComputedStyle(menu).getPropertyValue('--wide-menu'));
+      menu.style.left = Math.min(0, space - width) + 'px';
+    };
+    place();
+    const media = gsap.matchMedia();
+    if (!menu.closest('[data-reduce=true]')) {
+      media.add('(prefers-reduced-motion:no-preference)', () => {
+        const base = {
+          duration: 0.31,
+          ease: 'power3.out',
+          clearProps: 'width,height,transform,opacity',
+        };
+        if (previous) {
+          const next = panel.getBoundingClientRect();
+          gsap.fromTo(
+            menu,
+            { width: previous.width, height: previous.height, x: previous.left - next.left },
+            { ...base, width: next.width, height: next.height, x: 0 },
+          );
+        } else {
+          gsap.from(menu, { ...base, y: -7, opacity: 0, duration: 0.2 });
+        }
+        gsap.from(panel, {
+          opacity: previous ? 0.18 : 0.65,
+          x: previous ? 6 : 0,
+          duration: 0.22,
+          ease: 'power2.out',
+          clearProps: 'opacity,transform',
+        });
+      });
+    }
+    window.addEventListener('resize', place);
+    return () => {
+      exit.current?.kill();
+      exit.current = null;
+      media.revert();
+      window.removeEventListener('resize', place);
+    };
+  }, [open]);
   function go(panel: Guide) {
     setOpen('');
     toggle.current?.focus();
@@ -178,7 +276,7 @@ export function SkyMenu({ show }: { show: (panel: Guide) => void }) {
   }
   const ideas = open === 'Solutions',
     rows = ideas ? solutions : examples;
-  const current = rows[index] ?? rows[0];
+  const current = index < 0 ? null : rows[index];
   const groups = ideas
     ? [{ heading: 'Who it’s for', start: 0, entries: rows }]
     : [
@@ -197,10 +295,7 @@ export function SkyMenu({ show }: { show: (panel: Guide) => void }) {
               if (event.pointerType !== 'mouse') return;
               cancel();
               const group = event.currentTarget;
-              timer.current = window.setTimeout(() => {
-                if (!group.contains(document.activeElement))
-                  setOpen((value) => (value === label ? '' : value));
-              }, 200);
+              timer.current = window.setTimeout(() => dismiss(label, group), 95);
             }}
             onBlur={(e) => {
               if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget))
@@ -216,8 +311,20 @@ export function SkyMenu({ show }: { show: (panel: Guide) => void }) {
                 if (open !== label) {
                   toggle.current = event.currentTarget;
                   openedByHover.current = true;
-                  select(0);
-                  setOpen(label);
+                  reveal(label);
+                }
+              }}
+              onKeyDown={(event) => {
+                if (event.key !== 'ArrowDown') return;
+                event.preventDefault();
+                cancel();
+                toggle.current = event.currentTarget;
+                openedByHover.current = false;
+                if (open === label) {
+                  host.current?.querySelector<HTMLAnchorElement>('.sky-menu a')?.focus();
+                } else {
+                  focusFirst.current = true;
+                  reveal(label);
                 }
               }}
               aria-expanded={open === label}
@@ -226,79 +333,92 @@ export function SkyMenu({ show }: { show: (panel: Guide) => void }) {
                 toggle.current = e.currentTarget;
                 cancel();
                 const close = open === label && (!e.detail || !openedByHover.current);
-                if (open !== label) select(0);
                 openedByHover.current = false;
-                setOpen(close ? '' : label);
+                if (close) setOpen('');
+                else if (open !== label) reveal(label);
               }}
             >
               <span>{label}</span>
               <ChevronDown />
             </button>
             {open === label && (
-              <div className="sky-menu" id="sky-menu">
-                {open === 'Resources' ? (
-                  <>
-                    <div className="sky-columns">
-                      <section>
-                        <h2>Learn</h2>
-                        {item('Documentation', 'Learn the workspace.')}
-                        {item('Blog', 'Guides and notes from Runly.')}
-                        {item('Help', 'Account and waitlist support.', 'Help center')}
-                        {item('What’s new', 'The latest changes in Runly.')}
-                      </section>
-                      <section>
-                        <h2>Connect</h2>
-                        {item('Community', 'Find Runly on social media.')}
-                        <a
-                          href="https://discord.gg/gzq6wqXT36"
-                          rel="noopener noreferrer"
-                          target="_blank"
-                        >
-                          <strong>Discord</strong>Join the conversation.
-                        </a>
-                        <h2>Company</h2>
-                        {item('About', 'Why we’re building Runly.')}
-                        {item('Careers', 'Hiring updates from Runly.')}
-                      </section>
-                    </div>
-                    <div className="sky-detail">
-                      <p>From the blog</p>
-                      <button onClick={() => go('Blog')}>Browse posts</button>
-                    </div>
-                  </>
-                ) : (
-                  <>
-                    <div className={'sky-columns' + (ideas ? ' sky-columns-single' : '')}>
-                      {groups.map(({ heading, start, entries }) => (
-                        <section key={heading}>
-                          <h2>{heading}</h2>
-                          {entries.map(([title, summary], offset) => (
-                            <Link
-                              key={title}
-                              to={featurePath(title)}
-                              data-preview={index === start + offset}
-                              onPointerEnter={(e) => {
-                                if (e.pointerType === 'mouse') select(start + offset);
-                              }}
-                              onFocus={() => select(start + offset)}
-                              onClick={() => setOpen('')}
-                            >
-                              <strong>{title}</strong>
-                              {summary}
-                            </Link>
-                          ))}
+              <div className="sky-menu" id="sky-menu" data-panel={open}>
+                <div className="sky-panel">
+                  {open === 'Resources' ? (
+                    <>
+                      <div className="sky-columns">
+                        <section>
+                          <h2>Learn</h2>
+                          {item('Documentation', 'Learn the workspace.')}
+                          {item('Blog', 'Guides and notes from Runly.')}
+                          {item('Help', 'Account and waitlist support.', 'Help center')}
+                          {item('What’s new', 'The latest changes in Runly.')}
                         </section>
-                      ))}
-                    </div>
-                    <div className="sky-detail">
-                      <p role="status">
-                        <strong>{ideas ? 'Try this idea' : 'Example'}</strong>
-                        {current[2]}
-                      </p>
-                      <button onClick={() => go('How it works')}>How it works</button>
-                    </div>
-                  </>
-                )}
+                        <section>
+                          <h2>Connect</h2>
+                          {item('Community', 'Find Runly on social media.')}
+                          <a
+                            href="https://discord.gg/gzq6wqXT36"
+                            rel="noopener noreferrer"
+                            target="_blank"
+                          >
+                            <strong>Discord</strong>Join the conversation.
+                          </a>
+                          <h2>Company</h2>
+                          {item('About', 'Why we’re building Runly.')}
+                          {item('Careers', 'Hiring updates from Runly.')}
+                        </section>
+                      </div>
+                      <div className="sky-detail">
+                        <p>
+                          <strong>From the blog</strong> Guides and product updates
+                        </p>
+                        <button onClick={() => go('Blog')}>
+                          Browse posts <ChevronRight />
+                        </button>
+                      </div>
+                    </>
+                  ) : (
+                    <>
+                      <div className={'sky-columns' + (ideas ? ' sky-columns-single' : '')}>
+                        {groups.map(({ heading, start, entries }) => (
+                          <section key={heading}>
+                            <h2>{heading}</h2>
+                            {entries.map(([title, summary], offset) => (
+                              <Link
+                                key={title}
+                                to={featurePath(title)}
+                                data-preview={index === start + offset}
+                                onPointerEnter={(e) => {
+                                  if (e.pointerType === 'mouse') select(start + offset);
+                                }}
+                                onFocus={() => select(start + offset)}
+                                onClick={() => setOpen('')}
+                              >
+                                <strong>{title}</strong>
+                                {summary}
+                              </Link>
+                            ))}
+                          </section>
+                        ))}
+                      </div>
+                      <div className="sky-detail">
+                        <p key={index} role="status">
+                          <strong>
+                            {current ? (ideas ? 'Try this idea' : 'Example') : 'First steps'}
+                          </strong>
+                          {current?.[2] ??
+                            (ideas
+                              ? 'Choose a starting point for your next project.'
+                              : 'Pick a tool to see a sample prompt.')}
+                        </p>
+                        <button onClick={() => go('How it works')}>
+                          How it works <ChevronRight />
+                        </button>
+                      </div>
+                    </>
+                  )}
+                </div>
               </div>
             )}
           </div>
@@ -332,30 +452,22 @@ export function SkyMenu({ show }: { show: (panel: Guide) => void }) {
   );
 }
 export function CookieNotice({ policy }: { policy: () => void }) {
-  const [open, setOpen] = useState(() => !preference());
-  useEffect(() => {
-    if (!open) return;
-    const dismiss = () => setOpen(false);
-    window.addEventListener('runly:consent', dismiss);
-    return () => window.removeEventListener('runly:consent', dismiss);
-  }, [open]);
-  if (!open) return null;
+  if (useConsent()) return null;
   return (
     <aside className="cookie-notice" aria-label="Cookie choices">
       <p>
         Cookies keep you signed in and save your choices. Analytics are optional.{' '}
         <button onClick={policy}>Details</button>
       </p>
-      <CookieButtons close={() => setOpen(false)} />
+      <CookieButtons />
     </aside>
   );
 }
-function CookieButtons({ close }: { close: () => void }) {
+function CookieButtons() {
   const [error, setError] = useState('');
   function choose(choice: Preference) {
     try {
       savePreference(choice);
-      close();
     } catch (e) {
       setError((e as Error).message);
     }
@@ -364,32 +476,38 @@ function CookieButtons({ close }: { close: () => void }) {
     <>
       {error && <p role="alert">{error}</p>}
       <div className="consent-buttons">
-        <button aria-pressed={preference() === 'essential'} onClick={() => choose('essential')}>
-          Reject optional
-        </button>
-        <button aria-pressed={preference() === 'optional'} onClick={() => choose('optional')}>
-          Accept all
-        </button>
+        <button onClick={() => choose('essential')}>Reject optional</button>
+        <button onClick={() => choose('optional')}>Accept all</button>
       </div>
     </>
   );
 }
-export function CookieChoice({ settings, privacy }: { settings: () => void; privacy: () => void }) {
+export function CookieChoice({ settings }: { settings: () => void }) {
+  const optional = useConsent() === 'optional';
   return (
-    <aside className="cookie-choice cookie-details" aria-label="Cookie preferences">
-      <div className="policy-copy">
+    <aside className="storage-guide" aria-label="Cookie preferences">
+      <div className="policy-copy policy-reader">
         <section>
           <h3>Essential cookies</h3>
-          <p>
-            <code>runly_session</code> keeps you signed in for up to seven days.{' '}
-            <code>runly_signin</code> protects social sign-in for ten minutes.{' '}
-            <code>runly_preferences_v1</code> saves your choice for 180 days.
-          </p>
+          <dl>
+            <dt>
+              <code>runly_session</code>
+            </dt>
+            <dd>Keeps you signed in for up to seven days.</dd>
+            <dt>
+              <code>runly_signin</code>
+            </dt>
+            <dd>Protects social sign-in for ten minutes.</dd>
+            <dt>
+              <code>runly_preferences_v1</code>
+            </dt>
+            <dd>Remembers your cookie choice for 180 days.</dd>
+          </dl>
         </section>
         <section>
           <h3>Device settings</h3>
           <p>
-            This browser remembers display preferences, and the join animation. Clear site data to
+            This browser remembers display preferences and the join animation. Clear site data to
             reset them.
           </p>
         </section>
@@ -400,18 +518,15 @@ export function CookieChoice({ settings, privacy }: { settings: () => void; priv
             You can change your choice in Settings at any time.
           </p>
         </section>
-        <p role="status">
-          {preference() === 'optional'
-            ? 'Optional diagnostics are on.'
-            : 'Only essential storage is on.'}
-        </p>
+        <div className="cookie-state">
+          <p role="status">
+            {optional ? 'Optional diagnostics are on.' : 'Only essential storage is on.'}
+          </p>
+          <button className="night-pill" onClick={settings}>
+            Cookie settings
+          </button>
+        </div>
       </div>
-      <button className="privacy-link" onClick={privacy}>
-        Privacy Policy
-      </button>
-      <button className="privacy-link" onClick={settings}>
-        Cookie settings
-      </button>
     </aside>
   );
 }

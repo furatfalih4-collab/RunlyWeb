@@ -1,6 +1,46 @@
-.night:has(.holiday-bar) {
-  padding-top: calc(clamp(12px, 2.4vh, 26px) + var(--ribbon));
+.christmas-snow {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 100svh;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: -1;
+  contain: strict;
 }
+.christmas-snow i {
+  position: absolute;
+  top: -8px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: white;
+  opacity: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .christmas-snow i {
+    animation: snowfall linear infinite;
+  }
+  .christmas-snow i:nth-child(even) {
+    --drift: -7vw;
+  }
+  @keyframes snowfall {
+    0% {
+      transform: translate3d(0, 0, 0);
+    }
+    20%,
+    78% {
+      opacity: 0.68;
+    }
+    100% {
+      transform: translate3d(var(--drift, 7vw), 102svh, 0);
+    }
+  }
+}
+@media (max-width: 600px) {
+  .christmas-snow i:nth-child(n + 10) {
+    display: none;
+  }
+}
+
 .night {
   --ribbon: 54px;
 }

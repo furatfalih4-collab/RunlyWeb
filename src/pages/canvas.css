@@ -1,0 +1,157 @@
+.runly-app .studio-page .studio-create {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+  gap: 0;
+  border: 0;
+  padding: 10px;
+  box-shadow: var(--lift);
+  background: var(--surface);
+  border-radius: 26px;
+}
+.studio-landscape {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border-radius: 18px;
+  background: linear-gradient(160deg, #78b3ee, #e8eff6 48%, #ffd8af 68%);
+  min-height: 220px;
+}
+.studio-landscape svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: -1;
+}
+.studio-landscape path,
+.studio-landscape circle {
+  transition: transform 0.85s var(--settle);
+  transform-origin: center;
+}
+.studio-landscape[data-kind='video'] path:nth-of-type(odd) {
+  transform: scale(1.16) translateX(5%);
+}
+.studio-landscape[data-kind='video'] circle {
+  transform: translate(-14%, 3%);
+}
+.studio-landscape .studio-spec {
+  position: absolute;
+  bottom: 20px;
+  left: 20px;
+  color: #fff;
+  font-size: 13px;
+  margin: 0;
+}
+.studio-landscape .studio-spec span + span {
+  border-color: #ffffff65;
+}
+.runly-app .studio-create .studio-form {
+  padding: clamp(16px, 2.4vw, 32px);
+  border: none;
+  display: flex;
+  gap: 12px;
+  align-items: stretch;
+  min-width: 0;
+}
+.studio-form .segmented {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  background: var(--raised);
+  position: relative;
+  border: 0;
+  border-radius: 14px;
+  isolation: isolate;
+  margin-bottom: 8px;
+}
+.studio-form .segmented::before {
+  position: absolute;
+  content: '';
+  inset: 4px auto 4px 4px;
+  width: calc(50% - 6px);
+  background: var(--surface);
+  box-shadow: var(--lift);
+  border-radius: 10px;
+  z-index: -1;
+  transition: transform 0.32s var(--settle);
+}
+.studio-form .segmented:has(button:last-child.active)::before {
+  transform: translateX(calc(100% + 4px));
+}
+.runly-app .studio-form .segmented button {
+  min-height: 38px;
+  justify-content: center;
+  padding: 6px;
+  background: none;
+  box-shadow: none;
+  font-size: 14px;
+}
+.studio-form label {
+  font-size: 14px;
+  font-weight: 560;
+}
+.runly-app .studio-form #studio-prompt {
+  min-height: 132px;
+  border-radius: 14px;
+  font-size: 15px;
+  padding: 12px 14px;
+  box-shadow: none;
+  outline: 0;
+  line-height: 1.5;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  transition:
+    border-color var(--quick),
+    box-shadow var(--quick);
+}
+.runly-app .studio-form #studio-prompt:focus {
+  border-color: var(--focus);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--focus) 12%, transparent);
+}
+.studio-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+}
+.studio-actions small {
+  font-size: 12px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.runly-app .studio-actions .button {
+  border-radius: 99px;
+  padding-inline: 16px;
+}
+@media (max-width: 1000px) {
+  .runly-app .studio-page .studio-create {
+    grid-template-columns: 1fr;
+  }
+  .studio-landscape {
+    min-height: clamp(130px, 24vw, 200px);
+  }
+  .studio-landscape svg {
+    height: 145%;
+    top: -21%;
+  }
+  .studio-landscape .studio-spec {
+    bottom: 12px;
+    left: 14px;
+    font-size: 12px;
+  }
+  .runly-app .studio-create .studio-form {
+    padding: 12px 4px 6px;
+  }
+  .runly-app .studio-form #studio-prompt {
+    font-size: 16px;
+  }
+  .runly-app .studio-empty {
+    padding: 16px 0;
+    gap: 12px;
+  }
+}
+@media (max-width: 390px) {
+  .studio-actions .button {
+    width: 100%;
+  }
+}

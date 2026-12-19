@@ -1,4 +1,6 @@
-import { useEffect, useState } from 'react';
+import { guidePaths } from './guideRoutes';
+import { Cookie, ScrollText, ShieldCheck, ReceiptText, ArrowUpRight } from 'lucide-react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Questions } from './WaitlistGuide';
 import { Link } from 'react-router-dom';
 import { api, post } from '../api';
@@ -73,16 +75,54 @@ const terms = {
     ],
   ],
 };
+
+const documents = { Cookies: 'Cookie Policy', ...policyTitles };
+const icons = { Cookies: Cookie, Terms: ScrollText, Privacy: ShieldCheck, Refund: ReceiptText };
+export function PolicyLayout({
+  section,
+  children,
+}: {
+  section: keyof typeof documents;
+  children: ReactNode;
+}) {
+  return (
+    <div className="policy-layout">
+      <nav aria-label="Policies">
+        {(Object.keys(documents) as (keyof typeof documents)[]).map((key) => {
+          const Icon = icons[key];
+          return (
+            <Link
+              key={key}
+              to={guidePaths[key]}
+              aria-current={section === key ? 'page' : undefined}
+            >
+              <Icon />
+              {documents[key]}
+            </Link>
+          );
+        })}
+      </nav>
+      <div>
+        {children}
+        <Link to="/help" className="policy-help">
+          Visit the help center <ArrowUpRight />
+        </Link>
+      </div>
+    </div>
+  );
+}
 export function Policies({ section }: { section: keyof typeof terms }) {
   return (
-    <div className="policy-copy">
-      {terms[section].map(([title, copy]) => (
-        <section key={title}>
-          <h3>{title}</h3>
-          <p>{copy}</p>
-        </section>
-      ))}
-    </div>
+    <PolicyLayout section={section}>
+      <div className="policy-copy policy-reader">
+        {terms[section].map(([title, copy]) => (
+          <section key={title}>
+            <h3>{title}</h3>
+            <p>{copy}</p>
+          </section>
+        ))}
+      </div>
+    </PolicyLayout>
   );
 }
 import { NetworkIcon } from './NetworkIcon';

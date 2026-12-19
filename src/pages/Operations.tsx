@@ -111,9 +111,9 @@ export default function Operations() {
                   ],
                   [
                     Coins,
-                    'Recorded AI cost',
+                    'Provider cost',
                     money(data.totals.recordedCost),
-                    data.totals.reservedCredits.toLocaleString() + ' credits reserved',
+                    money(data.finances.pending / 1e9) + ' on hold',
                   ],
                   [
                     Clock,
@@ -181,14 +181,7 @@ export default function Operations() {
               </div>
             </>
           )}
-          {section === 'Usage' && (
-            <p className="field-note">
-              Recorded text costs are estimates from model rates. Unpriced requests and
-              infrastructure charges require invoice reconciliation. Credits charged are separate
-              from provider expenditure. Estimated margins are unavailable until complete costs are
-              reconciled.
-            </p>
-          )}
+          {section === 'Usage' && <BudgetReport data={data} />}
           {section === 'Overview' && (
             <section className="operations-alert-panel" aria-labelledby="operations-alert-title">
               <h2 id="operations-alert-title">Operational alerts</h2>
@@ -228,7 +221,7 @@ export default function Operations() {
           {section === 'Usage' && (
             <>
               <div className="section-heading">
-                <h2>Model performance</h2>
+                <h2>Provider usage</h2>
               </div>
               <div className="data-table-wrap">
                 <table className="operations-table">
@@ -272,7 +265,7 @@ export default function Operations() {
                       <thead>
                         <tr>
                           <th>Account</th>
-                          <th>Tokens</th>
+                          <th>Charged</th>
                           <th>Cost</th>
                         </tr>
                       </thead>
@@ -280,7 +273,7 @@ export default function Operations() {
                         {data.byUser.map((u: any) => (
                           <tr key={u.id}>
                             <td>{u.name}</td>
-                            <td>{u.tokens}</td>
+                            <td>{money(u.spent / 1e9)}</td>
                             <td>{money(u.cost_usd)}</td>
                           </tr>
                         ))}
@@ -453,7 +446,7 @@ export default function Operations() {
             }}
           >
             <label>
-              Credits
+              Bonus credits (100 credits = $1)
               <input name="amount" type="number" min="1" max="100000" required />
             </label>
             <label>
@@ -467,5 +460,45 @@ export default function Operations() {
         </Modal>
       )}
     </div>
+  );
+}
+
+function BudgetReport({ data }: { data: any }) {
+  const f = data.finances;
+  const revenue = f.receipts / 100,
+    cost = data.totals.recordedCost + f.historical_infra;
+  const incomplete = f.missing + f.missing_infra + f.foreign_receipts;
+  const dollars = (n: number) =>
+    n.toLocaleString('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 6 });
+  return (
+    <section aria-label="Budget summary">
+      <div className="operations-metrics">
+        {[
+          ['USD receipts', dollars(revenue)],
+          ['Provider costs', dollars(cost)],
+          ['Budget used', dollars(f.spent / 1e9)],
+          [
+            'Estimated margin',
+            incomplete || !revenue ? '—' : (((revenue - cost) / revenue) * 100).toFixed(1) + '%',
+          ],
+        ].map(([label, value]) => (
+          <article key={label}>
+            <span>{label}</span>
+            <strong>{value}</strong>
+          </article>
+        ))}
+      </div>
+      <p className="field-note">
+        {incomplete
+          ? 'Margin unavailable. Review ' +
+            (f.missing + f.missing_infra) +
+            ' unpriced entries and ' +
+            f.foreign_receipts +
+            ' non-USD invoices.'
+          : 'Lifetime receipts less recorded provider costs ' + dollars(revenue - cost) + '.'}{' '}
+        Costs use server rates and measured usage. Receipts include prepaid periods. Fees, refunds
+        and overhead are excluded. Budget used counts settled runs since tracking began.
+      </p>
+    </section>
   );
 }

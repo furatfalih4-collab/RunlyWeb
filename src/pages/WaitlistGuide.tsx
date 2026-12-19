@@ -1,8 +1,10 @@
+import { GuideArt } from './GuideArt';
 import { useState } from 'react';
 import { ChevronLeft, Plus, ShieldCheck, FolderOpen, MessageCircle, Monitor } from 'lucide-react';
 
 const posts = [
   {
+    art: 'Community',
     topic: 'Beta',
     title: 'What happens after you join?',
     body: [
@@ -22,6 +24,7 @@ const posts = [
   },
   {
     topic: 'Building',
+    art: 'Apps',
     title: 'A better first prompt for a booking site',
     body: [
       [
@@ -40,6 +43,7 @@ const posts = [
   },
   {
     topic: 'Building',
+    art: 'Projects',
     title: 'One project, three conversations',
     body: [
       [
@@ -58,6 +62,7 @@ const posts = [
   },
   {
     topic: 'Beta',
+    art: 'Help',
     title: 'How to share a useful bug report',
     body: [
       [
@@ -105,6 +110,7 @@ export function Blog() {
           .filter((p) => filter === 'All' || filter === p.topic)
           .map((p) => (
             <button key={p.title} onClick={() => read(p)}>
+              <GuideArt name={p.art} />
               <small>{p.topic}</small>
               <strong>{p.title}</strong>
               <span>{p.body[0][1]}</span>

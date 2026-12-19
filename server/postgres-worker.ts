@@ -1,6 +1,12 @@
 import { parentPort, workerData, type MessagePort } from 'node:worker_threads';
 import pg from 'pg';
-import { postgresSchema, waitlistAliasesMigration } from './postgres-schema.js';
+import {
+  studioSchema,
+  filmSchema,
+  budgetSchema,
+  postgresSchema,
+  waitlistAliasesMigration,
+} from './postgres-schema.js';
 
 const { connectionString, port } = workerData as { connectionString: string; port: MessagePort };
 const client = new pg.Client({
@@ -41,7 +47,14 @@ async function open() {
     const version = versions.rows[0]?.version;
     if (
       versions.rows.length !== 1 ||
-      (version !== 1 && version !== 2 && version !== 3 && version !== 4 && version !== 5)
+      (version !== 1 &&
+        version !== 2 &&
+        version !== 3 &&
+        version !== 4 &&
+        version !== 5 &&
+        version !== 6 &&
+        version !== 7 &&
+        version !== 8)
     )
       throw new Error('Unsupported Runly PostgreSQL schema version');
     if (version === 1) await client.query(waitlistAliasesMigration);
@@ -56,6 +69,24 @@ async function open() {
     if (version < 5)
       await client.query(
         'ALTER TABLE runly_app.users ADD COLUMN profile_avatar TEXT; UPDATE runly_app.schema_version SET version=5 WHERE version=4',
+      );
+    if (version < 6)
+      await client.query(
+        'SET LOCAL search_path TO runly_app;' +
+          budgetSchema +
+          'UPDATE schema_version SET version=6 WHERE version=5',
+      );
+    if (version < 7)
+      await client.query(
+        'SET LOCAL search_path TO runly_app;' +
+          studioSchema +
+          'UPDATE schema_version SET version=7 WHERE version=6',
+      );
+    if (version < 8)
+      await client.query(
+        'SET LOCAL search_path TO runly_app;' +
+          filmSchema +
+          'UPDATE schema_version SET version=8 WHERE version=7',
       );
     await client.query('COMMIT');
   } catch (error) {

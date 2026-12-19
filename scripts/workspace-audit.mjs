@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { chromium } from 'playwright';
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
@@ -15,6 +16,8 @@ const child = spawn(process.execPath, ['dist/server/index.js'], {
   windowsHide: true,
   env: {
     PATH: process.env.PATH,
+    TEMP: process.env.TEMP,
+    TMP: process.env.TMP,
     SystemRoot: process.env.SystemRoot,
     NODE_ENV: 'test',
     WAITLIST_ENABLED: 'false',
@@ -22,6 +25,7 @@ const child = spawn(process.execPath, ['dist/server/index.js'], {
     AUTH_BACKEND: 'local',
     DATABASE_URL: '',
     DATABASE_PATH: ':memory:',
+    MEDIA_PATH: 'test-results/audit-media',
     TOKEN_ENCRYPTION_KEY: randomBytes(32).toString('base64'),
     APP_ORIGIN: origin,
     PORT: String(port),
@@ -60,7 +64,7 @@ try {
     assert.ok(response.ok(), await response.text());
     return response.json();
   };
-  for (let i = 0; i < 100; i++) {
+  for (let i = 0; i < 250; i++) {
     if (
       await fetch(origin + '/api/health')
         .then((r) => r.ok)
@@ -69,7 +73,817 @@ try {
       break;
     await page.waitForTimeout(100);
   }
-  if (process.argv.includes('--phone')) {
+  if (process.argv.includes('--preview')) {
+    await post('auth/local', {});
+    const chat = await post('chats', { name: 'Preview check' });
+    for (const [path, content] of Object.entries({
+      'index.html':
+        '<!doctype html><link rel="stylesheet" href="style.css"><script defer src="./counter.js"></script><button>Count</button><a href="about.html">About</a>',
+      'about.html': '<h1>About</h1>',
+      'style.css': 'button{color:rgb(55, 46, 88)}',
+      'counter.js': "document.querySelector('button').onclick=e=>e.target.textContent='Clicked'",
+    })) {
+      const saved = await page.request.put('/api/chats/' + chat.id + '/files', {
+        data: { path, content },
+      });
+      assert.ok(saved.ok(), await saved.text());
+    }
+    await page.route('**/landing/cirrus-2.webp*', (r) => r.abort());
+    await go('/chat/' + chat.id, '.preview-toolbar');
+    await page.waitForFunction(
+      () =>
+        document.querySelectorAll('.cloud-layer[data-retry]').length === 2 &&
+        [...document.querySelectorAll('.cloud-layer')].every((i) => i.naturalWidth === 960),
+      null,
+      { timeout: 4000 },
+    );
+    await shot('daylight-build');
+    await page.locator('.profile-menu summary').click();
+    await page.locator('.profile-menu summary').click();
+    for (const tab of ['More', 'Files', 'Code']) {
+      await button(tab).click();
+      await page.waitForTimeout(320);
+      const bar = page.locator('.preview-toolbar');
+      assert.equal(await bar.locator('.view-title').count(), 0);
+      assert.equal(await bar.locator('button[aria-pressed=true]').count(), 1);
+      if (tab === 'More') await shot('light-more');
+    }
+    await button('Preview').click();
+    await button('More').click();
+    for (const width of [390, 320, 760, 1280]) {
+      await page.setViewportSize({ width, height: 800 });
+      await page.waitForTimeout(350);
+      const bar = page.locator('.preview-toolbar');
+      assert.ok(
+        await bar.evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
+        'light toolbar overflow at ' + width,
+      );
+      if (width === 390) await shot('light-more-phone');
+    }
+    await button('Preview').click();
+    await page.locator('.profile-menu summary').click();
+    await button('Dark appearance').click();
+    const screen = page.frameLocator('iframe');
+    const count = screen.getByText('Count', { exact: true });
+    assert.equal(await count.evaluate((b) => getComputedStyle(b).color), 'rgb(55, 46, 88)');
+    await page.locator('iframe[data-loaded=yes]').waitFor();
+    await shot('starting-preview');
+    await button('Select element').click();
+    await count.click();
+    const note = page.getByLabel('Element comment');
+    await note.waitFor({ timeout: 4000 });
+    assert.equal(await count.count(), 1);
+    await note.fill('Give this button a rounded border');
+    await shot('visual-comment');
+    const endpoint = '**/api/chats/' + chat.id + '/jobs';
+    await page.route(endpoint, (route) =>
+      route.fulfill({ status: 503, json: { error: 'Test provider is offline' } }),
+    );
+    const request = page.waitForRequest(endpoint);
+    await button('Ask Runly').click();
+    const edit = (await request).postDataJSON();
+    assert.equal(edit.kind, 'agent');
+    assert.equal(edit.config.allowExecution, false);
+    assert.equal(edit.config.target.path, 'index.html');
+    assert.equal(edit.config.target.text, 'Count');
+    assert.match(edit.config.target.selector, /button/);
+    assert.equal(edit.prompt, 'Give this button a rounded border');
+    await page.getByText('Test provider is offline').waitFor({ timeout: 4000 });
+    await page.unroute(endpoint);
+    await button('Select parent').click();
+    await page
+      .locator('.visual-comment strong')
+      .filter({ hasText: 'body' })
+      .waitFor({ timeout: 4000 });
+    await button('Cancel comment').click();
+    await count.click();
+    await screen.getByText('Clicked').waitFor();
+    await screen.getByText('About').click();
+    await screen.locator('h1').waitFor();
+    await page.getByLabel('Preview page').click();
+    await button('/').click();
+    await count.waitFor();
+    const panel = page.locator('.artifact-panel');
+    const rect = await page.locator('.studio-divider').boundingBox();
+    const before = (await panel.boundingBox()).width;
+    await page.mouse.move(rect.x + 5, rect.y + 80);
+    await page.mouse.down();
+    await page.mouse.move(rect.x - 90, rect.y + 80, { steps: 12 });
+    await page.mouse.up();
+    await shot('split-view');
+    const after = (await panel.boundingBox()).width;
+    assert.ok(after > before + 40, 'Resize failed ' + before + ' -> ' + after);
+    await button('Expand preview').click();
+    await shot('wide-preview');
+    assert.ok((await panel.boundingBox()).width > after + 100, 'Expansion failed');
+    await page.getByLabel('Preview device size').click();
+    await page.getByRole('option', { name: 'Mobile', exact: true }).click();
+    await page.waitForTimeout(420);
+    assert.ok(Math.abs((await page.locator('iframe').boundingBox()).width - 390) < 1);
+    await page.keyboard.press('Escape');
+    await button('Code').click();
+    await page.locator('.code-editor').waitFor();
+    await button('Preview').click();
+    await button('Refresh preview').click();
+    await count.click();
+    for (const width of [1640, 1260, 1040, 820, 390, 320]) {
+      await page.setViewportSize({ width, height: 840 });
+      await page.waitForTimeout(420);
+      await fits();
+      const dims = await page
+        .locator('.preview-toolbar')
+        .evaluate((b) => [b.clientWidth, b.scrollWidth]);
+      assert.ok(dims[1] <= dims[0] + 1, 'Toolbar overflow at ' + width + ' ' + dims);
+      if (width === 390) {
+        await shot('phone-preview');
+        await button('Select element').click();
+        await screen.getByText('About').click();
+        await page.getByLabel('Element comment').waitFor({ timeout: 4000 });
+        await shot('phone-comment');
+        await button('Cancel comment').click();
+      }
+    }
+    assert.deepEqual(errors, []);
+    const empty = await post('chats', { name: 'Empty preview' });
+    const put = await page.request.put('/api/chats/' + empty.id + '/files', {
+      data: { path: 'style.css', content: 'body{color:black}' },
+    });
+    assert.ok(put.ok());
+    await page.setViewportSize({ width: 1440, height: 840 });
+    await go('/chat/' + empty.id, '.tip-stage');
+    await shot('preview-guide');
+    await button('Work with your files').click();
+    await page.getByRole('heading', { name: 'Work with your files' }).waitFor();
+    console.log('Preview behavior and responsive layout verified');
+  } else if (process.argv.includes('--multi')) {
+    await post('auth/local', {});
+    await go('/editor', '.film-drop');
+    const paths = ['test-results/first.mp4', 'test-results/second.mp4'];
+    for (const [i, path] of paths.entries())
+      execFileSync(
+        'ffmpeg',
+        [
+          '-y',
+          '-loglevel',
+          'error',
+          '-f',
+          'lavfi',
+          '-i',
+          i ? 'color=c=blue:s=180x320:d=2:r=30' : 'color=c=red:s=320x180:d=2:r=30',
+          ...(i ? [] : ['-f', 'lavfi', '-i', 'sine=frequency=440:duration=2']),
+          '-c:v',
+          'libx264',
+          path,
+        ],
+        { windowsHide: true },
+      );
+    await page.getByLabel('Import MP4').setInputFiles(paths);
+    await page.locator('.bin-item').nth(1).waitFor();
+    assert.equal(await page.locator('.film-clip').count(), 0);
+    await page.locator('.bin-preview').first().dragTo(page.locator('.film-track'));
+    await page.locator('.film-clip').waitFor();
+    await page.getByLabel('Editing instructions').fill('add clip 2 then apply Cinema');
+    await button('Apply edits').click();
+    await page.locator('.film-clip:enabled').nth(1).waitFor();
+    const b = await page.locator('.film-track').boundingBox();
+    await page.mouse.move(b.x + b.width * 0.25, b.y + 24);
+    await page.mouse.down();
+    await page.mouse.move(b.x + b.width * 0.85, b.y + 28, { steps: 9 });
+    await shot('marquee');
+    await page.mouse.up();
+    await button('Delete selection').click();
+    assert.equal(await page.locator('.film-clip').count(), 0);
+    await button('Undo').click();
+    await page.locator('.film-clip').nth(1).waitFor();
+    await button('Objects').click();
+    await button('Add Star').click();
+    await button('Voiceover').click();
+    await page.getByLabel('Voiceover script').fill('The mountains are calling.');
+    await button('Generate voiceover').click();
+    await page.locator('.narration audio').waitFor();
+    await shot('film-voice');
+    page.on('response', async (r) => {
+      if (r.url().includes('/editor/export') && !r.ok()) console.log(await r.text());
+    });
+    const [file] = await Promise.all([
+      page.waitForEvent('download', { timeout: 25000 }),
+      button('Export MP4').click(),
+    ]);
+    await file.saveAs('test-results/multi.mp4');
+    console.log(
+      execFileSync(
+        'ffprobe',
+        [
+          '-v',
+          'error',
+          '-show_entries',
+          'format=duration',
+          '-of',
+          'csv=p=0',
+          'test-results/multi.mp4',
+        ],
+        { windowsHide: true },
+      ).toString(),
+    );
+    await button('Editor home').click();
+    await shot('film-home');
+    await button('Assets').click();
+    await button('Preview first.mp4').click();
+    await button('Play video').click();
+    await button('Pause video').click();
+    await shot('film-assets');
+    await button('Templates').click();
+    await page.locator('.film-home [data-look="Noir"]').click();
+    assert.ok(await page.locator('.film-home').isVisible());
+    await button('Back to edit').click();
+    await button('Editor home').click();
+    await page.locator('.film-home article').first().waitFor();
+    await page.reload();
+    await page.locator('.film-home article').first().waitFor();
+    await button('Back to edit').click();
+    assert.equal(await page.locator('.film-clip').count(), 2);
+    console.log('Multi-track editor verified');
+  } else if (process.argv.includes('--editor')) {
+    await post('auth/local', {});
+    const path = 'test-results/editor-source.mp4';
+    execFileSync(
+      'ffmpeg',
+      [
+        '-y',
+        '-loglevel',
+        'error',
+        '-f',
+        'lavfi',
+        '-i',
+        'testsrc2=s=640x360:r=30:d=4',
+        '-f',
+        'lavfi',
+        '-i',
+        'sine=frequency=440:duration=4',
+        '-af',
+        "volume=enable='between(t,1,2)':volume=0",
+        '-c:v',
+        'libx264',
+        '-c:a',
+        'aac',
+        path,
+      ],
+      { windowsHide: true },
+    );
+    await go('/editor', '.film-drop');
+    await page.setViewportSize({ width: 1884, height: 843 });
+    const logo = page.locator('.film-agent .mark');
+    await logo.evaluate((img) => img.decode());
+    assert.equal(await logo.evaluate((img) => getComputedStyle(img).mixBlendMode), 'screen');
+    await shot('editor-empty');
+    assert.equal(
+      await page
+        .locator('.film-header')
+        .getByText(/budget|publish/i)
+        .count(),
+      0,
+    );
+    await page.getByLabel('Canvas format').click();
+    const menu = page.getByRole('listbox', { name: 'Canvas format' });
+    assert.equal(
+      await menu.evaluate((el) => getComputedStyle(el).backgroundColor),
+      'rgb(39, 39, 41)',
+    );
+    await shot('film-format');
+    await page.keyboard.press('Escape');
+    await page.getByLabel('Import MP4').setInputFiles(path);
+    await button('Add editor-source.mp4 to timeline').click();
+    await page.locator('.film-player').waitFor();
+    await button('Remove pauses').click();
+    await page
+      .waitForFunction(() => document.querySelector('.film-track')?.children.length === 3, null, {
+        timeout: 10000,
+      })
+      .catch(async (e) => {
+        console.log(await page.locator('.film').innerText());
+        throw e;
+      });
+    await button('Subtitles').click();
+    await page.getByPlaceholder('Caption for selected range').fill('A real edit');
+    await button('Add caption').click();
+    await shot('editor');
+    await page.getByLabel('Editing instructions').fill('split at 0.5s then mute');
+    await button('Apply edits').click();
+    await page.locator('.film-pointer').waitFor();
+    await page
+      .locator('.film-pointer span')
+      .filter({ hasText: 'Select clip' })
+      .waitFor({ timeout: 2500 });
+    await page.waitForTimeout(275);
+    await page.screenshot({ path: 'test-results/editor-action.png' });
+    await page.getByText('Local · Split · Volume applied').waitFor();
+    assert.equal(await page.locator('.film-clip').count(), 3);
+    await button('Undo').click();
+    assert.equal(await page.locator('.film-clip').count(), 2);
+    await button('Undo').click();
+    await button('Redo').click();
+    await button('Expand canvas').click();
+    await shot('editor-wide');
+    await button('Restore panels').click();
+    assert.equal(await page.locator('.film-export-options').count(), 0);
+    await button('Trim').click();
+    for (const label of ['In', 'Timeline zoom']) {
+      const control = page.getByLabel(label, { exact: true });
+      await control.click();
+      assert.equal(await control.evaluate((el) => getComputedStyle(el).outlineStyle), 'none');
+    }
+    const handle = page.getByTitle('Drag range start');
+    const b = await handle.boundingBox();
+    await page.mouse.move(b.x + 5, b.y + 20);
+    await page.mouse.down();
+    await page.mouse.move(b.x + 90, b.y + 20, { steps: 7 });
+    await page.mouse.up();
+    assert.ok(Number(await page.getByLabel('In', { exact: true }).inputValue()) > 0);
+    await page.getByLabel('In', { exact: true }).fill('0');
+    await button('Motion').click();
+    await page.getByTitle('Go to start').click();
+    await button('Add keyframe').click();
+    await page.getByTitle('Go to end').click();
+    await button('Add keyframe').click({ timeout: 3500 });
+    await page.getByLabel('Scale', { exact: true }).press('ArrowRight');
+    await page.getByLabel('Rotation', { exact: true }).press('ArrowRight');
+    assert.equal(await page.locator('.fx-key').count(), 2);
+    await button('Flip X').click();
+    await button('Color').click();
+    await button('Vivid').click();
+    await page.getByLabel('Blur', { exact: true }).press('ArrowRight');
+    await shot('manual-color');
+    await button('Audio').click();
+    await page.getByLabel('Fade in', { exact: true }).press('ArrowRight');
+    await button('Layers').click();
+    await button('Box').click();
+    await button('Title').click();
+    await page.getByLabel('Title text').fill('Runly % 100');
+    await button('Rise').click();
+    await page.getByTitle('Go to end').click();
+    const title = page.locator('[data-overlay="1"]');
+    const box = await title.boundingBox();
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width / 2 + 44, box.y + box.height / 2 - 25, { steps: 7 });
+    await page.mouse.up();
+    assert.ok(
+      parseFloat(await title.evaluate((el) => el.style.left)) > 50,
+      'Canvas title did not move',
+    );
+    await button('Undo').click();
+    assert.equal(await title.evaluate((el) => el.style.left), '50%');
+    await page.getByTitle('Go to end').click();
+    await shot('manual-layers');
+    assert.equal(await page.locator('.fx-track').count(), 2);
+    page.on('response', async (r) => {
+      if (r.url().includes('/editor/export') && !r.ok())
+        console.log('export failed', r.status(), await r.text());
+    });
+    const dl = page.waitForEvent('download', { timeout: 15000 });
+    await button('Export MP4').click();
+    const file = await dl;
+    await file.saveAs('test-results/editor-result.mp4');
+    const seconds = Number(
+      execFileSync(
+        'ffprobe',
+        [
+          '-v',
+          'error',
+          '-show_entries',
+          'format=duration',
+          '-of',
+          'csv=p=0',
+          'test-results/editor-result.mp4',
+        ],
+        { windowsHide: true },
+      ).toString(),
+    );
+    assert.ok(seconds > 3 && seconds < 3.6, 'unexpected duration ' + seconds);
+    await fits();
+    await page.setViewportSize({ width: 390, height: 850 });
+    await fits();
+    await shot('editor-mobile');
+    for (const width of [320, 375, 430, 840, 900, 1201, 1440]) {
+      await page.setViewportSize({ width, height: 850 });
+      const h = page.locator('.film-header');
+      const layout = await h.evaluate((el) => {
+        const items = [...el.children]
+          .map((n) => n.getBoundingClientRect())
+          .filter((r) => r.width > 0);
+        return items.every((r, i) => r.right <= innerWidth && (!i || r.left >= items[i - 1].right));
+      });
+      assert.ok(layout, 'editor toolbar collision at ' + width);
+    }
+    await page.setViewportSize({ width: 1280, height: 800 });
+    const target = await post('chats', { name: 'Edit destination' });
+    await page.getByLabel('Canvas format').click();
+    await page.getByRole('option', { name: '9:16', exact: true }).click();
+    await button('Library').click();
+    await button('Save to conversation').click();
+    await page.getByLabel('Save in conversation').click();
+    await page.getByRole('option', { name: 'Edit destination' }).click();
+    await shot('save-dialog');
+    await button('Save MP4').click();
+    await page.getByText('Review in Connectors').waitFor({ timeout: 20000 });
+    const jobs = await (await page.request.get('/api/chats/' + target.id + '/jobs')).json();
+    assert.equal(jobs[0].kind, 'video');
+    await go('/chat/' + target.id, '.runly-player');
+    await button('Play video').click();
+    await button('Pause video').click();
+    await shot('video-player');
+    await page
+      .getByLabel('Attach project text file or picture')
+      .setInputFiles('public/landing/frost-grain.png');
+    await page.locator('.image-open img').waitFor();
+    assert.equal(await page.locator('.build-name').count(), 0);
+    await button('Enlarge Reference: frost-grain.png').click();
+    await button('Close picture').click();
+    await shot('video-result');
+    await go('/workspace', '.home-tools nav');
+    await button('Activity').click();
+    await shot('workspace-clouds');
+    const size = execFileSync(
+      'ffprobe',
+      [
+        '-v',
+        'error',
+        '-select_streams',
+        'v:0',
+        '-show_entries',
+        'stream=width,height',
+        '-of',
+        'csv=p=0',
+        'test-results/audit-media/' + jobs[0].id + '.mp4',
+      ],
+      { windowsHide: true },
+    ).toString();
+    assert.equal(size.trim(), '720,1280');
+    await go('/editor', '.film-clip');
+    await page.keyboard.press('Escape');
+    await page.getByRole('link', { name: 'Back to workspace' }).click();
+    await page.waitForURL('**/workspace');
+    await go('/connect', '.connection-grid');
+    await fits();
+    await button('Connect Higgsfield').click();
+    await page.getByLabel('Key ID and secret').waitFor();
+    await fits();
+    assert.deepEqual(errors, []);
+    console.log('Editor verified, exported seconds', seconds);
+  } else if (process.argv.includes('--budget')) {
+    await post('auth/local', {});
+    for (const width of [1280, 390]) {
+      await page.setViewportSize({ width, height: 850 });
+      await go('/usage', '.budget-pot');
+      await page.getByText('$10.00', { exact: true }).first().waitFor();
+      await button('Balance changes').click();
+      await fits();
+      await button('Usage history').click();
+      await shot('budget-' + width);
+      await go('/admin', '.operations-metrics');
+      await button('Usage').click();
+      await page.getByText('Estimated margin', { exact: true }).waitFor();
+      await fits();
+      await shot('admin-budget-' + width);
+    }
+    assert.deepEqual(errors, []);
+    console.log('Budget views verified');
+  } else if (process.argv.includes('--history')) {
+    await post('auth/local', {});
+    const a = await post('projects', { kind: 'app', name: 'First folder' });
+    await post('projects', { kind: 'app', name: 'Second folder' });
+    const chat = await post('chats', { name: 'Recipe ideas', projectId: a.id });
+    const solo = await post('chats', { name: 'Standalone' });
+    await go('/chat/' + chat.id, '.conversation-title');
+    const menu = page.locator('.history-panel');
+    const option = (name) => menu.getByRole('menuitem', { name, exact: true });
+    const row = (name) => page.locator('.app-sidebar .history-chat').filter({ hasText: name });
+    const right = async (locator) => locator.click({ button: 'right' });
+    await right(row('Recipe ideas'));
+    await option('Rename chat').waitFor();
+    await shot('history-chat');
+    await option('Rename chat').click();
+    await menu.getByLabel('Chat name').fill('Sourdough');
+    await menu.getByRole('button', { name: 'Save' }).click();
+    await row('Sourdough').waitFor();
+    await page.locator('.conversation-title').getByText('Sourdough').waitFor();
+    await right(row('Sourdough'));
+    await option('Pin chat').click();
+    await page.locator('.history-row .history-chat svg').waitFor();
+    await right(row('Sourdough'));
+    await option('Move to project').click();
+    await menu.getByRole('button', { name: 'Second folder' }).click();
+    await page.locator('.conversation-title').getByText('Second folder').waitFor();
+    await right(page.getByText('First folder', { exact: true }));
+    await option('Delete project').waitFor();
+    await shot('history-project');
+    await option('Delete project').click();
+    await menu.getByRole('button', { name: 'Cancel' }).click();
+    await button('Manage First folder').click();
+    await option('Rename project').click();
+    await menu.getByLabel('Project name').fill('Baking');
+    await menu.getByRole('button', { name: 'Save' }).click();
+    await button('Manage Baking').click();
+    await option('Delete project').click();
+    await menu.getByRole('button', { name: 'Delete project' }).click();
+    await button('Manage Baking').waitFor({ state: 'detached' });
+    assert.ok(page.url().endsWith('/chat/' + chat.id));
+    await right(row('Standalone'));
+    await option('Archive chat').click();
+    await row('Standalone').waitFor({ state: 'detached' });
+    await go('/chats', '.hub-heading');
+    await button('Archived').click();
+    await page.locator('.chat-list .history-options').first().click();
+    await option('Restore chat').click();
+    await go('/chat/' + solo.id, '.conversation-title');
+    await page.getByLabel('Conversation options').click();
+    await button('Delete chat').click();
+    await menu.getByRole('button', { name: 'Delete chat' }).click();
+    await page.waitForURL('**/workspace');
+    assert.equal((await page.request.get('/api/chats/' + solo.id)).status(), 404);
+    await go('/automations', '.first-post');
+    await shot('post-first');
+    await page.getByLabel('Post', { exact: true }).fill('Bread is ready');
+    await button('Save draft').click();
+    await page.locator('.content-posts').getByText('Bread is ready').waitFor();
+    await button('Edit draft').click();
+    await page.locator('textarea[name=content]').fill('Fresh bread');
+    await button('Save draft').click();
+    await page.locator('.content-posts').getByText('Fresh bread').waitFor();
+    await page.setViewportSize({ width: 375, height: 740 });
+    await page.evaluate(() => localStorage.setItem('runly-theme', 'dark'));
+    await go('/projects', '.project-rows');
+    await page.locator('.project-rows .history-options').first().click();
+    await option('Open project').waitFor();
+    await shot('history-phone');
+    await fits();
+    await page.keyboard.press('Escape');
+    await menu.waitFor({ state: 'hidden' });
+    await go('/chats', '.chat-list');
+    await page.locator('.chat-list .history-options').first().click();
+    await option('Delete chat').click();
+    await menu.getByRole('button', { name: 'Delete chat' }).click();
+    await page.getByText('No chats yet').waitFor();
+    await go('/automations', '.content-posts');
+    await button('New post').click();
+    await page.locator('textarea[name=content]').waitFor();
+    await fits();
+    await shot('post-phone');
+    // Exercise scheduling without creating an external post or linking a real account.
+    const account = {
+      id: '66666666-6666-4666-8666-666666666666',
+      account_name: 'Test channel',
+      provider: 'x',
+      status: 'connected',
+    };
+    await page.route('**/api/connections', (route) =>
+      route.fulfill({ json: { accounts: [account], providers: [], posts: [] } }),
+    );
+    let submitted;
+    await page.route('**/api/content', (route) => {
+      submitted = route.request().postDataJSON();
+      return route.fulfill({ json: { id: 'test-schedule' } });
+    });
+    await go('/automations', '.first-post');
+    await page.getByLabel('Post', { exact: true }).fill('Schedule test');
+    await button('Choose a time').click();
+    await button('In one hour').click();
+    assert.equal(submitted, undefined);
+    await button('Tomorrow at 9 AM').click();
+    await shot('post-schedule');
+    await fits();
+    const next = await page.getByLabel('Date and time').inputValue();
+    assert.match(next, /T09:00$/);
+    await button('Schedule post').click();
+    await page.getByText('Post scheduled', { exact: true }).waitFor();
+    assert.equal(submitted.connectionId, account.id);
+    assert.equal(submitted.scheduledAt, new Date(next).getTime());
+    assert.equal(submitted.content, 'Schedule test');
+  } else if (process.argv.includes('--design')) {
+    await go('/', '.sky-prompt');
+    await button('Reject optional').click();
+    await button('Product').hover();
+    const menu = page.locator('.sky-menu');
+    await menu.waitFor();
+    assert.equal(await menu.locator('[data-preview=true]').count(), 0);
+    await shot('design-navigation');
+    await menu.getByText('Websites', { exact: true }).hover();
+    await menu.locator('[data-preview=true]').waitFor();
+    await page.keyboard.press('Escape');
+    await menu.waitFor({ state: 'hidden' });
+    await button('Product').hover();
+    await page.mouse.move(5, 500);
+    await menu.waitFor({ state: 'detached' });
+    await button('Product').press('ArrowDown');
+    await menu.locator('a:focus-visible').waitFor();
+    await page.keyboard.press('Escape');
+    assert.ok(await button('Product').evaluate((el) => el === document.activeElement));
+    for (const width of [1440, 980, 761, 390]) {
+      await page.setViewportSize({ width, height: 800 });
+      await page.evaluate(() => window.scrollTo(0, 660));
+      const sticky = page.locator('.night-bar[data-scrolled]');
+      await sticky.waitFor();
+      await shot('scroll-bar-' + width);
+      const header = await sticky.boundingBox();
+      assert.ok(header && Math.abs(header.y) <= 1, 'Pinned header at ' + width);
+      if (width >= 761) {
+        for (const label of ['Product', 'Solutions', 'Resources', 'Solutions', 'Product']) {
+          await button(label).hover();
+          await page.locator('.sky-menu[data-panel="' + label + '"]').waitFor();
+          await page.waitForTimeout(85);
+        }
+        let left;
+        for (const label of ['Solutions', 'Resources']) {
+          await button(label).hover();
+          await shot('scroll-' + label + '-' + width);
+          const box = await menu.boundingBox();
+          if (left !== undefined) assert.ok(Math.abs(left - box.x) < 1, 'The left edge stays put');
+          left = box.x;
+          assert.ok(
+            box && box.x >= 0 && box.x + box.width <= width && box.y >= header.height - 1,
+            'Menu fits at ' + width,
+          );
+          assert.equal(await menu.locator('a:focus').count(), 0);
+        }
+        await page.keyboard.press('Escape');
+      }
+      if (width === 390) {
+        await button('Open menu').click();
+        await page.locator('dialog.phone-menu[open]').waitFor();
+        await page.keyboard.press('Escape');
+        await page.locator('dialog.phone-menu[open]').waitFor({ state: 'hidden' });
+      }
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await sticky.waitFor({ state: 'detached' });
+    }
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await go('/solutions/small-businesses', '.brief-add');
+    await page.locator('.brief-add').click();
+    assert.match(await page.getByLabel('Try this brief').inputValue(), /summary/);
+    await shot('design-business');
+    assert.equal(
+      await page.getByLabel('Try this brief').evaluate((el) => getComputedStyle(el).resize),
+      'none',
+    );
+    await page.clock.setFixedTime(new Date(2026, 11, 18, 12));
+    for (const width of [1280, 390, 320]) {
+      await page.setViewportSize({ width, height: 800 });
+      for (const dir of ['product', 'solutions', 'resources']) {
+        await go('/' + dir, '.guide-directory');
+        await fits();
+        assert.ok(
+          await page.locator('.guide-directory a').evaluateAll((links) =>
+            links.every((link) => {
+              const [icon, copy, arrow] = Array.from(link.children, (el) =>
+                el.getBoundingClientRect(),
+              );
+              return icon.right < copy.left && copy.right < arrow.left;
+            }),
+          ),
+          dir + ' icons never overlap text',
+        );
+        if (dir === 'product' && width !== 320) await shot('directory' + width);
+      }
+      for (const doc of ['cookies', 'terms', 'privacy', 'refund']) {
+        await go('/' + doc, '.policy-reader');
+        await fits();
+        assert.equal(
+          await page.locator('.policy-layout [aria-current=page]').getAttribute('href'),
+          '/' + doc,
+        );
+        if (doc === 'cookies' && width !== 320) await shot('cookies' + width);
+      }
+      await go('/preferences', '.sky-settings');
+      await fits();
+      if (width !== 320) await shot('prefs' + width);
+      const snow = page.getByLabel('Christmas snowfall');
+      await snow.uncheck();
+      await button('Night').click();
+      await page.reload();
+      await page.locator('.night[data-theme=dark]').waitFor();
+      assert.equal(await snow.isChecked(), false);
+      const missing = await page.goto('/missing-route');
+      assert.equal(missing.status(), 404);
+      await page.locator('.lost-route').waitFor();
+      assert.equal(await page.locator('.christmas-snow').count(), 0);
+      await fits();
+      if (width !== 320) await shot('missing' + width);
+      await page.getByRole('link', { name: 'Back home' }).click();
+      await page.locator('.sky-prompt').waitFor();
+      await go('/preferences', '.sky-settings');
+      await snow.check();
+      await button('Light').click();
+      await go('/terms', '.policy-layout');
+      assert.equal(
+        await page.evaluate(() => getComputedStyle(document.documentElement).scrollbarColor),
+        'auto',
+      );
+      assert.equal(
+        await page.evaluate(
+          () => getComputedStyle(document.documentElement, '::-webkit-scrollbar').width,
+        ),
+        '10px',
+      );
+    }
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await go('/about', '.company-page');
+    await shot('design-about');
+    await go('/blog', '.post-grid');
+    await shot('design-blog');
+    await post('auth/local', {});
+    await go('/plugins', '.plugin-card');
+    const searchArt = page.locator('[data-tool="project-search"]');
+    for (const part of ['.tool-paper', '.tool-object']) {
+      const frame = await searchArt.boundingBox();
+      const graphic = await searchArt.locator(part).boundingBox();
+      assert.ok(
+        frame &&
+          graphic &&
+          graphic.x > frame.x + frame.width * 0.15 &&
+          graphic.x + graphic.width < frame.x + frame.width,
+        'Plugin artwork is centered',
+      );
+    }
+    await shot('design-plugins');
+    const permission = page.locator('.plugin-card button').first();
+    const initial = await permission.getAttribute('aria-pressed');
+    await permission.click();
+    await page
+      .locator('.plugin-card button[aria-pressed="' + (initial !== 'true') + '"]')
+      .first()
+      .waitFor();
+    await page.reload();
+    await page.locator('.plugin-card').first().waitFor();
+    assert.notEqual(await permission.getAttribute('aria-pressed'), initial);
+    await go('/automations', '.first-post');
+    await shot('new-automations');
+    await button('Show calendar').click();
+    await button('Next week').click();
+    await page.locator('.publishing-week button[aria-pressed]').first().click();
+    await page.getByText('Nothing scheduled for this day').waitFor();
+    await shot('design-week');
+    await button('Today').click();
+    await page.locator('.publishing-week [aria-current=date]').waitFor();
+    await go('/settings', '#appearance');
+    await page.locator('a[href="#appearance"]').click();
+    await shot('design-theme');
+    await page.locator('.theme-options').getByText('Dark').click();
+    await go('/plugins', '.plugin-card');
+    await shot('design-plugins-dark');
+    const chat = await post('chats', { name: 'New brief' });
+    await go('/chat/' + chat.id, '.conversation-title');
+    await page.getByLabel('Conversation options').click();
+    await shot('design-chat');
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('Escape');
+    await page.locator('.workspace-menu > summary:focus').waitFor();
+    await button('Collapse navigation').click();
+    await shot('design-collapsed');
+    await button('Expand navigation').click();
+    await go('/admin', '.operations-metrics');
+    await button('Activity log').click();
+    const entry = page.locator('.audit-row').first();
+    await entry.locator('summary').click();
+    await entry.locator('dl').waitFor();
+    await shot('design-log');
+    for (const width of [1280, 820, 390, 320]) {
+      await page.setViewportSize({ width, height: 800 });
+      for (const [path, marker] of [
+        ['studio', '#studio-prompt'],
+        ['plugins', '.plugin-card'],
+        ['automations', '.first-post'],
+        ['settings', '.settings-layout'],
+        ['solutions/creators', '.ceramics'],
+        ['about', '.company-page'],
+      ]) {
+        await go('/' + path, marker);
+        await fits();
+        if (path === 'solutions/creators') {
+          const art = await page.locator('.ceramics').boundingBox();
+          assert.ok(art && art.width >= 220 && art.height >= 130, 'Illustration fills the canvas');
+        }
+        if (path === 'settings') {
+          const layout = page.locator('.settings-nav');
+          assert.ok(
+            await layout.evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
+            'Settings navigation fits',
+          );
+        }
+        if (path === 'studio') {
+          await page.locator(marker).fill('A still life');
+          await button('Video').click();
+          const input = await page.locator(marker).boundingBox();
+          const action = await button('Create video project').boundingBox();
+          assert.ok(
+            input && action && input.y + input.height <= action.y,
+            'Studio controls overlap',
+          );
+        }
+        if (width === 390 || (width === 1280 && path === 'studio'))
+          await shot('design-' + path.replace('/', '-') + width);
+      }
+    }
+  } else if (process.argv.includes('--phone')) {
     await post('auth/local', {});
     const profile = await page.request.patch('/api/me', {
       data: { name: 'Account', avatar: 'evergreen' },
@@ -272,9 +1086,9 @@ try {
     const standalone = await post('chats', { name: 'Weekly planner' });
     await go('/chat/' + standalone.id, '.conversation-title');
     await page.getByLabel('Conversation options').click();
-    await page.getByRole('link', { name: 'Conversation settings' }).click();
-    await page.getByLabel('Conversation name').fill('Studio newsletter');
-    await button('Save changes').click();
+    await button('Rename chat').click();
+    await page.getByLabel('Chat name').fill('Studio newsletter');
+    await button('Save').click();
     await page.locator('.conversation-title h1').getByText('Studio newsletter').waitFor();
     await go('/feedback', '.feedback-submit');
     await page.locator('.feedback-submit .field-trigger').click();
@@ -295,6 +1109,7 @@ try {
     await page.getByLabel('Project name', { exact: true }).fill('Calendar');
     await button('Create project').click();
     await page.getByLabel('Manage Calendar', { exact: true }).click();
+    await page.getByRole('menuitem', { name: 'Open project' }).click();
     await page.getByRole('button', { name: /^Knowledge/ }).click();
     const picker = page.getByLabel('Choose a knowledge file');
     const upload = button('Upload file');
@@ -538,15 +1353,23 @@ try {
     await page.locator('.run-history').waitFor();
     await button('Preview').click();
     await button('Refresh preview').click();
-    await page.locator('.project-chat-parent').click();
+    await page.getByLabel('Conversation options', { exact: true }).click();
+    await page.getByRole('link', { name: 'Open project', exact: true }).click();
     await page.locator('.projects-page').waitFor();
     assert.equal(await page.locator('iframe,.artifact-panel').count(), 0);
     await page.keyboard.press('Escape');
     await page.getByRole('link', { name: 'Automations', exact: true }).click();
-    await button('New content draft').click();
+    if (!(await page.locator('.first-post').count())) await button('New post').click();
     await page.locator('textarea[name=content]').fill('Draft for the workspace check');
-    await button('Save content').click();
+    await button('Save draft').click();
     await page.getByText('Draft for the workspace check', { exact: true }).waitFor();
+    await button('Edit draft').click();
+    await page.locator('textarea[name=content]').fill('Edited draft for the workspace check');
+    await button('Save draft').click();
+    await page.getByText('Edited draft for the workspace check', { exact: true }).waitFor();
+    await page.reload();
+    await page.getByText('Edited draft for the workspace check', { exact: true }).waitFor();
+    assert.equal(await page.locator('.content-posts article').count(), 1);
     await page.getByRole('link', { name: 'Connectors', exact: true }).click();
     await page.locator('.connection-grid').waitFor();
     const search = page.getByLabel('Search connectors');

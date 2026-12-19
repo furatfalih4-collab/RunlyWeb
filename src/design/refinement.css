@@ -17,10 +17,10 @@
     top: 14px;
     width: 36px;
     height: 36px;
-    border-radius: 12px;
-    background: var(--surface);
-    color: var(--secondary);
-    box-shadow: var(--lift);
+    border-radius: 50%;
+    background: transparent;
+    color: var(--text);
+    box-shadow: none;
   }
   .runly-app.tucked .conversation-toolbar {
     padding-left: 0;
@@ -46,35 +46,9 @@
     > :is(.night-pill, .settings-trigger, .help-trigger) {
     flex: none;
   }
-  .night .center-nav .sky-menu {
-    top: calc(100% + 8px);
-    right: auto;
-    left: 50%;
-    translate: -50% 0;
-    width: min(674px, 88vw);
-    border-radius: 22px;
-    transition: none;
-  }
-  .night .center-nav .sky-toggle {
-    border-radius: 12px;
-  }
-  .night .center-nav .sky-toggle[aria-expanded='true'] {
-    background: var(--surface);
-    color: var(--focus);
-    box-shadow: var(--lift);
-  }
-  .night .center-nav .sky-detail {
-    min-height: 85px;
-  }
-  .night .sky-columns a:is(:hover, :focus-visible, [data-preview='true']) {
-    color: var(--focus);
-    background: var(--raised);
-  }
 }
 .runly-app :is(.side-history, .profile-popover, .conversation-scroll, .data-table-wrap),
 .night :is(.phone-scroll, .sky-menu, .sheet-scroll) {
-  scrollbar-width: thin;
-  scrollbar-color: color-mix(in srgb, var(--muted) 42%, transparent) transparent;
   overscroll-behavior: contain;
 }
 .runly-app .side-history {
@@ -93,9 +67,6 @@
   overflow: hidden;
   box-shadow: none;
   outline: 0;
-}
-.runly-app .history-chat[aria-current='page'] {
-  box-shadow: inset 2px 0 var(--focus);
 }
 .runly-app .history-project > summary[data-current='true'] .folder-name {
   color: var(--focus);
@@ -235,55 +206,6 @@
   background: var(--raised);
 }
 
-.runly-app .plugin-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 265px), 1fr));
-  gap: 14px;
-}
-.runly-app .plugin-card {
-  grid-template-columns: 44px minmax(0, 1fr);
-  align-content: start;
-  grid-template-rows: auto auto 1fr auto auto;
-  column-gap: 12px;
-  row-gap: 8px;
-  padding: 18px;
-  background: var(--surface);
-  border: 1px solid var(--soft-line);
-  border-radius: 18px;
-  box-shadow: var(--lift);
-}
-.runly-app .plugin-card :is(.plugin-category, h2) {
-  margin: 0;
-  grid-column: 2;
-}
-.runly-app .plugin-card :is(p, .plugin-permission) {
-  margin: 0;
-  grid-column: 1/-1;
-  max-width: none;
-  font-size: 13px;
-}
-.runly-app .plugin-card p {
-  line-height: 1.55;
-}
-.runly-app .plugin-card .plugin-category {
-  font-size: 12px;
-  color: var(--muted);
-}
-.runly-app .plugin-art {
-  grid-row: 1/3;
-  width: 44px;
-  height: 44px;
-  margin: 0;
-  background: var(--raised);
-  color: var(--focus);
-  border-radius: 12px;
-}
-.runly-app .plugin-card > .button {
-  grid-row: auto;
-  grid-column: 1/-1;
-  justify-self: start;
-  margin-top: 6px;
-}
 .runly-app
   :is(.plugin-card, .hub-toolbar, .post-filters, .theme-options)
   button[aria-pressed='true'] {
@@ -354,12 +276,6 @@
 .runly-app .account-section .replay-choice {
   margin: 0;
   min-height: 40px;
-}
-.runly-app .account-section .replay-choice input {
-  width: 17px;
-  height: 17px;
-  flex: none;
-  accent-color: var(--focus);
 }
 .runly-app .account-section .field-note {
   font-size: 13px;
@@ -586,40 +502,6 @@
   }
 }
 
-.runly-app .account-section .replay-choice input {
-  appearance: none;
-  width: 36px;
-  height: 21px;
-  border: 0;
-  border-radius: 20px;
-  background: var(--raised);
-  box-shadow: inset 0 0 0 1px var(--line);
-  margin: 0;
-  position: relative;
-  cursor: pointer;
-  transition: background 0.18s ease;
-}
-.runly-app .account-section .replay-choice input::after {
-  content: '';
-  position: absolute;
-  inset: 3px auto auto 3px;
-  width: 15px;
-  height: 15px;
-  border-radius: 50%;
-  background: var(--surface);
-  box-shadow: 0 1px 3px #0004;
-  transition: translate 0.18s ease;
-}
-.runly-app .account-section .replay-choice input:checked {
-  background: var(--focus);
-}
-.runly-app .account-section .replay-choice input:checked::after {
-  translate: 15px;
-}
-.runly-app .account-section .replay-choice input:disabled {
-  opacity: 0.48;
-  cursor: default;
-}
 @media (max-width: 760px) {
   .runly-app[data-phone='chats'] .chats-page .hub-toolbar {
     flex-wrap: nowrap;
@@ -648,5 +530,197 @@
   }
   .runly-app[data-phone='projects'] .projects-index .project-tabs {
     display: flex;
+  }
+}
+
+/* Section navigation stays beside the preference panels on wide screens. */
+.runly-app .account-page {
+  max-width: 1100px;
+}
+.account-identity {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  max-width: 50%;
+  font-size: 14px;
+}
+.account-identity .sky-avatar {
+  width: 36px;
+  height: 36px;
+  flex: none;
+  border-radius: 50%;
+}
+.account-identity strong {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-weight: 540;
+}
+.settings-layout {
+  display: grid;
+  grid-template-columns: 180px minmax(0, 1fr);
+  gap: 28px;
+  align-items: start;
+}
+.settings-layout .settings-nav {
+  position: sticky;
+  top: 24px;
+  display: grid;
+  gap: 4px;
+}
+.settings-layout .settings-nav a {
+  gap: 10px;
+  background: transparent;
+  transition:
+    background-color var(--quick),
+    color var(--quick);
+}
+.settings-nav svg {
+  width: 17px;
+  height: 17px;
+  stroke-width: 1.7;
+}
+.settings-layout .settings-nav a:hover {
+  background: var(--hover);
+}
+.settings-layout .settings-nav a[aria-current] {
+  background: var(--app-selected);
+  color: var(--text);
+  font-weight: 560;
+}
+.runly-app .settings-panels .account-section {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  align-items: stretch;
+  scroll-margin-top: 24px;
+  outline: 0;
+}
+.runly-app .settings-panels h2 {
+  font-size: 20px;
+  letter-spacing: -0.03em;
+}
+.runly-app .settings-panels form {
+  max-width: none;
+  min-width: 0;
+}
+.settings-panels :is(form, fieldset, input) {
+  min-width: 0;
+}
+.settings-panels .profile-pictures button {
+  transition:
+    scale 0.23s var(--settle),
+    background-color var(--quick);
+}
+.settings-panels .profile-pictures button:hover {
+  scale: 1.08;
+}
+.settings-panels .profile-pictures button:active {
+  scale: 0.96;
+}
+.settings-panels .account-section > .button {
+  align-self: start;
+}
+.settings-panels .theme-options {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.runly-app .settings-panels .theme-options .button {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 6px 6px 10px;
+  border: 1px solid var(--line);
+  background: transparent;
+  border-radius: 16px;
+}
+.settings-panels .theme-sample {
+  display: block;
+  width: 100%;
+  height: 76px;
+  border-radius: 11px;
+  position: relative;
+  overflow: hidden;
+}
+.settings-panels .theme-sample::after {
+  content: '';
+  position: absolute;
+  inset: 28% 16% -10%;
+  background: var(--sample);
+  border-radius: 8px;
+  box-shadow: 0 4px 14px #091f4c25;
+  transition: translate 0.4s var(--settle);
+}
+.settings-panels button:is(:hover, [aria-pressed='true']) .theme-sample::after {
+  translate: 0 -6px;
+}
+.day-sample {
+  --sample: #ffffffdf;
+  background: #98c9fc url('/landing/cumulus-1.webp') center bottom / cover;
+}
+.night-sample {
+  --sample: #222d42ef;
+  background: #081225 url('/landing/starlight.svg') center / cover;
+}
+.runly-app .settings-panels .theme-options button[aria-pressed='true'] {
+  border-color: var(--focus);
+  color: var(--text);
+  background: var(--raised);
+}
+.runly-app .settings-panels .replay-choice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-direction: row-reverse;
+  cursor: pointer;
+  line-height: 1.4;
+}
+.settings-panels .account-policies .button {
+  font-size: 12px;
+  background: none;
+  box-shadow: none;
+  border: 0;
+  padding: 4px;
+}
+@media (max-width: 1000px) {
+  .runly-app .account-page .hub-heading > div {
+    width: auto;
+  }
+  .runly-app .account-page .hub-heading {
+    flex-wrap: nowrap;
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 12px;
+  }
+  .settings-layout {
+    display: block;
+  }
+  .account-identity strong {
+    display: none;
+  }
+  .settings-layout .settings-nav {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 2px;
+    top: 0;
+    background: var(--bg);
+    z-index: 2;
+    padding: 8px 0;
+  }
+  .settings-layout .settings-nav a {
+    flex-direction: column;
+    justify-content: center;
+    gap: 5px;
+    font-size: clamp(10px, 2.85vw, 12px);
+    padding: 8px 0;
+    letter-spacing: -0.025em;
+  }
+  .runly-app .settings-panels .account-section {
+    scroll-margin-top: 80px;
   }
 }

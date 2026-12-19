@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { Check, Gift } from 'lucide-react';
 import { gsap } from 'gsap';
 import {
+  monthlyBudget,
   intervals,
   rate,
   type Tier,
@@ -21,13 +22,8 @@ const benefits = {
     'Shared project files and instructions',
     'Live previews and source export',
   ],
-  studio: [
-    'Premium models',
-    'Twice the usage of Plus',
-    'More room for longer builds',
-    'All Plus tools and previews',
-  ],
-  pro: ['Our largest usage allowance for frequent builds across projects'],
+  studio: ['Premium models', 'More room for longer builds', 'All Plus tools and previews'],
+  pro: ['Share one budget across all your projects'],
 };
 const labels = { monthly: 'Monthly', quarterly: 'Quarterly', annual: 'Annual' };
 const money = (cents: number) => '$' + (cents / 100).toFixed(cents % 100 ? 2 : 0);
@@ -146,14 +142,16 @@ export function Pricing({ waiting }: { waiting: boolean }) {
                   <p>Everything in {plan.id === 'studio' ? 'Plus' : 'Pro'}, plus</p>
                 )}
                 <ul>
-                  {benefits[plan.id].map((f) => (
-                    <li key={f}>
-                      <span>
-                        <Check />
-                      </span>
-                      {f}
-                    </li>
-                  ))}
+                  {['$' + monthlyBudget[plan.id] + ' budget every month', ...benefits[plan.id]].map(
+                    (f) => (
+                      <li key={f}>
+                        <span>
+                          <Check />
+                        </span>
+                        {f}
+                      </li>
+                    ),
+                  )}
                 </ul>
               </div>
               {waiting ? (

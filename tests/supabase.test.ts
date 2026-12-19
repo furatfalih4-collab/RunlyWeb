@@ -266,3 +266,44 @@ test('credentials, unverified email and throttling produce distinct responses wi
     failure = undefined;
   }
 });
+
+test('a stored admin role follows only its verified Supabase identity across fresh sign-ins', async () => {
+  verified = true;
+  failure = undefined;
+  revoked = false;
+  const email = 'admin-role@example.test';
+  Object.assign(remote, {
+    id: 'cccccccc-cccc-4ccc-8ccc-cccccccccccc',
+    email,
+    email_confirmed_at: remote.created_at,
+  });
+  run(
+    'INSERT INTO users(id,email,name,role,auth_subject,created_at) VALUES(?,?,?,?,?,?)',
+    'hosted-admin',
+    email,
+    'Owner',
+    'admin',
+    remote.id,
+    Date.now(),
+  );
+  for (let i = 0; i < 2; i++) {
+    const { supabaseLogin } = await import('../server/supabase.js');
+    let cookie = '';
+    const res = {
+      cookie: (name: string, value: string) => {
+        cookie = name + '=' + value;
+      },
+    } as unknown as import('express').Response;
+    await supabaseLogin(res, email, 'test password');
+    assert.ok(cookie);
+    assert.equal(
+      (await request(app).get('/api/session').set('Cookie', cookie)).body.user.role,
+      'admin',
+    );
+    await request(app).get('/api/admin/operations').set('Cookie', cookie).expect(200);
+    if (i === 1) {
+      remote.email = 'different@example.test';
+      await request(app).get('/api/admin').set('Cookie', cookie).expect(401);
+    }
+  }
+});

@@ -84,7 +84,7 @@ const guides = [
   ],
   [
     'Schedule a post',
-    'Connect a publishing account in Connectors. In Automations choose New content draft, enter the post and choose the account. Saving with a schedule authorizes publishing at that time. A draft without a schedule stays unpublished.',
+    'In Automations, choose New content draft. Save it, connect a social account in Connectors, then choose Edit draft. Pick the account and time and select Schedule post to approve publishing. A draft without a schedule stays unpublished.',
   ],
 ];
 export function Documentation() {
@@ -242,17 +242,9 @@ export function Landing({
       </section>
       <div className="explainer">
         {gated && <Invitation tour={() => show('How it works')} />}
-        <section className="walk">
-          <h2>From a brief to a booking page.</h2>
+        <section className="walk" aria-labelledby="walk-title">
           <div className="story">
-            <nav aria-label="Example build">
-              {steps.map(([label, , description], i) => (
-                <button key={label} onClick={() => step(i)} aria-pressed={i === stage}>
-                  {label}
-                  <small>{description}</small>
-                </button>
-              ))}
-            </nav>
+            {' '}
             <div className="example-stage">
               <aside>
                 <small>Example brief</small>
@@ -303,6 +295,15 @@ export function Landing({
                 )}
               </article>
             </div>
+            <h2 id="walk-title">From a brief to a booking page.</h2>
+            <nav aria-label="Example build">
+              {steps.map(([label, , description], i) => (
+                <button key={label} onClick={() => step(i)} aria-pressed={i === stage}>
+                  {label}
+                  <small>{description}</small>
+                </button>
+              ))}
+            </nav>
           </div>
         </section>
         <section className="capabilities">

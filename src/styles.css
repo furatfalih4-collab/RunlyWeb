@@ -85,7 +85,7 @@ select {
   min-width: 0;
 }
 textarea {
-  resize: vertical;
+  resize: none;
 }
 label {
   display: flex;
@@ -2214,4 +2214,25 @@ input::placeholder {
 }
 .password-field .password-control button:hover {
   color: var(--text);
+}
+
+:root[data-pointer-focus] :is(:focus, :focus-within) {
+  outline: none !important;
+}
+:root[data-pointer-focus] :is(input, textarea, select):focus {
+  box-shadow: none !important;
+}
+:where(button, input, textarea, select, summary, a, [role='button']) {
+  -webkit-tap-highlight-color: transparent;
+}
+input[type='number'] {
+  appearance: textfield;
+}
+input[type='number']::-webkit-inner-spin-button,
+input[type='number']::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+.cloud-layer[hidden] {
+  display: none;
 }
