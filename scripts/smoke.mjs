@@ -270,12 +270,22 @@ try {
       await page.getByRole('link', { name: 'Project knowledge', exact: true }).click();
       await page.getByRole('link', { name: /^brief\.md/ }).waitFor();
       await page.getByRole('button', { name: 'Conversations', exact: true }).click();
-      await page.getByLabel('Options for New conversation').click();
-      await page.getByRole('button', { name: 'Rename chat', exact: true }).click();
-      await page.getByLabel('Chat name').fill('Launch research');
-      await page.getByRole('button', { name: 'Save name' }).click();
-      await page.getByLabel('Options for Launch research').click();
-      await page.getByRole('button', { name: 'Pin chat', exact: true }).click();
+      const chatAction = async (name, action) => {
+        await page
+          .locator('.project-rows')
+          .getByRole('button', { name: 'Options for ' + name, exact: true })
+          .click();
+        await page
+          .getByRole('menu', { name: 'Options for ' + name, exact: true })
+          .getByRole('menuitem', { name: action, exact: true })
+          .click();
+      };
+      await chatAction('New conversation', 'Rename chat');
+      const rename = page.getByRole('dialog', { name: 'rename chat' });
+      await rename.getByLabel('Chat name').fill('Launch research');
+      await rename.getByRole('button', { name: 'Save', exact: true }).click();
+      await chatAction('Launch research', 'Pin chat');
+      await page.locator('.project-rows').getByLabel('Pinned').waitFor();
       await openNewChat();
       await page.waitForURL((url) => url.pathname.startsWith('/chat/') && url.href !== firstChat);
       await page.getByLabel('Conversation options', { exact: true }).click();
@@ -301,16 +311,18 @@ try {
       await page.getByRole('link', { name: 'All projects' }).click();
       const targetProject = await createProject('Launch archive');
       await page.goto(sourceProject);
-      await page.getByLabel('Options for Launch research').click();
-      await page.getByRole('button', { name: 'Move to project', exact: true }).click();
-      await page.getByLabel('Destination project').click();
-      await page.getByRole('option', { name: 'Launch archive' }).click();
-      await page.getByRole('button', { name: 'Move chat', exact: true }).click();
-      await page.getByRole('status').filter({ hasText: 'Conversation moved' }).waitFor();
+      await chatAction('Launch research', 'Move to project');
+      await page
+        .getByRole('dialog', { name: 'move chat' })
+        .getByRole('button', { name: 'Launch archive', exact: true })
+        .click();
+      await page.getByRole('status').filter({ hasText: 'Chat moved' }).waitFor();
       await page.goto(targetProject);
-      await page.getByLabel('Options for Launch research').click();
-      await page.getByRole('button', { name: 'Delete chat', exact: true }).click();
-      await page.getByRole('button', { name: 'Delete chat', exact: true }).click();
+      await chatAction('Launch research', 'Delete chat');
+      await page
+        .getByRole('dialog', { name: 'delete chat' })
+        .getByRole('button', { name: 'Delete chat', exact: true })
+        .click();
       await page.getByRole('heading', { name: 'No conversations yet' }).waitFor();
       await page.setViewportSize({ width: 390, height: 844 });
       assert.ok(

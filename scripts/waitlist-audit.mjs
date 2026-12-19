@@ -79,10 +79,14 @@ try {
   const checkButton = async (el) => {
     await el.hover();
     await page.waitForTimeout(310);
-    const style = await el.evaluate((el) => [
-      getComputedStyle(el).backgroundColor,
-      getComputedStyle(el).color,
-    ]);
+    const { style, inverted } = await el.evaluate((el) => ({
+      style: [getComputedStyle(el).backgroundColor, getComputedStyle(el).color],
+      inverted: !!el.closest('.night[data-theme="dark"] .night-bar[data-scrolled]'),
+    }));
+    if (inverted) {
+      assert.deepEqual(style, ['rgb(231, 231, 235)', 'rgb(21, 21, 23)']);
+      return;
+    }
     assert.ok(
       style[0].startsWith('rgb(') &&
         Number.parseInt(style[0].slice(4)) < 60 &&
@@ -409,6 +413,7 @@ try {
   for (const path of [
     '/discover',
     '/automations',
+    '/schedule',
     '/admin',
     '/project/123',
     '/chat/123',
