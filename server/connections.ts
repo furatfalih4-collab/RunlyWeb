@@ -1,7 +1,11 @@
+import { verifySoul } from './generation.js';
+import { fail } from './policy.js';
+import { reserve, settle, recordCost } from './budget.js';
+import { postCost } from './costs.js';
 import { Router } from 'express';
 import { randomBytes, createHash } from 'node:crypto';
 import { z } from 'zod';
-import { all, one, run, id, audit } from './db.js';
+import { all, one, run, id, audit, transaction } from './db.js';
 import { encrypt, decrypt, vaultReady } from './vault.js';
 type Provider = {
   id: string;
@@ -56,12 +60,24 @@ export const socialProviders: Provider[] = [
     profile: 'https://api.linkedin.com/v2/userinfo',
   },
   {
+    id: 'drive',
+    name: 'Google Drive',
+    authorize: 'https://accounts.google.com/o/oauth2/v2/auth',
+    token: 'https://oauth2.googleapis.com/token',
+    scopes: ['openid', 'profile', 'https://www.googleapis.com/auth/drive.file'],
+    note: 'Save images and videos. Access is limited to files shared with or created by Runly.',
+    profile: 'https://openidconnect.googleapis.com/v1/userinfo',
+  },
+  {
     id: 'youtube',
     name: 'YouTube',
     authorize: 'https://accounts.google.com/o/oauth2/v2/auth',
     token: 'https://oauth2.googleapis.com/token',
-    scopes: ['https://www.googleapis.com/auth/youtube.readonly'],
-    note: 'Read channel identity. Video upload is not requested or enabled in this release.',
+    scopes: [
+      'https://www.googleapis.com/auth/youtube.readonly',
+      'https://www.googleapis.com/auth/youtube.upload',
+    ],
+    note: 'Connect a channel and review private video uploads before sending.',
     profile: 'https://www.googleapis.com/youtube/v3/channels?part=snippet&mine=true',
   },
 ];
@@ -123,13 +139,13 @@ export async function beginConnection(userId: string, providerId: string) {
     response_type: 'code',
     state,
     scope: p.scopes.join(p.id === 'instagram' || p.id === 'facebook' ? ',' : ' '),
-    ...(['x', 'youtube'].includes(p.id)
+    ...(['x', 'youtube', 'drive'].includes(p.id)
       ? {
           code_challenge: createHash('sha256').update(verifier).digest('base64url'),
           code_challenge_method: 'S256',
         }
       : {}),
-    ...(p.id === 'youtube' ? { access_type: 'offline', prompt: 'consent' } : {}),
+    ...(['youtube', 'drive'].includes(p.id) ? { access_type: 'offline', prompt: 'consent' } : {}),
   }).toString();
   return url.toString();
 }
@@ -160,7 +176,7 @@ export async function finishConnection(
     grant_type: 'authorization_code',
     code,
     redirect_uri: callback(p),
-    ...(['x', 'youtube'].includes(p.id) ? { code_verifier: stored.verifier } : {}),
+    ...(['x', 'youtube', 'drive'].includes(p.id) ? { code_verifier: stored.verifier } : {}),
   };
   let tokens = await jsonRequest(p.token, {
     method: 'POST',
@@ -181,6 +197,11 @@ export async function finishConnection(
     }).toString();
     tokens = { ...tokens, ...(await jsonRequest(url.toString())) };
   }
+  if (
+    ['youtube', 'drive'].includes(p.id) &&
+    (!tokens.refresh_token || !String(tokens.scope).split(' ').includes(p.scopes.at(-1)!))
+  )
+    fail('Grant file or upload permission and reconnect.', 403);
   const profile = await jsonRequest(p.profile, {
     headers: { Authorization: 'Bearer ' + tokens.access_token },
   });
@@ -224,7 +245,7 @@ export async function finishConnection(
   }
   audit(userId, 'account.connect', p.id);
 }
-async function accountToken(account: any) {
+export async function accountToken(account: any) {
   let tokens = decrypt(account.encrypted_tokens);
   if (account.expires_at && account.expires_at < Date.now() + 60000) {
     const p = socialProviders.find((p) => p.id === account.provider)!;
@@ -283,6 +304,32 @@ export async function publishPost(post: any) {
     post.user_id,
   );
   if (!a) throw new Error('Connected account not found');
+  const ref = 'publish:' + post.id;
+  const price = postCost(a.provider);
+  transaction(() => reserve(post.user_id, ref, 'publish', price));
+  try {
+    const remoteId = await sendToProvider(post, a);
+    transaction(() => {
+      recordCost(ref, a.provider, 'Publish post', price, 'confirmed post rate');
+      settle(ref);
+      run(
+        'UPDATE social_posts SET status=?,remote_id=?,published_at=?,updated_at=? WHERE id=?',
+        'published',
+        remoteId,
+        Date.now(),
+        Date.now(),
+        post.id,
+      );
+    });
+  } catch (error) {
+    transaction(() => {
+      recordCost(ref, a.provider, 'Publish post', null, 'confirmation missing');
+      settle(ref);
+    });
+    throw error;
+  }
+}
+async function sendToProvider(post: any, a: any) {
   const token = await accountToken(a);
   let result: any;
   if (a.provider === 'x')
@@ -351,26 +398,41 @@ export async function publishPost(post: any) {
   const remoteId = result.data?.id || result.id;
   if (!remoteId)
     throw new Error('The service did not confirm a post ID; review the account before retrying');
+  return remoteId;
+}
+function publishError(postId: string, error: unknown) {
+  const blocked = !one('SELECT 1 FROM budget_runs WHERE ref=?', 'publish:' + postId);
   run(
-    'UPDATE social_posts SET status=?,remote_id=?,published_at=?,updated_at=? WHERE id=?',
-    'published',
-    remoteId,
+    'UPDATE social_posts SET status=?,error=?,updated_at=? WHERE id=?',
+    blocked ? 'failed' : 'review',
+    blocked && error instanceof Error
+      ? error.message
+      : 'Publishing was not confirmed. Review your account before retrying',
     Date.now(),
-    Date.now(),
-    post.id,
+    postId,
   );
 }
 export const connectionRouter = Router();
 connectionRouter.get('/connections', (req, res) =>
   res.json({
-    providers: socialProviders.map((p) => ({
-      id: p.id,
-      name: p.name,
-      note: p.note,
-      available: ready(p),
-      scopes: p.scopes,
-      publishing: p.id !== 'youtube',
-    })),
+    providers: [
+      ...socialProviders.map((p) => ({
+        id: p.id,
+        name: p.name,
+        note: p.note,
+        available: ready(p),
+        scopes: p.scopes,
+        publishing: !['youtube', 'drive'].includes(p.id),
+      })),
+      {
+        id: 'higgsfield',
+        name: 'Higgsfield',
+        note: 'Create Soul Standard images with your own Higgsfield balance.',
+        available: vaultReady(),
+        scopes: ['Soul Standard'],
+        publishing: false,
+      },
+    ],
     accounts: all(
       'SELECT id,provider,account_id,account_name,scopes,expires_at,status,created_at FROM connections WHERE user_id=?',
       req.user.id,
@@ -381,6 +443,40 @@ connectionRouter.get('/connections', (req, res) =>
     ),
   }),
 );
+connectionRouter.post('/connections/higgsfield/link', async (req, res) => {
+  if (!vaultReady()) fail('Connections are not configured', 503);
+  const { credential } = z
+    .object({
+      credential: z
+        .string()
+        .trim()
+        .max(1024)
+        .regex(/^[a-zA-Z0-9_.-]+:[a-zA-Z0-9_.-]+$/),
+    })
+    .parse(req.body);
+  try {
+    await verifySoul(credential);
+  } catch {
+    fail('Check your Higgsfield credential and try again.', 400);
+  }
+  const now = Date.now();
+  run(
+    "INSERT INTO connections VALUES(?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(user_id,provider,account_id) DO UPDATE SET encrypted_tokens=excluded.encrypted_tokens,status='connected',updated_at=excluded.updated_at",
+    id(),
+    req.user.id,
+    'higgsfield',
+    req.user.id,
+    'Personal Higgsfield',
+    'Soul Standard',
+    encrypt({ credential }),
+    null,
+    'connected',
+    now,
+    now,
+  );
+  audit(req.user.id, 'account.connect', 'higgsfield');
+  res.json({ ok: true });
+});
 connectionRouter.post('/connections/:provider/authorize', async (req, res) =>
   res.json({ url: await beginConnection(req.user.id, String(req.params.provider)) }),
 );
@@ -419,7 +515,7 @@ connectionRouter.delete('/connections/:id', async (req, res) => {
     message: 'Disconnected from Runly. You can also revoke access in your social account settings.',
   });
 });
-connectionRouter.post('/content', async (req, res) => {
+connectionRouter.post(['/content', '/content/:id'], async (req, res) => {
   const b = z
     .object({
       content: z.string().trim().min(1).max(10000),
@@ -436,17 +532,33 @@ connectionRouter.post('/content', async (req, res) => {
   if (
     b.connectionId &&
     !one(
-      'SELECT 1 FROM connections WHERE id=? AND user_id=? AND provider<>?',
+      "SELECT 1 FROM connections WHERE id=? AND user_id=? AND provider IN ('instagram','linkedin','x','facebook') AND status='connected'",
       b.connectionId,
       req.user.id,
-      'youtube',
     )
   )
     throw Object.assign(new Error('Publishing account not found'), { status: 404 });
   if (b.scheduledAt && !b.connectionId)
     throw Object.assign(new Error('Choose an account before scheduling'), { status: 400 });
-  const postId = id(),
-    now = Date.now();
+  const now = Date.now();
+  const editId = req.params.id;
+  if (editId) {
+    const result = run(
+      "UPDATE social_posts SET connection_id=?,content=?,media_url=?,status=?,scheduled_at=?,updated_at=? WHERE id=? AND user_id=? AND status='draft'",
+      b.connectionId || null,
+      b.content,
+      b.mediaUrl || null,
+      b.scheduledAt ? 'scheduled' : 'draft',
+      b.scheduledAt || null,
+      now,
+      String(editId),
+      req.user.id,
+    );
+    if (!result.changes)
+      throw Object.assign(new Error('Draft no longer available'), { status: 404 });
+    return res.json({ id: editId });
+  }
+  const postId = id();
   run(
     'INSERT INTO social_posts(id,user_id,connection_id,content,media_url,status,scheduled_at,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?)',
     postId,
@@ -470,17 +582,19 @@ connectionRouter.post('/content/:id/publish', async (req, res) => {
   if (!p) throw Object.assign(new Error('Draft not found'), { status: 404 });
   if (!['draft', 'failed'].includes(p.status))
     throw Object.assign(new Error('This post cannot be submitted again'), { status: 409 });
-  run('UPDATE social_posts SET status=?,updated_at=? WHERE id=?', 'publishing', Date.now(), p.id);
+  if (
+    !run(
+      "UPDATE social_posts SET status='publishing',error=NULL,updated_at=? WHERE id=? AND status IN ('draft','failed')",
+      Date.now(),
+      p.id,
+    ).changes
+  )
+    throw Object.assign(new Error('This post is already being published'), { status: 409 });
   try {
     await publishPost(p);
     res.json({ ok: true });
   } catch (error) {
-    run(
-      'UPDATE social_posts SET status=?,error=? WHERE id=?',
-      'review',
-      'Publishing was not confirmed. Review the social account before retrying',
-      p.id,
-    );
+    publishError(p.id, error);
     throw error;
   }
 });
@@ -497,6 +611,20 @@ connectionRouter.delete('/content/:id', (req, res) => {
   res.json({ ok: true });
 });
 export function startContentWorker() {
+  transaction(() => {
+    for (const row of all("SELECT id FROM social_posts WHERE status='publishing'")) {
+      const ref = 'publish:' + row.id;
+      if (one('SELECT 1 FROM budget_runs WHERE ref=? AND charged IS NULL', ref)) {
+        recordCost(ref, 'integration', 'Publish post', null, 'interrupted');
+        settle(ref);
+      }
+      run(
+        "UPDATE social_posts SET status='review',error=? WHERE id=?",
+        'Interrupted. Review your account before retrying',
+        row.id,
+      );
+    }
+  });
   let busy = false;
   const timer = setInterval(async () => {
     if (busy) return;
@@ -515,14 +643,8 @@ export function startContentWorker() {
           continue;
         try {
           await publishPost(p);
-        } catch {
-          run(
-            'UPDATE social_posts SET status=?,error=?,updated_at=? WHERE id=?',
-            'review',
-            'Publishing was not confirmed. Review your account before retrying',
-            Date.now(),
-            p.id,
-          );
+        } catch (error) {
+          publishError(p.id, error);
         }
       }
     } finally {

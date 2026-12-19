@@ -1,3 +1,4 @@
+import { useSyncExternalStore } from 'react';
 import { preferenceCookie } from '../shared/access';
 export type Preference = 'essential' | 'optional';
 export function preference(): Preference | null {
@@ -6,6 +7,17 @@ export function preference(): Preference | null {
     .find((c) => c.startsWith(preferenceCookie + '='))
     ?.split('=')[1];
   return stored === 'essential' || stored === 'optional' ? stored : null;
+}
+function subscribe(listener: () => void) {
+  window.addEventListener('runly:consent', listener);
+  window.addEventListener('focus', listener);
+  return () => {
+    window.removeEventListener('runly:consent', listener);
+    window.removeEventListener('focus', listener);
+  };
+}
+export function useConsent() {
+  return useSyncExternalStore(subscribe, preference);
 }
 export function savePreference(choice: Preference) {
   document.cookie =

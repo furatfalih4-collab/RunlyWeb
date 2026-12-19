@@ -1,3 +1,4 @@
+import { visualTarget } from '../shared/selection.js';
 import { Router } from 'express';
 import { z } from 'zod';
 import { all, one, run, id, transaction, audit, databaseSql } from './db.js';
@@ -47,12 +48,16 @@ chatRouter.get('/chats', (req, res) => {
   if (projectId) access(projectId, req.user.id);
   res.json(
     all(
-      `SELECT c.*,p.name project_name,p.is_workspace FROM chats c JOIN projects p ON p.id=c.project_id
-       WHERE (p.owner_id=? OR EXISTS(SELECT 1 FROM members m WHERE m.project_id=p.id AND m.user_id=?))
+      `SELECT c.*,p.name project_name,p.is_workspace,
+       CASE WHEN p.owner_id=? THEN 'owner' ELSE m.role END AS project_role
+       FROM chats c JOIN projects p ON p.id=c.project_id
+       LEFT JOIN members m ON m.project_id=p.id AND m.user_id=?
+       WHERE (p.owner_id=? OR m.user_id IS NOT NULL)
        AND c.archived=? AND ((CAST(? AS TEXT) IS NULL AND p.archived=0) OR p.id=?)
        AND (?='' OR ${databaseSql.substringPosition}(lower(c.name),lower(?))>0 OR EXISTS(
          SELECT 1 FROM messages msg WHERE msg.chat_id=c.id AND ${databaseSql.substringPosition}(lower(msg.content),lower(?))>0))
        ORDER BY c.pinned DESC,c.updated_at DESC,c.id ${projectId ? '' : 'LIMIT 200'}`,
+      req.user.id,
       req.user.id,
       req.user.id,
       Number(archived === 'true'),
@@ -222,14 +227,35 @@ chatRouter.post('/chats/:id/jobs', (req, res) => {
       config: z
         .object({
           model: z.string().max(40).optional(),
+          target: visualTarget.optional(),
           referenceJobId: z.string().uuid().optional(),
           allowExecution: z.boolean().optional(),
           pluginIds: z.array(z.string()).max(20).optional(),
+          imageSize: z.enum(['1K', '2K', '4K']).optional(),
+          videoQuality: z.enum(['flash', '720p', '1080p', '4k']).optional(),
+          duration: z.union([z.literal(3), z.literal(5), z.literal(10)]).optional(),
+          imageSource: z.enum(['auto', 'higgsfield']).optional(),
           ratio: z.enum(['square', 'portrait', 'landscape']).optional(),
         })
         .default({}),
     })
     .parse(req.body);
+  if (b.config.target) {
+    const target = b.config.target;
+    if (b.kind !== 'agent' || b.config.allowExecution)
+      return res
+        .status(400)
+        .json({ error: 'Visual edits require Build mode without command execution.' });
+    const file = one(
+      'SELECT updated_at FROM chat_files WHERE chat_id=? AND path=?',
+      c.id,
+      target.path,
+    );
+    if (!file || file.updated_at !== target.revision)
+      return res
+        .status(409)
+        .json({ error: 'This preview changed. Reload it and select the element again.' });
+  }
   if (c.name === 'New conversation')
     run('UPDATE chats SET name=? WHERE id=?', b.prompt.split('\n')[0].slice(0, 80), c.id);
   res.status(202).json(

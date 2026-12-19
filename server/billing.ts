@@ -16,8 +16,7 @@ export function stripePrice(tier: Tier, interval: Interval = 'monthly') {
 import Stripe from 'stripe';
 import type { Request, Response } from 'express';
 import { one, run, transaction, id } from './db.js';
-import { grantCredits } from './auth.js';
-import { plans } from './registry.js';
+import { activateTerm, cancelTerm, monthFrom } from './budget.js';
 export const stripeClient = () => {
   if (!process.env.STRIPE_SECRET_KEY)
     throw Object.assign(new Error('Billing is not configured'), { status: 503 });
@@ -70,13 +69,28 @@ export async function webhook(req: Request, res: Response) {
             line?.some((l: any) => (l.pricing?.price_details?.price || l.price?.id) === price),
         );
       const tier = purchased.length === 1 ? purchased[0].plan.id : undefined;
-      if (user && tier && !one('SELECT id FROM ledger WHERE reference=?', 'invoice:' + data.id)) {
-        grantCredits(
+      if (
+        user &&
+        tier &&
+        !one('SELECT id FROM revenue WHERE invoice_id=?', data.id) &&
+        !one('SELECT id FROM ledger WHERE reference=?', 'invoice:' + data.id)
+      ) {
+        const item = line.find(
+          (l: any) => (l.pricing?.price_details?.price || l.price?.id) === purchased[0].price,
+        );
+        const months = rate(purchased[0].plan.dollars, purchased[0].interval).months;
+        const issued = event.created ? event.created * 1000 : Date.now();
+        const start = item.period?.start ? item.period.start * 1000 : issued;
+        const end = item.period?.end ? item.period.end * 1000 : monthFrom(start, months);
+        activateTerm(
           user.id,
-          plans[tier].monthlyCredits *
-            rate(purchased[0].plan.dollars, purchased[0].interval).months,
-          'Subscription credits',
-          'invoice:' + data.id,
+          tier,
+          months,
+          data.id,
+          data.parent?.subscription_details?.subscription ?? data.subscription ?? null,
+          start,
+          end,
+          issued,
         );
         run(
           'INSERT INTO revenue VALUES(?,?,?,?,?,?) ON CONFLICT DO NOTHING',
@@ -87,11 +101,12 @@ export async function webhook(req: Request, res: Response) {
           data.currency || 'usd',
           Date.now(),
         );
-        run('UPDATE users SET plan=? WHERE id=?', tier, user.id);
       }
     }
-    if (event.type === 'customer.subscription.deleted')
-      run('UPDATE users SET plan=? WHERE stripe_customer=?', 'free', String(data.customer));
+    if (event.type === 'customer.subscription.deleted') {
+      const user = one('SELECT id FROM users WHERE stripe_customer=?', String(data.customer));
+      if (user) cancelTerm(user.id, data.id, data.ended_at ? data.ended_at * 1000 : Date.now());
+    }
     run('INSERT INTO webhook_events VALUES(?,?)', event.id, Date.now());
   });
   res.json({ received: true });

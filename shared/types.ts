@@ -25,6 +25,8 @@ export type Project = {
   activity_at?: number;
 };
 export type ProjectChat = {
+  project_role?: string;
+  is_workspace?: number;
   id: string;
   project_id: string;
   owner_id: string;

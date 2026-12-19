@@ -1,3 +1,4 @@
+export const monthlyBudget = { starter: 25, studio: 50, pro: 85 } as const;
 export const subscriptions = [
   {
     id: 'starter',

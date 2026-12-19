@@ -1,3 +1,5 @@
+import { inspectable } from './picker.js';
+import { assemblePage } from './preview.js';
 import { Router, type Response } from 'express';
 import { z } from 'zod';
 import { chatAccess } from './chats.js';
@@ -13,7 +15,7 @@ export const publications = Router();
 function sendPage(res: Response, content: string) {
   res.set({
     'Content-Security-Policy':
-      "sandbox allow-scripts allow-forms; default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; font-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'",
+      "sandbox allow-scripts allow-forms; default-src 'none'; script-src 'unsafe-inline' data:; style-src 'unsafe-inline' data:; img-src data:; font-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'",
     'Cache-Control': 'no-store',
     'X-Content-Type-Options': 'nosniff',
     'Referrer-Policy': 'no-referrer',
@@ -21,19 +23,20 @@ function sendPage(res: Response, content: string) {
   });
   res.type('html').send(content);
 }
-function page(chatId: string, path?: string) {
+function page(chatId: string, path?: string, interactive = false) {
   const file = path
-    ? one('SELECT content FROM chat_files WHERE chat_id=? AND path=?', chatId, path)
+    ? one('SELECT path,content FROM chat_files WHERE chat_id=? AND path=?', chatId, path)
     : one(
-        "SELECT content FROM chat_files WHERE chat_id=? AND lower(path) LIKE '%.html' ORDER BY path='index.html' DESC,path LIMIT 1",
+        "SELECT path,content FROM chat_files WHERE chat_id=? AND lower(path) LIKE '%.html' ORDER BY path='index.html' DESC,path LIMIT 1",
         chatId,
       );
   if (!file) throw Object.assign(new Error('No HTML preview is available'), { status: 404 });
-  return file.content;
+  return assemblePage(chatId, file.path, file.content, interactive);
 }
 publications.get('/chats/:id/preview', (req, res) => {
   const chat = chatAccess(req.params.id, req.user.id);
-  sendPage(res, page(chat.id, pathSchema.optional().parse(req.query.path)));
+  const content = page(chat.id, pathSchema.optional().parse(req.query.path), true);
+  sendPage(res, req.query.inspect === '1' ? inspectable(content) : content);
 });
 function current(chatId: string) {
   return one('SELECT id,path,published_at,views FROM publications WHERE chat_id=?', chatId) || null;
@@ -80,5 +83,12 @@ publications.get('/published/:id', (req, res) => {
   if (chat.archived || access(chat.project_id, req.user.id).archived)
     return res.status(404).json({ error: 'Publication unavailable' });
   if (req.method === 'GET') run('UPDATE publications SET views=views+1 WHERE id=?', req.params.id);
-  sendPage(res, snapshot.content);
+  const badge =
+    '<a href="/" style="position:fixed;bottom:14px;right:14px;z-index:2147483647;display:inline-flex;align-items:center;gap:6px;background:#202126;color:#c9cbd2;text-decoration:none;padding:10px 15px;border-radius:24px;font:500 13px system-ui;box-shadow:0 4px 16px #0002"><span>Made with</span><strong style="color:white">Runly</strong></a>';
+  sendPage(
+    res,
+    /<\/body>/i.test(snapshot.content)
+      ? snapshot.content.replace(/<\/body>/i, badge + '</body>')
+      : snapshot.content,
+  );
 });

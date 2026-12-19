@@ -6,6 +6,7 @@ COPY . .
 RUN npm run build && npm prune --omit=dev
 
 FROM node:24-bookworm-slim
+RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg fonts-dejavu-core && rm -rf /var/lib/apt/lists/*
 ENV NODE_ENV=production LOCAL_MODE=false PORT=3001 DATABASE_PATH=/app/data/runly.db MEDIA_PATH=/app/data/media
 WORKDIR /app
 COPY --from=build --chown=node:node /app/node_modules ./node_modules

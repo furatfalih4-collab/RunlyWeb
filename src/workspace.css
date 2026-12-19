@@ -173,7 +173,6 @@
   flex: 1;
   min-height: 0;
   overflow: auto;
-  scrollbar-width: thin;
   padding: 28px;
   scroll-behavior: smooth;
 }
@@ -401,7 +400,6 @@
 .file-tree {
   padding: 12px 0;
   overflow: auto;
-  scrollbar-width: thin;
 }
 .file-tree button {
   display: flex;
@@ -473,7 +471,6 @@
   white-space: pre;
   tab-size: 2;
   border-radius: 0;
-  scrollbar-width: thin;
 }
 .run-history {
   flex: 1;

@@ -1,15 +1,31 @@
+import { isPicture, preparePicture, Thumbnail } from '../design/Picture';
+import { DeliveryDesk, PersonalConnection } from './DeliveryDesk';
+import { PluginArt, PublishingWeek, localDate } from './DeskTools';
+import './desk-tools.css';
 import { NetworkIcon } from './NetworkIcon';
-import { Blocks, CircleCheck, Image, MessageCircle, Puzzle } from 'lucide-react';
+import {
+  Clapperboard,
+  Settings2,
+  Layers,
+  Sparkles,
+  CalendarDays,
+  CalendarClock,
+  Blocks,
+  CircleCheck,
+  Image,
+  MessageCircle,
+  Puzzle,
+} from 'lucide-react';
 import { SearchField } from '../design/SearchField';
 import { detectMode } from '../../shared/intent';
-import { Field } from '../design/Field';
+import { PostComposer, type SocialDraft } from './PostComposer';
 import { Choice, modes } from '../design/Choice';
 import { Dictation, Prompt, ModelChoice } from '../Composer';
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   Plus,
-  Search,
+  ShieldCheck,
   FolderOpen,
   MessageSquare,
   Globe,
@@ -18,18 +34,18 @@ import {
   Link2,
   Archive,
   Pencil,
-  MoreHorizontal,
+  Pin,
   Trash2,
   Check,
   ArrowUp,
   X,
-  CalendarDays,
   Workflow,
   Mail,
   Globe2,
   ExternalLink,
 } from 'lucide-react';
 import { api, post } from '../api';
+import { useHistoryMenu, HistoryOptions } from '../design/HistoryMenu';
 import { useApp } from '../App';
 import { ErrorNotice, Loading, Empty, Modal, Status } from '../components';
 export default function Hub({
@@ -39,7 +55,7 @@ export default function Hub({
 }) {
   const navigate = useNavigate(),
     { user, refresh, revision, notify } = useApp();
-  const [actions, showActions] = useState<any>();
+  const { open } = useHistoryMenu();
   const [items, setItems] = useState<any[]>([]),
     [projects, setProjects] = useState<any[]>([]),
     [loading, setLoading] = useState(true),
@@ -48,7 +64,6 @@ export default function Hub({
     [error, setError] = useState(''),
     [query, setQuery] = useState(''),
     [archived, setArchived] = useState(false),
-    [dialog, setDialog] = useState<any>(null),
     [busy, setBusy] = useState(false);
   useEffect(() => {
     if (section !== 'new' && section !== 'plugins') return;
@@ -120,23 +135,6 @@ export default function Hub({
       window.clearTimeout(timer);
     };
   }, [query, archived, section, revision]);
-  async function mutate(item: any, action: string, value?: string) {
-    try {
-      if (action === 'delete') {
-        await api('/chats/' + item.id, { method: 'DELETE' });
-      } else
-        await api('/chats/' + item.id, {
-          method: 'PATCH',
-          body: JSON.stringify(
-            action === 'rename' ? { name: value } : { archived: !item.archived },
-          ),
-        });
-      setDialog(null);
-      await refresh();
-    } catch (e) {
-      setError((e as Error).message);
-    }
-  }
   if (section === 'connect' || section === 'automations')
     return <Connections key={section} schedule={section === 'automations'} />;
   if (section === 'new')
@@ -196,6 +194,7 @@ export default function Hub({
             ))}
           </div>
         </div>
+        <StudioDock />
       </div>
     );
   const filtered =
@@ -210,13 +209,11 @@ export default function Hub({
               .includes(query.trim().toLowerCase()),
         );
   return (
-    <div className={'hub-page' + (section === 'chats' ? ' chats-page' : '')}>
+    <div className={'hub-page' + (section === 'chats' ? ' chats-page' : ' plugins-page')}>
       <header className="hub-heading">
         <div>
           <h1>{section === 'plugins' ? 'Plugins' : 'Chats'}</h1>
-          {section === 'plugins' && (
-            <p>Choose the tools Runly can use. You stay in control of their permissions.</p>
-          )}
+          {section === 'plugins' && <p>Choose which tools Runly can use in your conversations.</p>}
         </div>
         {section !== 'plugins' && (
           <button className="button primary" disabled={busy} onClick={() => void newChat()}>
@@ -229,11 +226,7 @@ export default function Hub({
       <div className="hub-toolbar">
         <SearchField
           label={section === 'plugins' ? 'Search plugins' : 'Search chats'}
-          placeholder={
-            section === 'plugins'
-              ? 'Search tools, permissions, or categories'
-              : 'Search titles and messages'
-          }
+          placeholder={section === 'plugins' ? 'Search plugins' : 'Search titles and messages'}
           value={query}
           onChange={setQuery}
         />
@@ -288,24 +281,17 @@ export default function Hub({
           )}
           {filtered.map((p) => (
             <article className="plugin-card" key={p.id}>
-              <div className={'plugin-art ' + p.id}>
-                {p.id === 'project-search' ? (
-                  <Search />
-                ) : p.id === 'data-inspector' ? (
-                  <Code2 />
-                ) : (
-                  <CalendarDays />
-                )}
-              </div>
+              <PluginArt id={p.id} />
               <div className="plugin-category">{p.category}</div>
               <h2>{p.name}</h2>
               <p>{p.description}</p>
               <div className="plugin-permission">
-                <Check />
+                <ShieldCheck />
                 {p.permission}
               </div>
               <button
                 className={'button ' + (p.enabled ? 'subtle' : 'primary')}
+                aria-label={p.name + ' plugin'}
                 aria-pressed={p.enabled}
                 disabled={busy}
                 onClick={async () => {
@@ -346,10 +332,10 @@ export default function Hub({
       ) : filtered.length ? (
         <div className="chat-list" aria-busy={searching}>
           {filtered.map((c) => (
-            <article key={c.id} className="hub-item">
+            <article key={c.id} className="hub-item" onContextMenu={(e) => open(e, c)}>
               <Link to={'/chat/' + c.id}>
                 <div className="hub-item-icon">
-                  <MessageSquare />
+                  {c.pinned ? <Pin aria-label="Pinned" /> : <MessageSquare />}
                 </div>
                 <div className="chat-row-title">
                   <h2 title={c.name}>{c.name}</h2>
@@ -362,36 +348,7 @@ export default function Hub({
                   })}
                 </time>
               </Link>
-              <button
-                className="mobile-only phone-row-action"
-                aria-label={'Options for ' + c.name}
-                onClick={() => showActions(c)}
-              >
-                <MoreHorizontal />
-              </button>
-              <div className="hub-item-actions">
-                <button
-                  className="icon-button"
-                  aria-label={'Rename ' + c.name}
-                  onClick={() => setDialog({ action: 'rename', item: c })}
-                >
-                  <Pencil />
-                </button>
-                <button
-                  className="icon-button"
-                  aria-label={(c.archived ? 'Restore ' : 'Archive ') + c.name}
-                  onClick={() => void mutate(c, 'archive')}
-                >
-                  <Archive />
-                </button>
-                <button
-                  className="icon-button"
-                  aria-label={'Delete ' + c.name}
-                  onClick={() => setDialog({ action: 'delete', item: c })}
-                >
-                  <Trash2 />
-                </button>
-              </div>
+              <HistoryOptions item={c} />
             </article>
           ))}
         </div>
@@ -401,87 +358,6 @@ export default function Hub({
         <Empty title={query ? 'No matches' : archived ? 'Nothing archived' : 'No chats yet'}>
           {query ? 'Try a different name.' : 'Send a message to start your first chat.'}
         </Empty>
-      )}
-      {actions && (
-        <Modal title={actions.name} close={() => showActions(undefined)}>
-          <div className="phone-sheet">
-            <button
-              onClick={() => {
-                showActions(undefined);
-                setDialog({ action: 'rename', item: actions });
-              }}
-            >
-              <Pencil />
-              Rename
-            </button>
-            <button
-              onClick={() => {
-                showActions(undefined);
-                void mutate(actions, 'archive');
-              }}
-            >
-              <Archive />
-              {actions.archived ? 'Restore' : 'Archive'}
-            </button>
-            <button
-              onClick={() => {
-                showActions(undefined);
-                setDialog({ action: 'delete', item: actions });
-              }}
-            >
-              <Trash2 />
-              Delete
-            </button>
-          </div>
-        </Modal>
-      )}
-      {dialog && (
-        <Modal
-          title={
-            dialog.action === 'delete'
-              ? 'Delete ' + dialog.item.name + '?'
-              : 'Rename ' + dialog.item.name
-          }
-          close={() => setDialog(null)}
-        >
-          <form
-            onSubmit={async (e) => {
-              e.preventDefault();
-              setBusy(true);
-              const data = new FormData(e.currentTarget);
-              try {
-                await mutate(dialog.item, dialog.action, String(data.get('name') || ''));
-              } catch (e) {
-                setError((e as Error).message);
-              } finally {
-                setBusy(false);
-              }
-            }}
-          >
-            {dialog.action === 'delete' ? (
-              <p>This permanently deletes the conversation and its history.</p>
-            ) : (
-              <label>
-                Name
-                <input
-                  name="name"
-                  defaultValue={dialog.item.name}
-                  required
-                  maxLength={100}
-                  autoFocus
-                />
-              </label>
-            )}
-            <div className="modal-actions">
-              <button className="button" type="button" onClick={() => setDialog(null)}>
-                Cancel
-              </button>
-              <button className="button primary" disabled={busy}>
-                {busy ? 'Saving…' : dialog.action === 'delete' ? 'Delete permanently' : 'Save'}
-              </button>
-            </div>
-          </form>
-        </Modal>
       )}
     </div>
   );
@@ -513,7 +389,8 @@ function NewComposer({ projects }: { projects: any[] }) {
     setBusy(true);
     setError('');
     try {
-      if (attachment && attachment.size > 200000)
+      const upload = attachment && isPicture(attachment) ? await preparePicture(attachment) : null;
+      if (attachment && !upload && attachment.size > 200000)
         throw new Error('Choose a text file under 200 KB');
       const kind = mode === 'auto' ? detectMode(prompt, !!attachment) : mode;
       if (kind === 'video' && prompt.length > 1000)
@@ -523,7 +400,8 @@ function NewComposer({ projects }: { projects: any[] }) {
         kind: ['image', 'video'].includes(kind) ? kind : 'app',
         name: prompt.trim().split('\n')[0].slice(0, 80),
       });
-      if (attachment) {
+      const image = await upload?.(c.project_id, c.id);
+      if (attachment && !upload) {
         await api('/chats/' + c.id + '/files', {
           method: 'PUT',
           body: JSON.stringify({ path: attachment.name, content: await attachment.text() }),
@@ -531,7 +409,14 @@ function NewComposer({ projects }: { projects: any[] }) {
       }
       let runError = '';
       try {
-        await post('/chats/' + c.id + '/jobs', { kind, prompt, config: { model } });
+        await post('/chats/' + c.id + '/jobs', {
+          kind,
+          prompt,
+          config: {
+            model,
+            referenceJobId: kind === 'image' || kind === 'video' ? image?.id : undefined,
+          },
+        });
       } catch (e) {
         runError = (e as Error).message;
         await api('/chats/' + c.id, { method: 'PATCH', body: JSON.stringify({ draft: prompt }) });
@@ -573,7 +458,7 @@ function NewComposer({ projects }: { projects: any[] }) {
         />
         {attachment && (
           <div className="attachment-chip">
-            <FileText />
+            {isPicture(attachment) ? <Thumbnail file={attachment} /> : <FileText />}
             {attachment.name}
             <button
               type="button"
@@ -587,13 +472,16 @@ function NewComposer({ projects }: { projects: any[] }) {
         )}
         <div className="welcome-composer-tools">
           <div>
-            <label className="icon-button" title="Attach a text file">
+            <label className="icon-button" title="Attach a text file or picture">
               <Plus />
               <input
                 type="file"
-                aria-label="Attach a text file"
-                accept=".txt,.md,.csv,.json,.html,.css,.js,.ts,.tsx,.jsx,.py,.sql"
-                onChange={(e) => setAttachment(e.target.files?.[0] || null)}
+                aria-label="Attach a text file or picture"
+                accept="image/png,image/jpeg,image/webp,.txt,.md,.csv,.json,.html,.css,.js,.ts,.tsx,.jsx,.py,.sql"
+                onChange={(e) => {
+                  setAttachment(e.target.files?.[0] || null);
+                  e.target.value = '';
+                }}
               />
             </label>
             <Choice label="Conversation mode" value={mode} change={setMode} options={modes} />
@@ -665,8 +553,9 @@ function Connections({ schedule }: { schedule: boolean }) {
     [error, setError] = useState(''),
     [busy, setBusy] = useState(false),
     [draft, setDraft] = useState(false),
-    [draftAccount, setDraftAccount] = useState(''),
-    [draftError, setDraftError] = useState(''),
+    [editing, setEditing] = useState<SocialDraft>(),
+    [showWeek, setShowWeek] = useState(false),
+    [day, setDay] = useState(''),
     [postFilter, setPostFilter] = useState('All posts'),
     [query, setQuery] = useState(''),
     [category, select] = useState<string>('All connectors'),
@@ -699,26 +588,43 @@ function Connections({ schedule }: { schedule: boolean }) {
   const providers: Provider[] = data?.providers ?? [];
   const accounts: Account[] = data?.accounts ?? [];
   const enabled = new Set(accounts.filter((a) => !renewal(a)).map((a) => a.provider));
-  const publishable = accounts.filter((a) => a.provider !== 'youtube' && !renewal(a));
-  const selectedAccount = publishable.find((a) => a.id === draftAccount);
+  const publishable = accounts.filter(
+    (a) => !['drive', 'youtube', 'higgsfield'].includes(a.provider) && !renewal(a),
+  );
   const posts = data?.posts ?? [];
   const postViews = [
     ['All posts', ''],
     ['Drafts', 'draft'],
     ['Scheduled', 'scheduled'],
   ];
-  const visiblePosts = posts.filter(
-    (p: any) =>
-      postFilter === 'All posts' ||
-      postViews.some(([name, status]) => postFilter === name && p.status === status),
+  const visiblePosts = posts.filter((p: any) =>
+    day
+      ? p.status === 'scheduled' && p.scheduled_at && localDate(new Date(p.scheduled_at)) === day
+      : postFilter === 'All posts' ||
+        postViews.some(([name, status]) => postFilter === name && p.status === status),
   );
-  function openDraft() {
-    setDraftAccount('');
-    setDraftError('');
+  function openDraft(post?: typeof editing) {
+    setEditing(post);
     setDraft(true);
   }
+  const first = schedule && !posts.length;
+  const editor = (
+    <PostComposer
+      accounts={publishable}
+      initial={first ? undefined : editing}
+      day={day}
+      onSave={async (scheduled) => {
+        setDraft(false);
+        setEditing(undefined);
+        setDay('');
+        setPostFilter(scheduled ? 'Scheduled' : 'Drafts');
+        notify(scheduled ? 'Post scheduled' : 'Draft saved');
+        await load();
+      }}
+    />
+  );
   const visible = providers.filter((p) => {
-    const media = p.id === 'instagram' || p.id === 'youtube';
+    const media = ['instagram', 'youtube', 'higgsfield'].includes(p.id);
     const group =
       category === 'Enabled'
         ? enabled.has(p.id)
@@ -738,14 +644,21 @@ function Connections({ schedule }: { schedule: boolean }) {
           <h1>{schedule ? 'Automations' : 'Connectors'}</h1>
           <p>
             {schedule
-              ? 'Prepare a social post and choose when to publish it.'
-              : 'Connect an account to schedule posts from Runly.'}
+              ? 'Write a post and choose when Runly should share it.'
+              : 'Connect your tools and review deliveries before anything leaves Runly.'}
           </p>
         </div>
         {schedule ? (
-          <button className="button primary" onClick={openDraft}>
-            <Plus />
-            New content draft
+          <button
+            className="button"
+            aria-expanded={showWeek}
+            onClick={() => {
+              setDay('');
+              setShowWeek(!showWeek);
+            }}
+          >
+            <CalendarDays />
+            {showWeek ? 'Hide calendar' : 'Show calendar'}
           </button>
         ) : (
           <Link className="button" to="/automations">
@@ -754,14 +667,8 @@ function Connections({ schedule }: { schedule: boolean }) {
         )}
       </header>
       {error && <ErrorNotice message={error} />}
-      {schedule ? (
-        <Link className="button connected-accounts-link" to="/connect">
-          <Link2 />
-          Manage connected accounts
-        </Link>
-      ) : (
-        <SearchField label="Search connectors" value={query} onChange={setQuery} />
-      )}
+      {!schedule && data && <DeliveryDesk accounts={accounts} />}
+      {!schedule && <SearchField label="Search connectors" value={query} onChange={setQuery} />}
       {!data ? (
         !error && <Loading />
       ) : (
@@ -830,19 +737,23 @@ function Connections({ schedule }: { schedule: boolean }) {
                           </div>
                         ))}
                         {p.available ? (
-                          <button
-                            className="button"
-                            disabled={busy}
-                            onClick={() =>
-                              void act(async () => {
-                                const r = await post('/connections/' + p.id + '/authorize');
-                                window.location.assign(r.url);
-                              })
-                            }
-                          >
-                            <ExternalLink />
-                            {linked.length ? 'Reconnect' : 'Connect ' + p.name}
-                          </button>
+                          p.id === 'higgsfield' ? (
+                            <PersonalConnection reload={load} linked={!!linked.length} />
+                          ) : (
+                            <button
+                              className="button"
+                              disabled={busy}
+                              onClick={() =>
+                                void act(async () => {
+                                  const r = await post('/connections/' + p.id + '/authorize');
+                                  window.location.assign(r.url);
+                                })
+                              }
+                            >
+                              <ExternalLink />
+                              {linked.length ? 'Reconnect' : 'Connect ' + p.name}
+                            </button>
+                          )
                         ) : (
                           <span className="connection-unavailable">Not configured</span>
                         )}
@@ -869,165 +780,258 @@ function Connections({ schedule }: { schedule: boolean }) {
                   )}
                 </div>
                 <p className="catalog-note">
-                  Authorize access on the provider’s website. Runly stores tokens on the server. You
-                  can disconnect at any time.
+                  Runly keeps connection credentials encrypted on the server. You can disconnect at
+                  any time.
                   {providers.some((p) => !p.available) &&
                     ' An administrator must configure unavailable providers first.'}
                 </p>
               </div>
             </div>
           )}
-          <section className="content-desk" aria-labelledby="content-desk-title">
-            <div className="section-heading">
-              <div>
-                <h2 id="content-desk-title">
-                  {schedule ? 'Drafts and scheduled posts' : 'Content desk'}
-                </h2>
-                <p>Publishing always needs your approval.</p>
+          {first && (
+            <section className="first-post">
+              <div className="post-heading">
+                <CalendarClock />
+                <h2>Schedule your first post</h2>
               </div>
-              {!schedule && (
-                <button className="button primary" onClick={openDraft}>
-                  <Plus />
-                  New content draft
-                </button>
-              )}
+              {editor}
+            </section>
+          )}
+          {schedule && showWeek && (
+            <PublishingWeek
+              posts={posts}
+              selected={day}
+              onSelect={(date) => {
+                setDay(date);
+                setPostFilter('All posts');
+              }}
+            />
+          )}
+          {first && day && <p role="status">Nothing scheduled for this day</p>}
+          {schedule && !first && (
+            <div className="schedule-actions">
+              <Link to="/connect">
+                <Link2 />
+                {accounts.length ? 'Manage connected accounts' : 'Connect a social account'}
+              </Link>
+              <button className="button primary" onClick={() => openDraft()}>
+                <Plus /> New post
+              </button>
             </div>
-            {schedule && (
-              <nav className="post-filters" aria-label="Filter posts">
-                {postViews.map(([name, status]) => (
-                  <button
-                    key={name}
-                    className="button"
-                    aria-pressed={postFilter === name}
-                    onClick={() => setPostFilter(name)}
-                  >
-                    {name}
-                    <span>{posts.filter((p: any) => !status || p.status === status).length}</span>
+          )}
+          {!first && (
+            <section className="content-desk" aria-labelledby="content-desk-title">
+              <div className="section-heading">
+                <div>
+                  <h2 id="content-desk-title">
+                    {day
+                      ? 'Scheduled for ' +
+                        new Date(day + 'T12:00').toLocaleDateString(undefined, {
+                          month: 'short',
+                          day: 'numeric',
+                        })
+                      : schedule
+                        ? 'Your posts'
+                        : 'Content desk'}
+                  </h2>
+                </div>
+                {!schedule && (
+                  <button className="button primary" onClick={() => openDraft()}>
+                    <Plus />
+                    New content draft
                   </button>
-                ))}
-              </nav>
-            )}
-            {visiblePosts.length ? (
-              <div className="content-posts">
-                {visiblePosts.map((p: any) => (
-                  <article key={p.id}>
-                    <div>
-                      <Status status={p.status} />
-                      <time>{new Date(p.scheduled_at || p.created_at).toLocaleString()}</time>
-                    </div>
-                    <p>{p.content}</p>
-                    {p.error && <ErrorNotice message={p.error} />}
-                    <div className="content-actions">
-                      {p.status === 'draft' && p.connection_id && (
-                        <button
-                          className="button primary"
-                          disabled={busy}
-                          onClick={() => {
-                            if (window.confirm('Publish this post to the connected account now?'))
-                              void act(() => post('/content/' + p.id + '/publish'));
-                          }}
-                        >
-                          Publish now
-                        </button>
-                      )}
-                      <button
-                        className="button subtle"
-                        disabled={busy || p.status === 'publishing'}
-                        onClick={() =>
-                          void act(() => api('/content/' + p.id, { method: 'DELETE' }))
-                        }
-                      >
-                        <Trash2 />
-                        {p.status === 'scheduled' ? 'Cancel scheduled post' : 'Remove'}
-                      </button>
-                    </div>
-                  </article>
-                ))}
+                )}
               </div>
-            ) : (
-              <Empty
-                title={
-                  postFilter === 'All posts' ? 'No posts yet' : 'No ' + postFilter.toLowerCase()
-                }
-                action={
-                  <button className="button" onClick={openDraft}>
-                    Create a draft
-                  </button>
-                }
-              >
-                {publishable.length
-                  ? 'Draft a post and review it before scheduling.'
-                  : 'Start a draft now. Connect a publishing account when you’re ready to schedule.'}
-              </Empty>
-            )}
-          </section>
+              {schedule && (
+                <nav className="post-filters" aria-label="Filter posts">
+                  {postViews.map(([name, status]) => (
+                    <button
+                      key={name}
+                      className="button"
+                      aria-pressed={!day && postFilter === name}
+                      onClick={() => {
+                        setDay('');
+                        setPostFilter(name);
+                      }}
+                    >
+                      {name}
+                      <span>{posts.filter((p: any) => !status || p.status === status).length}</span>
+                    </button>
+                  ))}
+                </nav>
+              )}
+              {visiblePosts.length ? (
+                <div className="content-posts">
+                  {visiblePosts.map((p: any) => (
+                    <article key={p.id}>
+                      <div>
+                        <Status status={p.status} />
+                        {p.connection_id && (
+                          <span>
+                            {accounts.find((a) => a.id === p.connection_id)?.account_name}
+                          </span>
+                        )}
+                        <time>{new Date(p.scheduled_at || p.created_at).toLocaleString()}</time>
+                      </div>
+                      <p>{p.content}</p>
+                      {p.error && <ErrorNotice message={p.error} />}
+                      <div className="content-actions">
+                        {p.status === 'draft' && (
+                          <button className="button" disabled={busy} onClick={() => openDraft(p)}>
+                            <Pencil /> Edit draft
+                          </button>
+                        )}
+                        {p.status === 'draft' &&
+                          publishable.some(
+                            (a) =>
+                              a.id === p.connection_id &&
+                              (a.provider !== 'instagram' || p.media_url),
+                          ) && (
+                            <button
+                              className="button primary"
+                              disabled={busy}
+                              onClick={() => {
+                                if (
+                                  window.confirm(
+                                    'Publish this post to ' +
+                                      accounts.find((a) => a.id === p.connection_id)?.account_name +
+                                      ' now?',
+                                  )
+                                )
+                                  void act(() => post('/content/' + p.id + '/publish'));
+                              }}
+                            >
+                              Publish now
+                            </button>
+                          )}
+                        <button
+                          className="button subtle"
+                          disabled={busy || p.status === 'publishing'}
+                          onClick={() =>
+                            void act(() => api('/content/' + p.id, { method: 'DELETE' }))
+                          }
+                        >
+                          <Trash2 />
+                          {p.status === 'scheduled' ? 'Cancel scheduled post' : 'Remove'}
+                        </button>
+                      </div>
+                    </article>
+                  ))}
+                </div>
+              ) : (
+                <Empty
+                  title={
+                    day
+                      ? 'Nothing scheduled for this day'
+                      : postFilter === 'All posts'
+                        ? 'No posts yet'
+                        : 'No ' + postFilter.toLowerCase()
+                  }
+                  action={
+                    <button className="button" onClick={() => openDraft()}>
+                      Create a draft
+                    </button>
+                  }
+                >
+                  {publishable.length
+                    ? 'Draft a post and review it before scheduling.'
+                    : 'Start a draft now. Connect a publishing account when you’re ready to schedule.'}
+                </Empty>
+              )}
+            </section>
+          )}
         </>
       )}
       {draft && (
-        <Modal title="Prepare content" close={() => setDraft(false)}>
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              const f = new FormData(e.currentTarget);
-              setDraftError('');
-              setBusy(true);
-              void post('/content', {
-                content: f.get('content'),
-                connectionId: selectedAccount?.id,
-                mediaUrl: f.get('media') || undefined,
-                scheduledAt: f.get('time') ? new Date(String(f.get('time'))).getTime() : undefined,
-              })
-                .then(() => {
-                  setDraft(false);
-                  setPostFilter(f.get('time') ? 'Scheduled' : 'Drafts');
-                  notify(f.get('time') ? 'Post scheduled' : 'Draft saved');
-                  return load();
-                })
-                .catch((e) => setDraftError(e.message))
-                .finally(() => setBusy(false));
-            }}
-          >
-            <label>
-              Post
-              <textarea name="content" required maxLength={10000} rows={6} />
-            </label>
-            <label>
-              Account
-              <Field label="Account" value={draftAccount} onChange={setDraftAccount}>
-                <option value="">Save without an account</option>
-                {publishable.map((a) => (
-                  <option value={a.id} key={a.id}>
-                    {a.account_name} · {a.provider}
-                  </option>
-                ))}
-              </Field>
-            </label>
-            {selectedAccount?.provider === 'instagram' && (
-              <label>
-                Public image URL
-                <input name="media" type="url" placeholder="https://…" />
-              </label>
-            )}
-            {selectedAccount ? (
-              <label>
-                Schedule (optional)
-                <input name="time" type="datetime-local" />
-                <span className="field-note">
-                  Setting a time authorizes publishing. Leave it empty to save a draft.
-                </span>
-              </label>
-            ) : (
-              <p className="field-note">
-                Select a connected publishing account to schedule this post.
-              </p>
-            )}
-            {draftError && <ErrorNotice message={draftError} />}
-            <button className="button primary" disabled={busy}>
-              Save content
-            </button>
-          </form>
+        <Modal title={editing ? 'Edit draft' : 'New post'} close={() => setDraft(false)}>
+          {editor}
         </Modal>
       )}
+    </div>
+  );
+}
+
+const studioApps = [
+  ['Chats', MessageCircle, '/chats', '#22be6a'],
+  ['Build', Code2, '/templates', '#138edf'],
+  ['Images', Image, '/studio', '#fa8f24'],
+  ['Video', Clapperboard, '/editor?view=projects', '#fa4468'],
+  ['Assets', FolderOpen, '/editor?view=assets', '#3184f6'],
+  ['Templates', Layers, '/editor?view=templates', '#8758ea'],
+  ['Connectors', Link2, '/connect', '#11adab'],
+  ['Schedule', CalendarClock, '/automations', '#eb6558'],
+  ['Plugins', Puzzle, '/plugins', '#5b65df'],
+  ['Settings', Settings2, '/settings', '#636f84'],
+] as const;
+function StudioDock() {
+  const [history, set] = useState<{ id: string; name: string; updated_at: number }[]>([]);
+  const [activity, toggle] = useState(false);
+  const [error, report] = useState('');
+  useEffect(() => {
+    if (!activity) return;
+    const controller = new AbortController();
+    api('/chats', { signal: controller.signal })
+      .then((data) =>
+        set(
+          data
+            .sort(
+              (a: { updated_at: number }, b: { updated_at: number }) => b.updated_at - a.updated_at,
+            )
+            .slice(0, 8),
+        ),
+      )
+      .catch((e) => {
+        if (!controller.signal.aborted) report(e.message);
+      });
+    return () => controller.abort();
+  }, [activity]);
+  return (
+    <div className="home-tools">
+      <button
+        className="activity-toggle"
+        aria-expanded={activity}
+        onClick={() => toggle(!activity)}
+      >
+        <Sparkles size={15} />
+        Activity
+      </button>
+      {activity && (
+        <aside>
+          <header>
+            Recent activity
+            <button aria-label="Close activity" onClick={() => toggle(false)}>
+              <X size={17} />
+            </button>
+          </header>
+          {error && <p role="alert">{error}</p>}
+          {history.map((h) => (
+            <Link key={h.id} to={'/chat/' + h.id}>
+              <MessageSquare size={16} />
+              <span>{h.name}</span>
+              <time>
+                {new Date(h.updated_at).toLocaleDateString(undefined, {
+                  day: 'numeric',
+                  month: 'short',
+                })}
+              </time>
+            </Link>
+          ))}
+          {!history.length && !error && <p>Start a conversation to see it here.</p>}
+          <Link to="/chats">
+            All conversations <ExternalLink size={14} />
+          </Link>
+        </aside>
+      )}
+      <nav aria-label="Studio apps">
+        {studioApps.map(([label, Icon, to, color]) => (
+          <Link key={to} to={to}>
+            <span style={{ backgroundColor: color }}>
+              <Icon />
+            </span>
+            {label}
+          </Link>
+        ))}
+      </nav>
     </div>
   );
 }

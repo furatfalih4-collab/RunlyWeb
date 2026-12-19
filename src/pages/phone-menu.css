@@ -108,7 +108,6 @@ body:has(.phone-menu[open]) {
   overflow: auto;
   overscroll-behavior: contain;
   padding: 10px var(--right) 16px var(--left);
-  scrollbar-width: thin;
 }
 .phone-row {
   border-bottom: 1px solid var(--line);

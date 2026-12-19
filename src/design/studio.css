@@ -203,7 +203,6 @@
 }
 .workspace .conversation-scroll {
   padding: 6px 20px 14px;
-  scrollbar-color: color-mix(in srgb, var(--text) 30%, transparent) transparent;
 }
 .workspace .message.user {
   background: var(--control);
@@ -475,15 +474,10 @@
   height: 100%;
   min-height: 265px;
 }
-.preview-tips > .mark {
-  width: 58px;
-  height: 58px;
-  opacity: 0.9;
-}
 .preview-tips section {
-  position: absolute;
-  inset: auto 12px 6%;
   text-align: center;
+  width: 100%;
+  padding: 16px;
   font-size: 14px;
 }
 .preview-tips h3 {
@@ -511,7 +505,7 @@
   place-items: center;
   color: var(--muted);
 }
-.preview-tips i {
+.preview-tips nav i {
   background: currentColor;
   height: 7px;
   width: 7px;
@@ -537,11 +531,6 @@
   }
 }
 @media (max-height: 600px) {
-  .preview-tips > .mark {
-    align-self: start;
-    margin-top: 6vh;
-    width: 40px;
-  }
 }
 @container (max-width:630px) {
   .workspace .preview-toolbar .preview-modes button {

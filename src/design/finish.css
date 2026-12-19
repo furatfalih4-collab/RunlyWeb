@@ -111,7 +111,7 @@
   gap: 8px;
 }
 .runly-app :is(.feedback-layout, .project-form) textarea {
-  resize: vertical;
+  resize: none;
   line-height: 1.55;
 }
 .runly-app .feedback-filters label {
@@ -289,15 +289,16 @@
 }
 .runly-app .app-sidebar .history-chat {
   display: block;
-  padding: 8px 12px;
-  font-size: 13px;
+  padding: 0 12px;
+  line-height: 36px;
+  font-size: 14px;
   border-radius: 10px;
   margin-block: 2px;
 }
 .runly-app .app-sidebar .history-chat[aria-current='page'] {
-  color: var(--focus);
-  font-weight: 550;
-  background: var(--hover);
+  color: var(--text);
+  font-weight: 560;
+  background: color-mix(in srgb, var(--text) 8%, transparent);
 }
 .runly-app .app-sidebar .profile-menu summary {
   display: flex;
@@ -685,20 +686,6 @@
   border-radius: 20px;
   box-shadow: var(--lift);
 }
-.night .guide-directory a {
-  display: grid;
-  gap: 6px;
-  position: relative;
-  padding-right: 44px;
-}
-.night .guide-directory a:hover {
-  background: var(--raised);
-}
-.guide-directory svg {
-  position: absolute;
-  top: calc(50% - 9px);
-  right: 16px;
-}
 .night .feature-guide label {
   display: grid;
   gap: 12px;
@@ -709,7 +696,7 @@
 .night .feature-guide label textarea {
   font: inherit;
   font-weight: 400;
-  resize: vertical;
+  resize: none;
   border: 0;
   line-height: 1.5;
 }
@@ -732,8 +719,7 @@
   margin-bottom: 6px;
   padding: 0 12px;
 }
-.night .support-page .guide-reader nav button[aria-pressed='true'],
-.night .support-page .blog-topics button[aria-pressed='true'] {
+.night .support-page .guide-reader nav button[aria-pressed='true'] {
   background: var(--raised);
   color: var(--focus);
   text-decoration: none;
@@ -761,17 +747,6 @@
 .night .support-page .help-panel a.button.primary {
   text-decoration: none;
   border-radius: 12px;
-}
-.night .support-page .sky-settings {
-  max-width: 700px;
-  background: var(--surface);
-  border-radius: 20px;
-  box-shadow: var(--lift);
-  padding: var(--panel-padding);
-}
-.night .support-page .sky-settings input[type='checkbox'] {
-  padding: 0;
-  width: 42px;
 }
 
 .runly-app .chat-settings {

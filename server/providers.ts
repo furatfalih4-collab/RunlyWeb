@@ -26,13 +26,20 @@ export async function generateText(
   tools: ToolDefinition[],
   onDelta: (text: string) => void,
   signal?: AbortSignal,
+  maxTokens = 4096,
 ): Promise<Turn> {
   let text = '',
     input = 0,
     output = 0;
   const calls: Turn['calls'] = [];
-  if (model.provider === 'anthropic') {
+  if (model.provider === 'anthropic' || model.provider === 'opencode') {
     const client = new Anthropic({
+      ...(model.provider === 'opencode'
+        ? {
+            baseURL: 'https://opencode.ai/inference/anthropic',
+            fetchOptions: { redirect: 'error' as const },
+          }
+        : {}),
       apiKey: credential(model.key),
       maxRetries: 0,
       timeout: 180000,
@@ -61,7 +68,7 @@ export async function generateText(
     const stream = client.messages.stream(
       {
         model: model.model,
-        max_tokens: 4096,
+        max_tokens: maxTokens,
         system,
         messages: nativeMessages,
         tools: tools.map((t) => ({
@@ -200,6 +207,8 @@ export async function generateText(
 }
 export function providerError(error: unknown) {
   const status = (error as any)?.status;
+  if (status === 402 || (error instanceof Error && error.message.includes('billing rate')))
+    return (error as Error).message;
   if (status === 401 || status === 403)
     return 'The provider rejected its credentials or model access. Check the server configuration';
   if (status === 429) return 'The provider is at its rate or spending limit. Try again later';

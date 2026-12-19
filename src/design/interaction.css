@@ -39,7 +39,6 @@
   font-size: 16px;
   padding: 0 8px;
   overflow-y: auto;
-  scrollbar-width: thin;
 }
 .runly-app :is(.welcome-composer-tools, .run-controls) {
   gap: 4px;
@@ -216,23 +215,22 @@
   .project-rows > li:nth-child(-n + 5),
   .hub-item:nth-child(-n + 5),
   .plugin-card:nth-child(-n + 5),
-  .account-section,
   .operations-metrics > article,
   .admin-list > li:nth-child(-n + 5) {
     --travel: 4px;
     animation: settle-in var(--motion-normal) var(--ease) backwards;
     animation-delay: calc(var(--order, 0) * var(--step));
   }
-  :is(.project-rows, .operations-metrics, .admin-list, .hub-list) > :nth-child(2) {
+  :is(.project-rows, .operations-metrics, .admin-list, .hub-list, .plugin-grid) > :nth-child(2) {
     --order: 1;
   }
-  :is(.project-rows, .operations-metrics, .admin-list, .hub-list) > :nth-child(3) {
+  :is(.project-rows, .operations-metrics, .admin-list, .hub-list, .plugin-grid) > :nth-child(3) {
     --order: 2;
   }
-  :is(.project-rows, .operations-metrics, .admin-list, .hub-list) > :nth-child(4) {
+  :is(.project-rows, .operations-metrics, .admin-list, .hub-list, .plugin-grid) > :nth-child(4) {
     --order: 3;
   }
-  :is(.project-rows, .operations-metrics, .admin-list, .hub-list) > :nth-child(5) {
+  :is(.project-rows, .operations-metrics, .admin-list, .hub-list, .plugin-grid) > :nth-child(5) {
     --order: 4;
   }
   .runly-app .modal[open],

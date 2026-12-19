@@ -2,6 +2,7 @@ import { test, after, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 process.env.WAITLIST_ENABLED = 'false';
 process.env.DATABASE_PATH = ':memory:';
+process.env.MEDIA_PATH = 'test-results/worker-media';
 process.env.LOCAL_MODE = 'false';
 const { run, one, all, db } = await import('../server/db.js');
 const { enqueue, processNext, startWorker } = await import('../server/jobs.js');
@@ -86,7 +87,8 @@ test('worker performs a real tool loop with durable source and conversation outp
     'The page is saved.',
   );
   assert.ok(all('SELECT * FROM events WHERE job_id=?', job.id).some((e) => e.type === 'file'));
-  assert.equal(one('SELECT credits FROM users WHERE id=?', 'owner')!.credits, 880);
+  assert.equal(one('SELECT credits FROM users WHERE id=?', 'owner')!.credits, 999);
+  assert.equal(one('SELECT charged FROM budget_runs WHERE ref=?', job.id)!.charged, 600000);
   const funnel = all('SELECT event FROM product_events WHERE job_id=? ORDER BY rowid', job.id).map(
     ({ event }) => event,
   );
@@ -169,9 +171,19 @@ test('project chats share instructions and read-only knowledge while keeping his
         }
       : { type: 'response.output_text.delta', delta: 'The workshop starts on Monday.' };
     if (!wantsFile) assert.match(JSON.stringify(body.input), /Workshop starts on Monday/);
-    return new Response('data: ' + JSON.stringify(event) + '\n\n', {
-      headers: { 'content-type': 'text/event-stream' },
-    });
+    return new Response(
+      'data: ' +
+        JSON.stringify(event) +
+        '\n\ndata: ' +
+        JSON.stringify({
+          type: 'response.completed',
+          response: { usage: { input_tokens: 30, output_tokens: 15 } },
+        }) +
+        '\n\n',
+      {
+        headers: { 'content-type': 'text/event-stream' },
+      },
+    );
   };
   const jobs = ['independent-first', 'independent-second'].map((chatId) =>
     enqueue(user, 'project', 'chat', 'When does the workshop start?', {
@@ -192,4 +204,45 @@ test('project chats share instructions and read-only knowledge while keeping his
       'The workshop starts on Monday.',
     );
   }
+});
+
+test('image and video workers settle one budget and skip duplicate video downloads', async () => {
+  const { pollVideo } = await import('../server/jobs.js');
+  const { statement } = await import('../server/budget.js');
+  const user = one("SELECT * FROM users WHERE id='owner'")!;
+  const before = statement(user.id);
+  process.env.OPENAI_API_KEY = 'test-only';
+  process.env.RUNLY_IMAGE_SQUARE_USD = '0.034';
+  process.env.RUNWAYML_API_SECRET = 'test-only';
+  let requests = 0;
+  globalThis.fetch = async (url) => {
+    requests++;
+    if (String(url).includes('images/generations'))
+      return Response.json({ data: [{ b64_json: 'YQ==' }] });
+    if (String(url).includes('text_to_video')) return Response.json({ id: 'video-1' });
+    if (String(url).includes('tasks/video-1'))
+      return Response.json({
+        status: 'SUCCEEDED',
+        cost: { credits: 65 },
+        output: ['https://example.test/file.mp4'],
+      });
+    if (String(url).includes('file.mp4')) return new Response('test');
+    throw new Error('Unexpected provider call');
+  };
+  const img = enqueue(user, 'project', 'image', 'A still', {});
+  await processNext();
+  assert.equal(one('SELECT status FROM jobs WHERE id=?', img.id)!.status, 'completed');
+  assert.equal(statement(user.id).available, Number((before.available - 0.034).toFixed(9)));
+  const clip = enqueue(user, 'project', 'video', 'A short film', {});
+  await processNext();
+  const waiting = one('SELECT * FROM jobs WHERE id=?', clip.id)!;
+  assert.equal(waiting.status, 'waiting', waiting.error);
+  await pollVideo(waiting);
+  assert.equal(one('SELECT status FROM jobs WHERE id=?', clip.id)!.status, 'completed');
+  assert.equal(statement(user.id).available, Number((before.available - 0.684).toFixed(9)));
+  assert.equal(statement(user.id).held, 0);
+  await pollVideo(waiting);
+  assert.equal(requests, 4);
+  delete process.env.RUNWAYML_API_SECRET;
+  delete process.env.RUNLY_IMAGE_SQUARE_USD;
 });

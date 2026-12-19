@@ -564,13 +564,13 @@ test('signed Stripe invoice is applied once and cancellation removes premium acc
     assert.equal(one('SELECT plan FROM users WHERE id=?', user.id)!.plan, plan);
     delete process.env[key];
   }
-  for (const [cycle, months, amount] of [
+  for (const [cycle, , amount] of [
     ['QUARTERLY', 3, 16200],
     ['ANNUAL', 12, 57600],
   ] as const) {
     const key = 'STRIPE_STUDIO_' + cycle + '_PRICE_ID';
     process.env[key] = 'price_' + cycle;
-    const prior = one('SELECT credits FROM users WHERE id=?', user.id)!.credits;
+    const prior = user.credits;
     const paid = structuredClone(invoice);
     paid.id += cycle;
     paid.data.object.id += cycle;
@@ -579,10 +579,7 @@ test('signed Stripe invoice is applied once and cancellation removes premium acc
     assert.equal((await send(paid)).status, 200);
     paid.id += '_retry';
     assert.equal((await send(paid)).status, 200);
-    assert.equal(
-      one('SELECT credits FROM users WHERE id=?', user.id)!.credits,
-      prior + months * 5000,
-    );
+    assert.equal(one('SELECT credits FROM users WHERE id=?', user.id)!.credits, prior + 5000);
     delete process.env[key];
   }
   assert.equal(

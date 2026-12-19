@@ -7,9 +7,7 @@
   align-items: center;
   gap: 6px;
 }
-.night .sky-toggle[aria-expanded='true'] {
-  background: var(--raised);
-}
+
 .night .price-link {
   font-size: inherit;
   padding: 10px 12px;
@@ -46,9 +44,7 @@
 .night .sky-columns strong {
   margin-bottom: 2px;
 }
-.night .sky-columns a[data-preview='true'] {
-  background: var(--raised);
-}
+
 .night .sky-detail {
   background: color-mix(in srgb, var(--sheet), #779bd2 13%);
 }

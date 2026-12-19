@@ -1,3 +1,8 @@
+import { filmDrive, localEditor } from './filmDrive.js';
+import { editorRouter } from './editor.js';
+import { transferRouter } from './transfers.js';
+import { statement } from './budget.js';
+import { knownPage } from '../shared/routes.js';
 import { avatars } from '../shared/avatars.js';
 import { eligibleOwner, unlockOwner } from './auth.js';
 import { socialAuth } from './social-auth.js';
@@ -83,7 +88,7 @@ app.use(
         scriptSrc: ["'self'"],
         styleSrc: ["'self'", "'unsafe-inline'"],
         fontSrc: ["'self'"],
-        imgSrc: ["'self'", 'data:', 'blob:'],
+        imgSrc: ["'self'", 'data:', 'blob:', 'https://images.pexels.com'],
         mediaSrc: ["'self'", 'blob:'],
         frameSrc: ["'self'", 'blob:'],
         connectSrc: ["'self'", ...telemetryOrigins()],
@@ -118,6 +123,9 @@ app.use('/api', (req, res, next) => {
   const origin = req.headers.origin;
   const allowed = new Set([
     process.env.APP_ORIGIN || 'http://localhost:5173',
+    ...(localMode && process.env.PORT
+      ? ['http://localhost:' + process.env.PORT, 'http://127.0.0.1:' + process.env.PORT]
+      : []),
     ...(process.env.NODE_ENV !== 'production'
       ? ['http://127.0.0.1:5173', 'http://localhost:3001', 'http://127.0.0.1:3001']
       : []),
@@ -126,8 +134,12 @@ app.use('/api', (req, res, next) => {
     res.status(403).json({ error: 'This request came from an untrusted origin' });
     return;
   }
-  const jsonBody = req.is('application/json');
-  const bodylessDelete = req.method === 'DELETE' && jsonBody === null;
+  const jsonBody =
+    req.is('application/json') ||
+    (req.method === 'POST' &&
+      (/^\/editor\/(export|pauses|scenes|beats)$/.test(req.path) || req.path === '/film-drive') &&
+      req.is('application/octet-stream'));
+  const bodylessDelete = req.method === 'DELETE' && req.is('application/json') === null;
   if (!['GET', 'HEAD', 'OPTIONS'].includes(req.method) && !jsonBody && !bodylessDelete) {
     res.status(415).json({ error: 'Use application/json' });
     return;
@@ -358,7 +370,17 @@ app.use('/api', (req, res, next) => {
     });
   next();
 });
-app.use('/api', chatRouter, pluginRouter, connectionRouter, feedbackRouter, projectKnowledgeRouter);
+app.use(
+  '/api',
+  chatRouter,
+  pluginRouter,
+  connectionRouter,
+  transferRouter,
+  filmDrive,
+  editorRouter,
+  feedbackRouter,
+  projectKnowledgeRouter,
+);
 app.get('/api/admin/operations', (req, res) => {
   if (req.user.role !== 'admin') {
     res.status(403).json({ error: 'Administrator access required' });
@@ -442,6 +464,7 @@ app.post('/api/me/password', async (req, res) => {
 app.get('/api/config', (req, res) => {
   if (!localMode) track('workspace_ready', req.user.id);
   res.json({
+    localEditor: localEditor(req.user.id),
     announcement: policy().announcement,
     maintenance: policy().maintenance,
     models: availableModels()
@@ -453,6 +476,12 @@ app.get('/api/config', (req, res) => {
     managedAuth: supabaseEnabled(),
     waitlistVisible:
       one('SELECT visible FROM waitlist WHERE user_id=?', req.user.id)?.visible ?? null,
+    kling: !!process.env.FAL_KEY,
+    banana: !!process.env.GEMINI_API_KEY,
+    higgsfield: !!one(
+      "SELECT id FROM connections WHERE user_id=? AND provider='higgsfield' AND status='connected'",
+      req.user.id,
+    ),
     executionAvailable: !!process.env.E2B_API_KEY,
     plans,
     operationCredits,
@@ -783,6 +812,10 @@ app.post('/api/projects/:id/jobs', (req, res) => {
         .object({
           model: z.string().optional(),
           allowExecution: z.boolean().optional(),
+          imageSize: z.enum(['1K', '2K', '4K']).optional(),
+          videoQuality: z.enum(['flash', '720p', '1080p', '4k']).optional(),
+          duration: z.union([z.literal(3), z.literal(5), z.literal(10)]).optional(),
+          imageSource: z.enum(['auto', 'higgsfield']).optional(),
           ratio: z.enum(['square', 'portrait', 'landscape']).optional(),
           referenceJobId: z.string().uuid().optional(),
           chatId: z.string().uuid().optional(),
@@ -795,7 +828,7 @@ app.post('/api/projects/:id/jobs', (req, res) => {
   res.status(202).json(
     enqueue(req.user, p.id, b.kind, b.prompt, {
       ...b.config,
-      model: 'auto',
+      model: b.config.model || 'auto',
       requestId: String(res.getHeader('X-Request-ID')),
     }),
   );
@@ -854,7 +887,7 @@ app.get('/api/media/:id', (req, res) => {
   if (!job) throw Object.assign(new Error('Media not found'), { status: 404 });
   access(job.project_id, req.user.id);
   const result = JSON.parse(job.result || '{}');
-  if (!['png', 'mp4'].includes(result.extension))
+  if (!['png', 'jpg', 'webp', 'mp4'].includes(result.extension))
     throw Object.assign(new Error('Media not found'), { status: 404 });
   res.set('Cache-Control', 'private, max-age=3600');
   res.sendFile(join(mediaPath, job.id + '.' + result.extension));
@@ -898,15 +931,10 @@ app.delete('/api/projects/:id/members/:userId', (req, res) => {
 });
 app.get('/api/usage', (req, res) =>
   res.json({
-    balance: req.user.credits,
-    periodAllowance:
-      one(
-        "SELECT amount FROM ledger WHERE user_id=? AND reason='Subscription credits' AND reference LIKE 'invoice:%' ORDER BY created_at DESC LIMIT 1",
-        req.user.id,
-      )?.amount ?? null,
+    ...statement(req.user.id),
     plan: req.user.plan,
     ledger: all(
-      'SELECT amount,reason,created_at FROM ledger WHERE user_id=? ORDER BY created_at DESC LIMIT 100',
+      "SELECT amount,reason,created_at FROM ledger WHERE user_id=? AND reason NOT IN ('Budget reservation','Budget settlement') ORDER BY created_at DESC LIMIT 100",
       req.user.id,
     ),
     usage: all(
@@ -1016,6 +1044,7 @@ if (existsSync(clientPath)) {
   app.use(express.static(clientPath, { index: false }));
   app.get('/{*path}', async (req, res) => {
     const entry = join(clientPath, 'index.html');
+    if (!knownPage(req.path)) res.status(404);
     res.set('Cache-Control', 'private, no-store');
     if (waitingRoom() && !req.cookies.runly_session) {
       const html = await readFile(entry, 'utf8');

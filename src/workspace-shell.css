@@ -86,7 +86,6 @@
 .side-history {
   flex: 1;
   overflow: auto;
-  scrollbar-width: thin;
   min-height: 0;
   margin-top: 32px;
 }
@@ -616,71 +615,7 @@
   font-size: 11px;
   justify-self: start;
 }
-.plugin-grid {
-  display: flex;
-  flex-direction: column;
-}
-.plugin-card {
-  display: grid;
-  grid-template-columns: 56px 1fr auto;
-  column-gap: 24px;
-  padding: 28px 0;
-  border-top: 1px solid var(--soft-line);
-  position: relative;
-}
-.plugin-art {
-  grid-row: 1/5;
-  width: 48px;
-  height: 48px;
-  background: var(--raised);
-  display: grid;
-  place-items: center;
-  border-radius: 10px;
-  color: var(--text);
-  margin-top: 4px;
-}
-.plugin-art svg {
-  width: 24px;
-  height: 24px;
-  stroke-width: 1.25;
-}
-.plugin-category {
-  font-size: 10px;
-  color: var(--muted);
-  margin-bottom: 6px;
-  grid-column: 2;
-}
-.plugin-card h2 {
-  font-size: 18px;
-  letter-spacing: -0.4px;
-  margin-bottom: 10px;
-  grid-column: 2;
-}
-.plugin-card > p {
-  font-size: 13px;
-  color: var(--secondary);
-  max-width: 580px;
-  grid-column: 2;
-}
-.plugin-permission {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 10px;
-  color: var(--muted);
-  margin-top: 16px;
-  grid-column: 2;
-}
-.plugin-permission svg {
-  width: 12px;
-  height: 12px;
-}
-.plugin-card > .button {
-  grid-column: 3;
-  grid-row: 2/4;
-  align-self: center;
-  min-width: 112px;
-}
+
 .connected-accounts-link {
   background: var(--surface);
 }
@@ -1664,33 +1599,7 @@
   .project-context > a {
     grid-column: 1;
   }
-  .plugin-card {
-    grid-template-columns: 40px 1fr;
-    gap: 0 16px;
-    padding: 24px 0;
-  }
-  .plugin-art {
-    width: 36px;
-    height: 36px;
-    border-radius: 8px;
-  }
-  .plugin-art svg {
-    width: 20px;
-    height: 20px;
-  }
-  .plugin-card h2 {
-    font-size: 17px;
-  }
-  .plugin-card > p {
-    font-size: 12px;
-  }
-  .plugin-card > .button {
-    grid-column: 2;
-    grid-row: auto;
-    justify-self: start;
-    margin-top: 20px;
-    min-width: 112px;
-  }
+
   .plugin-permission {
     font-size: 9px;
     line-height: 1.6;

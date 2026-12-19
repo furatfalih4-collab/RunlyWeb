@@ -136,6 +136,17 @@ try {
   const clouds = page.locator('.cloud-layer');
   const drift = () =>
     clouds.evaluateAll((nodes) => nodes.map((el) => getComputedStyle(el).transform));
+  // The footer check above scrolled the sky out of view. Verify both the idle and live states.
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  await page.waitForFunction(
+    () => document.querySelector('.sky').getBoundingClientRect().bottom < 0,
+  );
+  await page.waitForTimeout(160);
+  const pausedSky = await drift();
+  await page.waitForTimeout(300);
+  assert.deepEqual(await drift(), pausedSky, 'Offscreen clouds pause');
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.waitForFunction(() => window.scrollY === 0);
   const early = await drift();
   await page.waitForTimeout(650);
   const later = await drift();
@@ -388,7 +399,7 @@ try {
   await mobilePanel('Help');
   assert.equal(
     await page.locator('.support-page textarea').evaluate((el) => getComputedStyle(el).resize),
-    'vertical',
+    'none',
   );
   await page.locator('.support-page textarea').fill('How do I change my name?');
   await checkButton(button('Submit request'));
@@ -462,6 +473,11 @@ try {
   await product.hover();
   const productMenu = page.locator('.sky-menu');
   await productMenu.waitFor();
+  assert.equal(
+    await productMenu.locator('[data-preview="true"]').count(),
+    0,
+    'No example is selected on open',
+  );
   const triggerBox = await product.boundingBox();
   const menuBox = await productMenu.boundingBox();
   const pointerX = triggerBox.x + triggerBox.width / 2;
@@ -476,7 +492,7 @@ try {
   await page.waitForURL('/product/automations');
   assert.match(
     await page.getByLabel('Try this brief').inputValue(),
-    /Turn a weekly sales spreadsheet/,
+    /Make a tool that turns my opening hours/,
   );
   await page.goBack();
   for (const width of [761, 768, 820, 910, 1031, 1101, 1190, 1231]) {

@@ -1,3 +1,4 @@
+import { filmSchema, studioSchema, budgetSchema } from './postgres-schema.js';
 import { DatabaseSync } from 'node:sqlite';
 import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
@@ -40,6 +41,9 @@ export function openSqlite() {
   CREATE TABLE IF NOT EXISTS project_intents(user_id TEXT REFERENCES users(id),request_id TEXT,project_id TEXT REFERENCES projects(id) ON DELETE CASCADE,job_id TEXT,run_error TEXT,PRIMARY KEY(user_id,request_id));
   CREATE INDEX IF NOT EXISTS jobs_queue ON jobs(status,created_at);
   CREATE INDEX IF NOT EXISTS messages_project ON messages(project_id,created_at);`);
+  db.exec(budgetSchema);
+  db.exec(studioSchema);
+  db.exec(filmSchema);
   // Additive, idempotent migrations preserve every existing project, message, and run.
   function column(table: string, name: string, definition: string) {
     if (!(db.prepare(`PRAGMA table_info(${table})`).all() as any[]).some((c) => c.name === name))

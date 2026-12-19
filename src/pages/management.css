@@ -78,11 +78,6 @@
   flex-direction: row;
   font-size: 14px;
 }
-.admin-switch input[type='checkbox'] {
-  width: 16px;
-  height: 16px;
-  accent-color: var(--text);
-}
 @media (max-width: 600px) {
   .admin-list li > div:first-child {
     flex-basis: 100%;
@@ -271,4 +266,84 @@
 .operations-page select[aria-label='Filter workflows'] {
   width: auto;
   margin-bottom: 14px;
+}
+
+.runly-app .admin-list .audit-row {
+  display: block;
+  border: 0;
+  padding: 0;
+  background: none;
+  margin: 4px 0;
+}
+.audit-row details {
+  border-radius: 14px;
+  overflow: clip;
+}
+.audit-row summary {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  list-style: none;
+  cursor: pointer;
+  transition: background-color var(--quick);
+}
+.audit-row summary::-webkit-details-marker {
+  display: none;
+}
+.audit-row details[open],
+.audit-row summary:hover {
+  background: var(--hover);
+}
+.audit-row .audit-icon {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 12px;
+  background: var(--raised);
+  color: var(--secondary);
+}
+.audit-row summary svg {
+  width: 16px;
+  height: 16px;
+  transition: rotate 0.2s var(--settle);
+}
+.audit-row details[open] summary > svg {
+  rotate: 180deg;
+}
+.audit-row summary small {
+  margin: 2px 0 0;
+  overflow-wrap: anywhere;
+}
+.audit-row dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 8px 16px;
+  padding: 12px 16px;
+  font-size: 13px;
+  animation: soft-open 0.2s var(--settle);
+}
+.audit-row dt {
+  color: var(--muted);
+}
+.audit-row dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 640px) {
+  .audit-row summary {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 4px 10px;
+    padding: 12px 8px;
+  }
+  .audit-row time {
+    grid-column: 2;
+  }
+  .audit-row summary > svg {
+    grid-row: 1;
+    grid-column: 3;
+  }
 }

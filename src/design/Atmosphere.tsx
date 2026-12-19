@@ -35,15 +35,15 @@ export function useSurfaceMotion(path: string, reduced: boolean) {
         );
         if (!panel) return false;
         const groups = panel.querySelectorAll(
-          ':scope > header,:scope > nav,:scope > section,:scope > .workbench,:scope > .new-chat-center > *, :scope > .hub-list, :scope > .project-rows',
+          ':scope > header, :scope > nav, :scope > section, :scope > .workbench, :scope > .new-chat-center > *, :scope > .hub-list, :scope > .project-rows, :scope > .page-heading, :scope > .studio-create, :scope > .hub-toolbar, :scope > .settings-layout .account-section:nth-child(-n+3)',
         );
         if (groups.length)
           motion = gsap.from(groups, {
-            y: 5,
-            opacity: 0.92,
-            duration: 0.26,
+            y: 9,
+            opacity: 0.5,
+            duration: 0.38,
             ease: 'power3.out',
-            stagger: { amount: 0.08 },
+            stagger: { amount: Math.min(0.14, groups.length * 0.035) },
             clearProps: 'transform,opacity',
           });
         return true;

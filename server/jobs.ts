@@ -1,3 +1,15 @@
+import type { VisualTarget } from '../shared/selection.js';
+import {
+  banana,
+  bananaHold,
+  klingPrice,
+  soulAccount,
+  submitGeneration,
+  generationOutput,
+  imageFormat,
+} from './generation.js';
+import { authorize, CENT, recordCost, reserve, settle } from './budget.js';
+import { imageCost, tokenCost, videoCost, videoMaximum } from './costs.js';
 import { policy, credential, fail as reject } from './policy.js';
 import OpenAI, { toFile } from 'openai';
 import RunwayML from '@runwayml/sdk';
@@ -12,6 +24,7 @@ import { analyticsContext, observe, track } from './telemetry.js';
 import { access } from './auth.js';
 export const mediaPath = resolve(process.env.MEDIA_PATH || './data/media');
 export type JobConfig = {
+  target?: VisualTarget;
   scopedFiles?: boolean;
   model?: string;
   chatId?: string;
@@ -21,6 +34,9 @@ export type JobConfig = {
   ratio?: 'landscape' | 'portrait' | 'square';
   referenceJobId?: string;
   duration?: number;
+  imageSize?: '1K' | '2K' | '4K';
+  videoQuality?: 'flash' | '720p' | '1080p' | '4k';
+  imageSource?: 'auto' | 'higgsfield';
 };
 export function enqueue(
   user: User,
@@ -53,14 +69,25 @@ function enqueueRun(
   if (rules.maintenance && user.role !== 'admin') reject('Maintenance in progress', 503);
   if (kind === 'agent' && !rules.builds) reject('Builds are paused', 403);
   if (['image', 'video'].includes(kind) && !rules.media) reject('Media generation is paused', 403);
-  if (kind === 'image' && !credential('OPENAI_API_KEY'))
+  const soul = kind === 'image' && config.imageSource === 'higgsfield';
+  const google = kind === 'image' && !soul && !!credential('GEMINI_API_KEY');
+  const fal = kind === 'video' && !!credential('FAL_KEY');
+  if (soul) {
+    soulAccount(user.id);
+    if (config.referenceJobId) reject('Soul Standard accepts text only', 400);
+  }
+  if (fal && config.referenceJobId && config.videoQuality === 'flash')
+    reject('Choose standard Kling for an image reference', 400);
+  if (fal && config.referenceJobId && !config.videoQuality)
+    config = { ...config, videoQuality: '720p' };
+  if (kind === 'image' && !google && !soul && !credential('OPENAI_API_KEY'))
     throw Object.assign(
       new Error('Image generation is temporarily unavailable. Your work is saved'),
       {
         status: 503,
       },
     );
-  if (kind === 'video' && !process.env.RUNWAYML_API_SECRET)
+  if (kind === 'video' && !fal && !process.env.RUNWAYML_API_SECRET)
     throw Object.assign(
       new Error('Video generation is temporarily unavailable. Your work is saved'),
       {
@@ -68,7 +95,9 @@ function enqueueRun(
       },
     );
   const model =
-    kind === 'chat' || kind === 'agent' ? selectModel(config.model, kind, user.plan) : undefined;
+    kind === 'chat' || kind === 'agent'
+      ? selectModel(config.model, kind, user.plan, prompt, user.credits)
+      : undefined;
   if (config.allowExecution && !process.env.E2B_API_KEY)
     throw Object.assign(new Error('Command execution is temporarily unavailable'), {
       status: 503,
@@ -117,28 +146,6 @@ function enqueueRun(
   }
   config = { ...config, scopedFiles: !!config.chatId, chatId };
   const job = transaction(() => {
-    const dayStart = Date.now() - 86400000;
-    const daily = one(
-      'SELECT COALESCE(SUM(reserved),0) total FROM jobs WHERE created_at>?',
-      dayStart,
-    )!;
-    const account = one('SELECT suspended,daily_limit FROM users WHERE id=?', user.id)!;
-    if (account.suspended) reject('Account suspended', 403);
-    if (
-      account.daily_limit !== null &&
-      one(
-        'SELECT COALESCE(SUM(reserved),0) n FROM jobs WHERE user_id=? AND created_at>?',
-        user.id,
-        dayStart,
-      )!.n +
-        operationCredits[kind] >
-        account.daily_limit
-    )
-      reject('Your rolling 24-hour credit limit has been reached', 429);
-    if (daily.total + operationCredits[kind] > rules.dailyLimit)
-      throw Object.assign(new Error('The workspace daily generation limit has been reached'), {
-        status: 429,
-      });
     if (
       one(
         "SELECT id FROM jobs WHERE chat_id=? AND status IN ('queued','running','waiting')",
@@ -165,21 +172,33 @@ function enqueueRun(
       )!.n >= 3
     )
       throw Object.assign(new Error('Wait for one of your active runs to finish'), { status: 429 });
-    const cost = operationCredits[kind];
-    const deducted = run(
-      'UPDATE users SET credits=credits-? WHERE id=? AND credits>=?',
-      cost,
-      user.id,
-      cost,
-    );
-    if (!deducted.changes)
-      throw Object.assign(
-        new Error('This run exceeds your available allowance. Check Usage & billing.'),
-        { status: 402 },
-      );
     const jobId = id();
+    if (model) tokenCost(model, 1, 1);
+    const estimate =
+      kind === 'image'
+        ? soul
+          ? 0
+          : google
+            ? bananaHold(config, prompt)
+            : imageCost(config)
+        : kind === 'video'
+          ? fal
+            ? klingPrice(config)
+            : videoMaximum()
+          : operationCredits[kind] * CENT;
+    const cost = reserve(user.id, jobId, kind, estimate, !!model);
     const now = Date.now();
-    const provider = model?.provider || (kind === 'image' ? 'openai' : 'runway');
+    const provider =
+      model?.provider ||
+      (soul
+        ? 'higgsfield'
+        : google
+          ? 'google'
+          : fal
+            ? 'fal'
+            : kind === 'image'
+              ? 'openai'
+              : 'runway');
     run(
       'INSERT INTO jobs(id,project_id,user_id,kind,status,prompt,config,provider_id,reserved,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)',
       jobId,
@@ -205,21 +224,14 @@ function enqueueRun(
       Number(analyticsContext.getStore() === true),
       jobId,
     );
-    run(
-      "UPDATE chats SET updated_at=?,draft=CASE WHEN trim(draft)=? THEN '' ELSE draft END WHERE id=?",
-      now,
-      prompt.trim(),
-      chatId,
-    );
-    run(
-      'INSERT INTO ledger VALUES(?,?,?,?,?,?)',
-      id(),
-      user.id,
-      -cost,
-      'Run reservation',
-      jobId,
-      now,
-    );
+    if (!config.target)
+      run(
+        "UPDATE chats SET updated_at=?,draft=CASE WHEN trim(draft)=? THEN '' ELSE draft END WHERE id=?",
+        now,
+        prompt.trim(),
+        chatId,
+      );
+    else run('UPDATE chats SET updated_at=? WHERE id=?', now, chatId);
     if (kind === 'chat' || kind === 'agent')
       run(
         'INSERT INTO messages(id,project_id,role,content,created_at,chat_id) VALUES(?,?,?,?,?,?)',
@@ -245,35 +257,30 @@ function enqueueRun(
 const controllers = new Map<string, AbortController>();
 export function cancelJob(job: any) {
   if (job.status === 'queued') {
-    transaction(() => {
-      run('UPDATE jobs SET status=?,updated_at=? WHERE id=?', 'cancelled', Date.now(), job.id);
-      refund(job);
+    const cancelled = transaction(() => {
+      if (
+        !run(
+          "UPDATE jobs SET status=?,updated_at=? WHERE id=? AND status='queued'",
+          'cancelled',
+          Date.now(),
+          job.id,
+        ).changes
+      )
+        return false;
+      settle(job.id);
+      return true;
     });
+    if (!cancelled) return;
     run('UPDATE jobs SET finished_at=? WHERE id=?', Date.now(), job.id);
     event(job.id, 'status', { status: 'cancelled' });
     return;
   }
-  if (job.kind === 'video')
+  if (job.kind === 'video' || job.provider_id === 'higgsfield')
     throw Object.assign(
-      new Error('Video generation has already been submitted. It will finish in the background'),
+      new Error('Generation has already been submitted. It will finish in the background'),
       { status: 409 },
     );
   controllers.get(job.id)?.abort();
-}
-function refund(job: any) {
-  const ref = job.id + ':refund';
-  if (!one('SELECT id FROM ledger WHERE reference=?', ref)) {
-    run('UPDATE users SET credits=credits+? WHERE id=?', job.reserved, job.user_id);
-    run(
-      'INSERT INTO ledger VALUES(?,?,?,?,?,?)',
-      id(),
-      job.user_id,
-      job.reserved,
-      'Run refunded',
-      ref,
-      Date.now(),
-    );
-  }
 }
 async function saveMedia(jobId: string, data: Buffer, ext: string) {
   await mkdir(mediaPath, { recursive: true });
@@ -282,6 +289,10 @@ async function saveMedia(jobId: string, data: Buffer, ext: string) {
 }
 async function imageJob(job: any, signal: AbortSignal) {
   const config = JSON.parse(job.config);
+  if (job.provider_id === 'google') {
+    const bytes = await banana(job, config, mediaPath, signal);
+    return saveMedia(job.id, bytes, imageFormat(bytes));
+  }
   const client = new OpenAI({
     apiKey: credential('OPENAI_API_KEY'),
     maxRetries: 0,
@@ -294,6 +305,8 @@ async function imageJob(job: any, signal: AbortSignal) {
         ? '1536x1024'
         : '1024x1024';
   const model = process.env.IMAGE_MODEL || 'gpt-image-2.6-flare';
+  const price = imageCost(config);
+  authorize(job.id, price);
   const result = config.referenceJobId
     ? await client.images.edit(
         {
@@ -315,24 +328,22 @@ async function imageJob(job: any, signal: AbortSignal) {
       );
   const base64 = result.data?.[0]?.b64_json;
   if (!base64) throw new Error('The provider returned no image');
-  run(
-    'INSERT INTO usage VALUES(?,?,?,?,?,?,?,?,?,?,?)',
-    id(),
-    job.user_id,
-    job.id,
-    'openai',
-    model,
-    0,
-    0,
-    job.reserved,
-    null,
-    'unpriced',
-    Date.now(),
-  );
+  recordCost(job.id, 'openai', model, price, 'configured image rate');
   return saveMedia(job.id, Buffer.from(base64, 'base64'), 'png');
 }
 async function submitVideo(job: any) {
   const config = JSON.parse(job.config);
+  if (['fal', 'higgsfield'].includes(job.provider_id)) {
+    const task = await submitGeneration(job, config, mediaPath);
+    run(
+      "UPDATE jobs SET provider_task=?,status='waiting',updated_at=? WHERE id=?",
+      task,
+      Date.now(),
+      job.id,
+    );
+    event(job.id, 'status', { status: 'waiting' });
+    return;
+  }
   const client = new RunwayML({
     apiKey: process.env.RUNWAYML_API_SECRET,
     maxRetries: 0,
@@ -344,6 +355,7 @@ async function submitVideo(job: any) {
     ratio: config.ratio === 'portrait' ? ('720:1280' as const) : ('1280:720' as const),
     duration: 5,
   };
+  authorize(job.id, videoMaximum());
   const task = config.referenceJobId
     ? await client.imageToVideo.create({
         ...args,
@@ -385,21 +397,7 @@ function complete(job: any, result: unknown) {
       Date.now(),
       job.id,
     );
-    if (job.kind === 'chat' || job.kind === 'agent')
-      run(
-        'INSERT INTO usage VALUES(?,?,?,?,?,?,?,?,?,?,?)',
-        id(),
-        job.user_id,
-        job.id,
-        job.provider_id,
-        'run credits',
-        0,
-        0,
-        job.reserved,
-        0,
-        'credits',
-        Date.now(),
-      );
+    settle(job.id);
   });
   run('UPDATE jobs SET finished_at=? WHERE id=?', Date.now(), job.id);
   event(job.id, 'status', { status: 'completed' });
@@ -413,8 +411,17 @@ function complete(job: any, result: unknown) {
     });
   }
 }
-async function pollVideo(job: any) {
+export async function pollVideo(job: any) {
+  if (!one("SELECT id FROM jobs WHERE id=? AND status='waiting'", job.id)) return;
   if (Date.now() - job.created_at > 86400000) {
+    if (!one('SELECT 1 FROM usage WHERE job_id=?', job.id))
+      recordCost(
+        job.id,
+        job.provider_id,
+        job.provider_id === 'runway' ? 'gen4.5' : job.kind,
+        null,
+        'provider timeout',
+      );
     fail(
       job,
       'Video processing has exceeded 24 hours. Ask an operator to reconcile this provider task before retrying',
@@ -422,6 +429,18 @@ async function pollVideo(job: any) {
     return;
   }
   try {
+    if (['fal', 'higgsfield'].includes(job.provider_id)) {
+      const url = await generationOutput(job);
+      run('UPDATE jobs SET updated_at=? WHERE id=?', Date.now(), job.id);
+      if (url === false) return fail(job, 'The provider could not complete generation.');
+      if (!url) return;
+      const bytes = await downloadOutput(url);
+      complete(
+        job,
+        await saveMedia(job.id, bytes, job.kind === 'image' ? imageFormat(bytes) : 'mp4'),
+      );
+      return;
+    }
     const client = new RunwayML({
       apiKey: process.env.RUNWAYML_API_SECRET,
       maxRetries: 0,
@@ -430,28 +449,28 @@ async function pollVideo(job: any) {
     const task = await client.tasks.retrieve(job.provider_task);
     run('UPDATE jobs SET updated_at=? WHERE id=?', Date.now(), job.id);
     if (task.status === 'SUCCEEDED') {
+      if (!one('SELECT 1 FROM usage WHERE job_id=?', job.id))
+        recordCost(
+          job.id,
+          'runway',
+          'gen4.5',
+          videoCost(task.cost.credits),
+          'reported provider credits',
+        );
       const output = task.output[0];
       if (!output) throw new Error('Video output is missing');
       const result = await saveMedia(job.id, await downloadOutput(output), 'mp4');
-      run(
-        'INSERT INTO usage VALUES(?,?,?,?,?,?,?,?,?,?,?)',
-        id(),
-        job.user_id,
-        job.id,
-        'runway',
-        'gen4.5',
-        0,
-        0,
-        job.reserved,
-        task.cost.credits * 0.01,
-        'provider credits at $0.01',
-        Date.now(),
-      );
       complete(job, result);
     } else if (task.status === 'FAILED' || task.status === 'CANCELLED') {
-      fail(job, 'The video provider could not complete this generation', true);
+      fail(job, 'The video provider could not complete this generation');
     }
   } catch (error) {
+    if (
+      ['fal', 'higgsfield'].includes(job.provider_id) &&
+      ([400, 401, 403, 404, 422].includes((error as any).status) ||
+        (error as Error).message.includes('Connect your Higgsfield'))
+    )
+      return fail(job, 'Check your generation account and request.');
     run(
       'UPDATE jobs SET error=?,updated_at=? WHERE id=?',
       providerError(error),
@@ -460,7 +479,7 @@ async function pollVideo(job: any) {
     );
   }
 }
-function fail(job: any, error: string, refundable = false) {
+function fail(job: any, error: string) {
   transaction(() => {
     run(
       'UPDATE jobs SET status=?,error=?,updated_at=? WHERE id=?',
@@ -469,7 +488,7 @@ function fail(job: any, error: string, refundable = false) {
       Date.now(),
       job.id,
     );
-    if (refundable) refund(job);
+    settle(job.id);
   });
   run('UPDATE jobs SET finished_at=? WHERE id=?', Date.now(), job.id);
   event(job.id, 'status', { status: 'failed', error });
@@ -505,7 +524,7 @@ export async function processNext() {
     access(job.project_id, job.user_id, true);
     await analyticsContext.run(!!job.analytics_opt_in, () =>
       observe(job, async () => {
-        if (job.kind === 'video') await submitVideo(job);
+        if (job.kind === 'video' || job.provider_id === 'higgsfield') await submitVideo(job);
         else
           complete(
             job,
@@ -516,17 +535,19 @@ export async function processNext() {
       }),
     );
   } catch (error) {
-    const status = (error as any)?.status;
     if (controller.signal.aborted) {
-      run(
-        'UPDATE jobs SET status=?,finished_at=?,updated_at=? WHERE id=?',
-        'cancelled',
-        Date.now(),
-        Date.now(),
-        job.id,
-      );
+      transaction(() => {
+        settle(job.id);
+        run(
+          'UPDATE jobs SET status=?,finished_at=?,updated_at=? WHERE id=?',
+          'cancelled',
+          Date.now(),
+          Date.now(),
+          job.id,
+        );
+      });
       event(job.id, 'status', { status: 'cancelled' });
-    } else fail(job, providerError(error), [400, 401, 403, 429].includes(status));
+    } else fail(job, providerError(error));
   } finally {
     clearTimeout(deadline);
     controllers.delete(job.id);

@@ -22,8 +22,6 @@ import {
   Clapperboard,
   LayoutTemplate,
   Search,
-  PanelLeftClose,
-  PanelLeftOpen,
   MessagesSquare,
   Blocks,
   Send,
@@ -43,7 +41,8 @@ import { policyVersion } from '../shared/access';
 
 import { api, post } from './api';
 import { readIntent, saveIntent, clearIntent } from './intake';
-import type { User } from '../shared/types';
+import { HistoryProvider, HistoryChat, ProjectSummary } from './design/HistoryMenu';
+import type { User, Project, ProjectChat } from '../shared/types';
 import { Loading, ErrorNotice, PasswordField } from './components';
 import {
   clearTelemetryIdentity,
@@ -60,11 +59,12 @@ import { Atmosphere, savedTheme, useSurfaceMotion } from './design/Atmosphere';
 import { PhoneBar } from './design/PhoneWorkspace';
 import { ProjectIcon } from './pages/ProjectIcon';
 import { useOption } from './pages/WaitlistSettings';
-import { pageTitles } from './pages/guideRoutes';
+import { knownPage, workspacePaths, pageTitles } from './pages/guideRoutes';
 import Waitlist from './pages/Waitlist';
 import './design/continuity.css';
 import './design/finish.css';
 import './design/refinement.css';
+import './design/controls.css';
 import type { Queue } from './pages/WaitlistRoster';
 const isGuest = !!document.querySelector('meta[name="runly-entry"][content="guest"]');
 const ProjectForm = lazy(() =>
@@ -80,6 +80,7 @@ const Feedback = lazy(() => import('./pages/Feedback'));
 const Settings = lazy(() => import('./pages/Account').then((m) => ({ default: m.Settings })));
 const Usage = lazy(() => import('./pages/Account').then((m) => ({ default: m.Usage })));
 const Admin = lazy(() => import('./pages/Operations'));
+const FilmEditor = lazy(() => import('./pages/FilmEditor'));
 const Studio = lazy(() => import('./pages/Library').then((m) => ({ default: m.Studio })));
 const Templates = lazy(() => import('./pages/Library').then((m) => ({ default: m.Templates })));
 type Context = {
@@ -89,6 +90,7 @@ type Context = {
   refresh: () => Promise<void>;
   notify: (message: string) => void;
   revision: number;
+  invalidateHistory: () => void;
 };
 const AppContext = createContext<Context>(null!);
 export const useApp = () => useContext(AppContext);
@@ -131,11 +133,26 @@ export function App() {
   }, []);
   const navigate = useNavigate(),
     location = useLocation();
-  const title = pageTitles.get(location.pathname);
+  const missing = !knownPage(location.pathname);
+  const title = missing ? 'Page not found' : pageTitles.get(location.pathname);
   const authRoute = ['/login', '/signup'].includes(location.pathname);
   const publicRoute = location.pathname === '/' || !!title;
   const refresh = useCallback(async () => {
-    const s = await api('/session');
+    let s = await api('/session');
+    const url = new URL(window.location.href);
+    if (
+      s.localMode &&
+      !s.waitlist &&
+      url.searchParams.get('local') === '1' &&
+      ['localhost', '127.0.0.1'].includes(url.hostname)
+    ) {
+      url.searchParams.delete('local');
+      window.history.replaceState(window.history.state, '', url);
+      if (!s.user) {
+        await post('/auth/local');
+        s = await api('/session');
+      }
+    }
     setWaitlist(s.waitlist);
     setWaiting(!!s.waiting);
     setLocalLogin(s.localMode);
@@ -317,7 +334,16 @@ export function App() {
       <Loading />
     );
   return (
-    <AppContext.Provider value={{ ...session, config, refresh, notify: setToast, revision }}>
+    <AppContext.Provider
+      value={{
+        ...session,
+        config,
+        refresh,
+        notify: setToast,
+        revision,
+        invalidateHistory: () => setRevision((n) => n + 1),
+      }}
+    >
       {publicRoute ? (
         <Waitlist
           key={location.pathname}
@@ -332,30 +358,22 @@ export function App() {
         <Shell>
           <Suspense fallback={<Loading />}>
             <Routes>
-              <Route path="/workspace" element={<Hub section="new" />} />
-              <Route path="/chats" element={<Hub section="chats" />} />
-              <Route path="/chats/:chatId/settings" element={<ChatSettings />} />
-              <Route path="/projects" element={<Projects />} />
-              <Route path="/project/:id" element={<Projects />} />
-              <Route path="/chat/:chatId" element={<Workspace />} />
-              <Route path="/plugins" element={<Hub section="plugins" />} />
-              <Route path="/connect" element={<Hub section="connect" />} />
-              <Route path="/automations" element={<Hub section="automations" />} />
-              <Route path="/feedback" element={<Feedback />} />
-              <Route path="/studio" element={<Studio />} />
-              <Route path="/templates" element={<Templates />} />
-              <Route path="/settings" element={<Settings />} />
-              <Route path="/usage" element={<Usage />} />
-              <Route path="/admin" element={<Admin />} />
-              <Route
-                path="*"
-                element={
-                  <div className="page">
-                    <h1>This page isn’t here</h1>
-                    <Link to="/workspace">Open your workspace</Link>
-                  </div>
-                }
-              />
+              <Route path={workspacePaths.home} element={<Hub section="new" />} />
+              <Route path={workspacePaths.chats} element={<Hub section="chats" />} />
+              <Route path={workspacePaths.chatSettings} element={<ChatSettings />} />
+              <Route path={workspacePaths.projects} element={<Projects />} />
+              <Route path={workspacePaths.project} element={<Projects />} />
+              <Route path={workspacePaths.chat} element={<Workspace />} />
+              <Route path={workspacePaths.plugins} element={<Hub section="plugins" />} />
+              <Route path={workspacePaths.connect} element={<Hub section="connect" />} />
+              <Route path={workspacePaths.automations} element={<Hub section="automations" />} />
+              <Route path={workspacePaths.feedback} element={<Feedback />} />
+              <Route path={workspacePaths.editor} element={<FilmEditor />} />
+              <Route path={workspacePaths.studio} element={<Studio />} />
+              <Route path={workspacePaths.templates} element={<Templates />} />
+              <Route path={workspacePaths.settings} element={<Settings />} />
+              <Route path={workspacePaths.usage} element={<Usage />} />
+              <Route path={workspacePaths.admin} element={<Admin />} />
             </Routes>
           </Suspense>
         </Shell>
@@ -379,14 +397,20 @@ function Shell({ children }: { children: ReactNode }) {
   const { user, revision, config, notify } = useApp(),
     location = useLocation(),
     navigate = useNavigate();
+  const [balance, showBalance] = useState<{
+    available: number;
+    remaining: number;
+    periodAllowance: number;
+    resetAt: number | null;
+  }>();
   const profileName =
     user.id === 'local' && user.name === 'Personal workspace' ? 'Account' : user.name;
   const [collapsed, setCollapsed] = useState(
       () => localStorage.getItem('runly-sidebar') === 'collapsed',
     ),
     [mobile, setMobile] = useState(false),
-    [chats, setChats] = useState<any[]>([]),
-    [projects, setProjects] = useState<any[]>([]),
+    [chats, setChats] = useState<ProjectChat[]>([]),
+    [projects, setProjects] = useState<Project[]>([]),
     [theme, setTheme] = useState(() => savedTheme());
   const reduceMotion = useOption('runly-reduce-motion', false);
   const plainBackground = useOption('runly-plain', false);
@@ -430,12 +454,16 @@ function Shell({ children }: { children: ReactNode }) {
     return () => media.removeEventListener('change', change);
   }, []);
   useEffect(() => {
-    Promise.all([api('/chats'), api('/projects')])
+    const controller = new AbortController();
+    const { signal } = controller;
+    Promise.all([api<ProjectChat[]>('/chats', { signal }), api<Project[]>('/projects', { signal })])
       .then(([c, p]) => {
+        if (signal.aborted) return;
         setChats(c);
         setProjects(p);
       })
       .catch(() => {});
+    return () => controller.abort();
   }, [revision, location.pathname]);
   useEffect(() => {
     function dismiss(event: Event) {
@@ -449,8 +477,12 @@ function Shell({ children }: { children: ReactNode }) {
               ? event.key === 'Escape'
               : !menu.contains(event.target as Node) ||
                 (event.target as Element).closest('a,button')
-          )
+          ) {
+            const restoreFocus =
+              event instanceof KeyboardEvent && menu.contains(document.activeElement);
             menu.open = false;
+            if (restoreFocus) menu.querySelector('summary')?.focus({ preventScroll: true });
+          }
         });
     }
     document.addEventListener('click', dismiss);
@@ -547,7 +579,7 @@ function Shell({ children }: { children: ReactNode }) {
             aria-expanded={false}
             onClick={collapse}
           >
-            <PanelLeftOpen />
+            <Menu />
           </button>
         </>
       )}
@@ -560,253 +592,281 @@ function Shell({ children }: { children: ReactNode }) {
           onClick={() => setMobile(false)}
         />
       )}
-      <aside
-        className="app-sidebar"
-        id="workspace-navigation"
-        aria-label="Workspace navigation"
-        inert={narrow ? !mobile : collapsed}
-      >
-        <div className="side-brand">
-          <Link className="side-new" to="/workspace" title="New chat">
-            <SquarePen />
-            <span>New chat</span>
-          </Link>
-          <div>
-            <button
-              ref={drawerToggle}
-              className="icon-button"
-              onClick={narrow ? () => setMobile(false) : collapse}
-              aria-label={sidebarAction}
-              aria-controls="workspace-navigation"
-              aria-expanded
-              title={narrow ? undefined : sidebarAction}
-            >
-              <PanelLeftClose />
-            </button>
-          </div>
-        </div>
-        <nav className="side-nav">
-          {[
-            [Search, 'Search', '/chats'],
-            [Blocks, 'Connectors', '/connect'],
-            [Puzzle, 'Plugins', '/plugins'],
-            [Workflow, 'Automations', '/automations'],
-          ].map(([Icon, label, path]: any) => (
-            <NavLink key={path} to={path} end>
-              <Icon />
-              <span>{label}</span>
-            </NavLink>
-          ))}
-        </nav>
-        <div className="side-history">
-          <div className="side-label folder-heading">
-            <Link to="/projects" aria-label="Manage projects">
-              Projects
+      <HistoryProvider projects={projects}>
+        <aside
+          className="app-sidebar"
+          id="workspace-navigation"
+          aria-label="Workspace navigation"
+          inert={narrow ? !mobile : collapsed}
+        >
+          <div className="side-brand">
+            <Link className="side-new" to="/workspace" title="New chat">
+              <SquarePen />
+              <span>New chat</span>
             </Link>
-            <button aria-label="New project" onClick={() => setCreating(true)}>
-              <Plus />
-            </button>
-          </div>
-          {!projects.length && (
-            <button className="side-empty" onClick={() => setCreating(true)}>
-              Create a project
-            </button>
-          )}
-          {projects.map((p) => (
-            <details
-              className="history-project"
-              key={p.id}
-              open={
-                created === p.id ||
-                location.pathname === '/project/' + p.id ||
-                chats.some((c) => c.project_id === p.id && location.pathname === '/chat/' + c.id) ||
-                undefined
-              }
-            >
-              <summary data-current={location.pathname === '/project/' + p.id}>
-                <ChevronRight className="folder-chevron" aria-hidden="true" />
-                <ProjectIcon name={p.icon} />
-                <span className="folder-name" title={p.name}>
-                  {p.name}
-                </span>
-                {p.role !== 'viewer' && (
-                  <button
-                    disabled={!!adding}
-                    aria-label={'New chat in ' + p.name}
-                    onClick={async (e) => {
-                      e.preventDefault();
-                      setAdding(p.id);
-                      try {
-                        const c = await post('/chats', { projectId: p.id });
-                        navigate('/chat/' + c.id);
-                      } catch (e) {
-                        notify((e as Error).message);
-                      } finally {
-                        setAdding('');
-                      }
-                    }}
-                  >
-                    <Plus />
-                  </button>
-                )}
-                <Link aria-label={'Manage ' + p.name} to={'/project/' + p.id}>
-                  <MoreHorizontal />
-                </Link>
-              </summary>
-              <div className="folder-chats">
-                {chats
-                  .filter((c) => c.project_id === p.id)
-                  .slice(0, 8)
-                  .map((c) => (
-                    <NavLink
-                      className="history-chat"
-                      to={'/chat/' + c.id}
-                      key={c.id}
-                      title={c.name}
-                    >
-                      {c.name}
-                    </NavLink>
-                  ))}
-              </div>
-            </details>
-          ))}
-          {chats.some((c) => c.is_workspace) && (
-            <div className="side-label recents-label">Recents</div>
-          )}
-          {chats
-            .filter((c) => c.is_workspace)
-            .slice(0, 30)
-            .map((c) => (
-              <NavLink className="history-chat" to={'/chat/' + c.id} key={c.id} title={c.name}>
-                {c.name}
-              </NavLink>
-            ))}
-        </div>
-        <div className="side-footer">
-          {user.role === 'admin' && (
-            <NavLink className="side-admin" to="/admin" title="Admin dashboard">
-              <ShieldCheck />
-              <span>Admin dashboard</span>
-            </NavLink>
-          )}
-          <button
-            className="side-feedback"
-            onClick={async () => {
-              const url = window.location.origin + '/';
-              try {
-                if (navigator.share) await navigator.share({ title: 'Runly', url });
-                else {
-                  await navigator.clipboard.writeText(url);
-                  notify('Waitlist link copied');
-                }
-              } catch (e) {
-                if ((e as Error).name !== 'AbortError')
-                  window.prompt('Copy this waitlist link', url);
-              }
-            }}
-          >
-            <Send />
-            <span>Share Runly</span>
-          </button>
-          <details className="profile-menu">
-            <summary aria-label={`Account menu for ${profileName}`}>
-              <div className="avatar" aria-hidden="true">
-                {user.avatar ? (
-                  <SkyAvatar avatar={user.avatar} />
-                ) : (
-                  profileName.charAt(0).toUpperCase()
-                )}
-              </div>
-              <div>
-                <strong>{profileName}</strong>
-              </div>
-              <MoreHorizontal />
-            </summary>
-            <div className="profile-popover">
-              <div className="profile-email">{user.email}</div>
-              <Link to="/feedback">
-                <MessagesSquare />
-                Feedback
-              </Link>
-              <Link to="/docs">
-                <BookOpen />
-                Documentation
-              </Link>
-              <Link to="/help">
-                <CircleHelp />
-                Help center
-              </Link>
-              <Link to="/settings">
-                <Settings2 />
-                Settings
-              </Link>
-              <Link to="/pricing">
-                <CreditCard />
-                Pricing
-              </Link>
-              <Link to="/usage">
-                <CreditCard />
-                Usage & billing
-              </Link>
-              <Link to="/plugins">
-                <Puzzle />
-                Plugins
-              </Link>
-              <Link to="/studio">
-                <Clapperboard />
-                Creative studio
-              </Link>
-              <Link to="/templates">
-                <LayoutTemplate />
-                Starting points
-              </Link>
-              <button onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}>
-                {theme === 'dark' ? <Sun /> : <Moon />}
-                {theme === 'dark' ? 'Light appearance' : 'Dark appearance'}
-              </button>
-              <SignOut />
-            </div>
-          </details>
-        </div>
-      </aside>
-      <div className="app-main" inert={narrow && mobile}>
-        {narrow && phoneMain && <PhoneBar name={profileName} theme={theme} change={setTheme} />}
-        {!isChat && narrow && !phoneMain && (
-          <header className="app-topbar">
             <div>
               <button
-                className="icon-button mobile-menu"
-                aria-label="Open navigation"
+                ref={drawerToggle}
+                className="icon-button"
+                onClick={narrow ? () => setMobile(false) : collapse}
+                aria-label={sidebarAction}
                 aria-controls="workspace-navigation"
-                aria-expanded={mobile}
-                onClick={(e) => openNavigation(e.currentTarget)}
+                aria-expanded
+                title={narrow ? undefined : sidebarAction}
               >
                 <Menu />
               </button>
             </div>
-          </header>
-        )}
-        {config.announcement && (
-          <div role="status" className="announcement">
-            {config.announcement}
           </div>
-        )}
-        <main key={location.pathname} className="app-content">
-          {config.maintenance && user.role !== 'admin' ? (
-            <div className="hub-page">
-              <h1>Maintenance in progress</h1>
-              <p>Your work is saved. Refresh to check availability.</p>
-              <SignOut />
+          <nav className="side-nav">
+            {[
+              [Search, 'Search', '/chats'],
+              [Blocks, 'Connectors', '/connect'],
+              [Puzzle, 'Plugins', '/plugins'],
+              [Workflow, 'Automations', '/automations'],
+              [Clapperboard, 'Video editor', '/editor?view=projects'],
+            ].map(([Icon, label, path]: any) => (
+              <NavLink key={path} to={path} end>
+                <Icon />
+                <span>{label}</span>
+              </NavLink>
+            ))}
+          </nav>
+          <div className="side-history">
+            <div className="side-label folder-heading">
+              <Link to="/projects" aria-label="Manage projects">
+                Projects
+              </Link>
+              <button aria-label="New project" onClick={() => setCreating(true)}>
+                <Plus />
+              </button>
             </div>
-          ) : (
-            <AppearanceContext.Provider
-              value={{ theme, setTheme, reduceMotion, plainBackground, skyMotion }}
+            {!projects.length && (
+              <button className="side-empty" onClick={() => setCreating(true)}>
+                Create a project
+              </button>
+            )}
+            {projects.map((p) => (
+              <details
+                className="history-project"
+                key={p.id}
+                open={
+                  created === p.id ||
+                  location.pathname === '/project/' + p.id ||
+                  chats.some(
+                    (c) => c.project_id === p.id && location.pathname === '/chat/' + c.id,
+                  ) ||
+                  undefined
+                }
+              >
+                <ProjectSummary project={p} current={location.pathname === '/project/' + p.id}>
+                  <ChevronRight className="folder-chevron" aria-hidden="true" />
+                  <ProjectIcon name={p.icon} />
+                  <span className="folder-name" title={p.name}>
+                    {p.name}
+                  </span>
+                  {p.role !== 'viewer' && (
+                    <button
+                      disabled={!!adding}
+                      aria-label={'New chat in ' + p.name}
+                      onClick={async (e) => {
+                        e.preventDefault();
+                        setAdding(p.id);
+                        try {
+                          const c = await post('/chats', { projectId: p.id });
+                          navigate('/chat/' + c.id);
+                        } catch (e) {
+                          notify((e as Error).message);
+                        } finally {
+                          setAdding('');
+                        }
+                      }}
+                    >
+                      <Plus />
+                    </button>
+                  )}
+                </ProjectSummary>
+                <div className="folder-chats">
+                  {chats
+                    .filter((c) => c.project_id === p.id)
+                    .slice(0, 8)
+                    .map((c) => (
+                      <HistoryChat key={c.id} chat={c} />
+                    ))}
+                </div>
+              </details>
+            ))}
+            {chats.some((c) => c.is_workspace) && (
+              <div className="side-label recents-label">Recents</div>
+            )}
+            {chats
+              .filter((c) => c.is_workspace)
+              .slice(0, 30)
+              .map((c) => (
+                <HistoryChat key={c.id} chat={c} />
+              ))}
+          </div>
+          <div className="side-footer">
+            {user.role === 'admin' && (
+              <NavLink className="side-admin" to="/admin" title="Admin dashboard">
+                <ShieldCheck />
+                <span>Admin dashboard</span>
+              </NavLink>
+            )}
+            <button
+              className="side-feedback"
+              onClick={async () => {
+                const url = window.location.origin + '/';
+                try {
+                  if (navigator.share) await navigator.share({ title: 'Runly', url });
+                  else {
+                    await navigator.clipboard.writeText(url);
+                    notify('Waitlist link copied');
+                  }
+                } catch (e) {
+                  if ((e as Error).name !== 'AbortError')
+                    window.prompt('Copy this waitlist link', url);
+                }
+              }}
             >
-              {children}
-            </AppearanceContext.Provider>
+              <Send />
+              <span>Share Runly</span>
+            </button>
+            <details
+              className="profile-menu"
+              onToggle={(e) => {
+                if (e.currentTarget.open)
+                  void api('/usage')
+                    .then(showBalance)
+                    .catch(() => showBalance(undefined));
+              }}
+            >
+              <summary aria-label={`Account menu for ${profileName}`}>
+                <div className="avatar" aria-hidden="true">
+                  {user.avatar ? (
+                    <SkyAvatar avatar={user.avatar} />
+                  ) : (
+                    profileName.charAt(0).toUpperCase()
+                  )}
+                </div>
+                <div>
+                  <strong>{profileName}</strong>
+                </div>
+                <MoreHorizontal />
+              </summary>
+              <div className="profile-popover">
+                <div className="profile-email">{user.email}</div>
+                {balance && (
+                  <Link className="account-balance" to="/usage">
+                    <strong>
+                      {balance.available.toLocaleString('en-US', {
+                        style: 'currency',
+                        currency: 'USD',
+                      })}{' '}
+                      available
+                    </strong>
+                    {balance.periodAllowance > 0 && (
+                      <progress
+                        value={balance.remaining}
+                        max={balance.periodAllowance / 100}
+                        aria-label="Monthly balance"
+                      />
+                    )}
+                    <small>
+                      {balance.resetAt
+                        ? 'Resets ' +
+                          new Date(balance.resetAt).toLocaleDateString(undefined, {
+                            month: 'short',
+                            day: 'numeric',
+                          })
+                        : 'View spending'}
+                    </small>
+                  </Link>
+                )}
+                <Link to="/feedback">
+                  <MessagesSquare />
+                  Feedback
+                </Link>
+                <Link to="/docs">
+                  <BookOpen />
+                  Documentation
+                </Link>
+                <Link to="/help">
+                  <CircleHelp />
+                  Help center
+                </Link>
+                <Link to="/settings">
+                  <Settings2 />
+                  Settings
+                </Link>
+                <Link to="/pricing">
+                  <CreditCard />
+                  Pricing
+                </Link>
+                <Link to="/usage">
+                  <CreditCard />
+                  Usage & billing
+                </Link>
+                <Link to="/plugins">
+                  <Puzzle />
+                  Plugins
+                </Link>
+                <Link to="/studio">
+                  <Clapperboard />
+                  Creative studio
+                </Link>
+                <Link to="/templates">
+                  <LayoutTemplate />
+                  Starting points
+                </Link>
+                <button onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}>
+                  {theme === 'dark' ? <Sun /> : <Moon />}
+                  {theme === 'dark' ? 'Light appearance' : 'Dark appearance'}
+                </button>
+                <SignOut />
+              </div>
+            </details>
+          </div>
+        </aside>
+        <div className="app-main" inert={narrow && mobile}>
+          {narrow && phoneMain && <PhoneBar name={profileName} theme={theme} change={setTheme} />}
+          {!isChat && narrow && !phoneMain && (
+            <header className="app-topbar">
+              <div>
+                <button
+                  className="icon-button mobile-menu"
+                  aria-label="Open navigation"
+                  aria-controls="workspace-navigation"
+                  aria-expanded={mobile}
+                  onClick={(e) => openNavigation(e.currentTarget)}
+                >
+                  <Menu />
+                </button>
+              </div>
+            </header>
           )}
-        </main>
-      </div>
+          {config.announcement && (
+            <div role="status" className="announcement">
+              {config.announcement}
+            </div>
+          )}
+          <main key={location.pathname} className="app-content">
+            {config.maintenance && user.role !== 'admin' ? (
+              <div className="hub-page">
+                <h1>Maintenance in progress</h1>
+                <p>Your work is saved. Refresh to check availability.</p>
+                <SignOut />
+              </div>
+            ) : (
+              <AppearanceContext.Provider
+                value={{ theme, setTheme, reduceMotion, plainBackground, skyMotion }}
+              >
+                {children}
+              </AppearanceContext.Provider>
+            )}
+          </main>
+        </div>
+      </HistoryProvider>
     </div>
   );
 }

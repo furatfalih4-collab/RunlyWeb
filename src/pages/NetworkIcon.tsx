@@ -1,4 +1,7 @@
+import { Triangle, Aperture } from 'lucide-react';
 const marks: Record<string, React.ReactNode> = {
+  drive: <Triangle />,
+  higgsfield: <Aperture />,
   instagram: (
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden>
       <rect x="3" y="3" width="18" height="18" rx="5" />

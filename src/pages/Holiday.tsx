@@ -27,10 +27,33 @@ function Ornaments() {
     </div>
   );
 }
+
+export function christmasSeason(date = new Date()) {
+  return date.getMonth() === 11 && date.getDate() <= 25;
+}
+
+export function ChristmasSnow() {
+  if (!christmasSeason()) return null;
+  return (
+    <div aria-hidden className="christmas-snow">
+      {Array.from({ length: 18 }, (_, i) => (
+        <i
+          key={i}
+          style={{
+            left: ((i * 37) % 99) + '%',
+            width: 2 + (i % 4) + 'px',
+            animationDelay: -((i * 9.7) % 17) + 's',
+            animationDuration: 14 + (i % 7) * 1.7 + 's',
+          }}
+        />
+      ))}
+    </div>
+  );
+}
 export function HolidayBar({ open }: { open: () => void }) {
   const [now, setNow] = useState(() => Date.now());
   const date = new Date(now);
-  const active = date.getMonth() === 11 && date.getDate() <= 25;
+  const active = christmasSeason(date);
   useEffect(() => {
     if (!active) return;
     let id: number;

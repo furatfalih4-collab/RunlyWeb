@@ -154,3 +154,26 @@ test('local passwords cannot unlock hosted admin access', async () => {
   await agent.post('/api/waitlist/admin-access').send({ code: 'test' }).expect(403);
   delete process.env.RUNLY_ADMIN_EMAILS;
 });
+
+test('an admin without a queue entry can opt in, go private and keep admin access', async () => {
+  const owner = request.agent(app),
+    member = request.agent(app);
+  const { body } = await owner.post('/api/auth/register').send(account('OwnerProfile')).expect(201);
+  await member.post('/api/auth/register').send(account('ProfileReader')).expect(201);
+  run("UPDATE users SET role='admin' WHERE id=?", body.id);
+  run('DELETE FROM waitlist WHERE user_id=?', body.id);
+  await owner.post('/api/waitlist/visibility').send({ visible: false }).expect(200);
+  assert.equal((await owner.get('/api/waitlist')).body.position, null);
+  await owner.post('/api/waitlist/visibility').send({ visible: true }).expect(200);
+  const position = (await owner.get('/api/waitlist')).body.position;
+  const profile = async () =>
+    (await member.get('/api/waitlist')).body.members.find(
+      (r: { position: number }) => r.position === position,
+    );
+  assert.equal((await profile()).name, 'OwnerProfile');
+  assert.equal((await profile()).email, undefined);
+  assert.equal((await owner.get('/api/config')).body.waitlistVisible, 1);
+  await owner.post('/api/waitlist/visibility').send({ visible: false }).expect(200);
+  assert.notEqual((await profile()).name, 'OwnerProfile');
+  await owner.get('/api/admin/operations').expect(200);
+});

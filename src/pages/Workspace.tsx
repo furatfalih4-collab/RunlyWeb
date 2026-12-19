@@ -1,3 +1,9 @@
+import { VideoPreview, VideoActions } from '../design/VideoPreview';
+import { isPicture, preparePicture, Picture } from '../design/Picture';
+import { VisualComment } from './VisualComment';
+import type { VisualTarget } from '../../shared/selection';
+import { useStudioSplit } from './StudioSplit';
+import './preview.css';
 import { detectMode } from '../../shared/intent';
 import { Field } from '../design/Field';
 import { Choice, modes } from '../design/Choice';
@@ -6,8 +12,10 @@ import { HistoryMessage, useChatScroll, useDraft } from './ChatHistory';
 import { PreviewTools, PreviewTips } from './PreviewTools';
 import { Dictation, Prompt, ModelChoice } from '../Composer';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useLocation, useParams, Link } from 'react-router-dom';
+import { useHistoryMenu } from '../design/HistoryMenu';
+import { useLocation, useNavigate, useParams, Link } from 'react-router-dom';
 import {
+  House,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
@@ -21,6 +29,8 @@ import {
   Save,
   Square,
   Settings2,
+  Pencil,
+  Trash2,
   Users,
   X,
   Image as ImageIcon,
@@ -44,7 +54,9 @@ function Conversation({ chatId }: { chatId?: string }) {
   const [id, setProjectId] = useState('');
   const [chat, setChat] = useState<any>(null);
   const location = useLocation();
-  const { config, refresh, notify } = useApp();
+  const { config, refresh, notify, user } = useApp();
+  const { open, change } = useHistoryMenu();
+  const navigate = useNavigate();
   const [project, setProject] = useState<Project | null>(null);
   const [files, setFiles] = useState<ProjectFile[]>([]);
   const [messages, setMessages] = useState<Message[]>([]);
@@ -54,6 +66,10 @@ function Conversation({ chatId }: { chatId?: string }) {
   const [busy, setBusy] = useState(false);
   const [allowExecution, setAllowExecution] = useState(false);
   const [mode, setMode] = useState('agent');
+  const [imageSize, setSize] = useState('1K'),
+    [imageSource, setSource] = useState('auto'),
+    [quality, setQuality] = useState('flash'),
+    [duration, setDuration] = useState('5');
   const [ratio, setRatio] = useState('landscape');
   const [reference, setReference] = useState('');
   const [events, setEvents] = useState<RunEvent[]>([]);
@@ -63,6 +79,23 @@ function Conversation({ chatId }: { chatId?: string }) {
   const [device, setDevice] = useState('desktop'),
     [previewVersion, setPreviewVersion] = useState(0),
     [panelOpen, setShowPreview] = useState(false);
+  const split = useStudioSplit(studio, panelOpen, chatId);
+  const frame = useRef<HTMLIFrameElement>(null);
+  useEffect(() => {
+    function page(e: MessageEvent) {
+      if (
+        !frame.current ||
+        e.source !== frame.current.contentWindow ||
+        e.origin !== 'null' ||
+        e.data?.type !== 'runly:page'
+      )
+        return;
+      if (files.some((file) => file.path === e.data.path && /\.html$/i.test(file.path)))
+        setPreviewPath(e.data.path);
+    }
+    window.addEventListener('message', page);
+    return () => window.removeEventListener('message', page);
+  }, [files]);
   const [selected, setSelected] = useState('');
   const [draft, setDraft] = useState('');
   const [saving, setSaving] = useState(false);
@@ -106,7 +139,10 @@ function Conversation({ chatId }: { chatId?: string }) {
     [chatId],
   );
   useEffect(() => {
+    setReference('');
     setProject(null);
+    setPreviewPath('');
+    setTab('preview');
     setEvents([]);
     setSelected('');
     setDraft('');
@@ -128,7 +164,8 @@ function Conversation({ chatId }: { chatId?: string }) {
         setShowPreview(
           j.some((job) => activeStates.includes(job.status))
             ? j.some((job) => job.kind === 'agent') && matchMedia('(min-width:1014px)').matches
-            : (f.length > 0 && matchMedia('(min-width:761px)').matches) ||
+            : (f.some((file) => !/\.(png|jpe?g|webp)$/i.test(file.path)) &&
+                matchMedia('(min-width:761px)').matches) ||
                 ['image', 'video'].includes(c.kind),
         );
         setPrompt(c.draft || location.state?.draft || '');
@@ -142,6 +179,31 @@ function Conversation({ chatId }: { chatId?: string }) {
       });
     return () => initial.abort();
   }, [load]);
+
+  // Update metadata without remounting the editor or replacing a draft in progress.
+  useEffect(() => {
+    if (!change) return;
+    const { item, deleted } = change;
+    if ('project_id' in item) {
+      if (item.id !== chatId || deleted) return;
+      setChat((current: typeof chat) => ({ ...current, ...item }));
+      if (item.project_id !== id) {
+        const controller = new AbortController();
+        api<Project>('/projects/' + item.project_id, { signal: controller.signal })
+          .then((p) => {
+            setProjectId(p.id);
+            setProject(p);
+          })
+          .catch((e) => {
+            if (!controller.signal.aborted) setError(e.message);
+          });
+        return () => controller.abort();
+      }
+    } else if (item.id === id) {
+      if (deleted) navigate('/workspace', { replace: true });
+      else setProject(item);
+    }
+  }, [change, chatId, id, navigate]);
 
   const active = jobs.find((j) => activeStates.includes(j.status));
   const [liveText, setLiveText] = useState('');
@@ -220,11 +282,19 @@ function Conversation({ chatId }: { chatId?: string }) {
   const successful = jobs.filter(
     (j) => j.status === 'completed' && ['image', 'video'].includes(j.kind),
   );
+  const textFiles = files.filter((f) => !/\.(png|jpe?g|webp)$/i.test(f.path));
+  const legacyPictures = files.filter(
+    (f) => !textFiles.includes(f) && !successful.some((j) => j.prompt === 'Reference: ' + f.path),
+  );
   const writable = project?.role !== 'viewer' && !project?.archived && !chat?.archived;
   const dirty = !!selected && files.find((f) => f.path === selected)?.content !== draft;
-  async function submit() {
-    if (!writable || !prompt.trim() || busy || active) return;
+  async function submit(comment?: { note: string; target: VisualTarget }) {
+    if (!writable || !(comment?.note || prompt).trim() || busy || active) {
+      if (comment) throw new Error('Finish the current run before requesting edits.');
+      return;
+    }
     if (dirty) {
+      if (comment) throw new Error('Save your file before requesting edits.');
       setError('Save your file before sending another message.');
       setTab('code');
       setShowPreview(true);
@@ -235,30 +305,44 @@ function Conversation({ chatId }: { chatId?: string }) {
     setError('');
     try {
       await drafts.flush();
-      const kind = media
-        ? mediaKind
-        : mode === 'auto'
-          ? detectMode(prompt, files.length > 0)
-          : mode;
+      const kind = comment
+        ? 'agent'
+        : media
+          ? mediaKind
+          : mode === 'auto'
+            ? detectMode(prompt, files.length > 0)
+            : mode;
       await post('/chats/' + chatId + '/jobs', {
         kind,
-        prompt,
-        config: {
-          model,
-          allowExecution: mode === 'agent' && allowExecution,
-          ratio,
-          ...(reference ? { referenceJobId: reference } : {}),
-        },
+        prompt: comment?.note || prompt,
+        config: comment
+          ? { model, target: comment.target, allowExecution: false }
+          : {
+              model,
+              allowExecution: mode === 'agent' && allowExecution,
+              ratio,
+              imageSize,
+              imageSource,
+              videoQuality: reference && quality === 'flash' ? '720p' : quality,
+              duration: Number(duration),
+              ...(reference &&
+              (kind === 'image' || kind === 'video') &&
+              !(kind === 'image' && imageSource === 'higgsfield')
+                ? { referenceJobId: reference }
+                : {}),
+            },
       });
       if (kind === 'agent') {
         setTab('preview');
-        setShowPreview((studio.current?.clientWidth ?? 0) > 760);
+        if (!comment) setShowPreview((studio.current?.clientWidth ?? 0) > 760);
       }
-      setPrompt('');
+      if (!comment) setPrompt('');
+      else notify('Editing the selected element');
 
-      await load();
+      await load().catch((e) => setError(e.message));
       void refresh().catch((e) => setError(e.message));
     } catch (e) {
+      if (comment) throw e;
       setError((e as Error).message);
     } finally {
       setBusy(false);
@@ -306,6 +390,7 @@ function Conversation({ chatId }: { chatId?: string }) {
     ) : (
       <Loading />
     );
+  const menuChat = { ...chat, project_role: project.role };
   const pages = files.filter((f) => /\.html$/i.test(f.path));
   const htmlFile =
     pages.find((f) => f.path === previewPath) ??
@@ -318,6 +403,12 @@ function Conversation({ chatId }: { chatId?: string }) {
   return (
     <div
       ref={studio}
+      data-expanded={showPreview && split.wide}
+      style={
+        {
+          '--chat-size': split.custom ? split.ratio + '%' : 'max(382px, 34%)',
+        } as React.CSSProperties
+      }
       className={
         'workspace' +
         (!showPreview ? ' chat-focused' : '') +
@@ -326,6 +417,10 @@ function Conversation({ chatId }: { chatId?: string }) {
     >
       <header className="project-header">
         <div className="conversation-toolbar">
+          <Link to="/workspace" className="studio-home-link">
+            <House />
+            Home
+          </Link>
           <button
             className="icon-button mobile-menu"
             aria-label="Open navigation"
@@ -340,44 +435,23 @@ function Conversation({ chatId }: { chatId?: string }) {
           >
             <X />
           </Link>
-          <div className="conversation-title">
-            {!chat?.is_workspace && chat?.name === project.name ? (
-              <h1>
-                <Link className="project-chat-parent matching-project" to={'/project/' + id}>
-                  {project.name}
-                </Link>
-              </h1>
-            ) : (
-              <>
-                {!chat?.is_workspace && (
-                  <Link className="project-chat-parent" to={'/project/' + id}>
-                    {project.name}
-                  </Link>
-                )}
-                <h1>{chat?.name || project.name}</h1>
-              </>
-            )}
+          <div className="conversation-title" onContextMenu={(e) => open(e, menuChat)}>
+            <h1>{chat?.name || project.name}</h1>
           </div>
           <details className="workspace-menu">
             <summary
               className="icon-button"
+              onContextMenu={(e) => open(e, menuChat)}
               aria-label="Conversation options"
               title="Conversation options"
             >
               <span className="mobile-only mobile-chat-title">
-                {!chat?.is_workspace && chat?.name !== project.name && (
-                  <small>{project.name}</small>
-                )}
                 <strong>{chat?.name || project.name}</strong>
               </span>
               <ChevronDown />
             </summary>
             <div>
-              {!chat?.is_workspace && (
-                <Link className="mobile-only" to={'/project/' + id}>
-                  Open project
-                </Link>
-              )}{' '}
+              {!chat?.is_workspace && <Link to={'/project/' + id}>Open project</Link>}{' '}
               {jobs.length > 0 && !media && (
                 <button
                   className="mobile-only"
@@ -414,21 +488,31 @@ function Conversation({ chatId }: { chatId?: string }) {
                   Project knowledge
                 </Link>
               )}
-              {project.role !== 'viewer' && (
+              {!chat.is_workspace && project.role !== 'viewer' && (
                 <Link
-                  to={
-                    chat?.is_workspace
-                      ? '/chats/' + chatId + '/settings'
-                      : '/project/' + id + '?view=settings'
-                  }
+                  to={'/project/' + id + '?view=settings'}
                   onClick={(event) => {
                     if (dirty && !window.confirm('Discard unsaved edits to this file?'))
                       event.preventDefault();
                   }}
                 >
                   <Settings2 />
-                  {chat?.is_workspace ? 'Conversation settings' : 'Project settings'}
+                  Project settings
                 </Link>
+              )}
+              {project.role !== 'viewer' && (
+                <>
+                  <button onClick={(e) => open(e, menuChat, 'rename')}>
+                    <Pencil />
+                    Rename chat
+                  </button>
+                  {(project.role === 'owner' || chat.owner_id === user.id) && (
+                    <button className="delete-chat" onClick={(e) => open(e, menuChat, 'delete')}>
+                      <Trash2 />
+                      Delete chat
+                    </button>
+                  )}
+                </>
               )}
             </div>
           </details>
@@ -469,6 +553,8 @@ function Conversation({ chatId }: { chatId?: string }) {
         </div>
         {showPreview && (
           <PreviewTools
+            expanded={split.wide}
+            expand={split.toggle}
             tab={tab}
             change={(next) => {
               if (next === 'code' && htmlFile && tab === 'preview' && !dirty) chooseFile(htmlFile);
@@ -509,9 +595,7 @@ function Conversation({ chatId }: { chatId?: string }) {
             )}
             {media && (
               <div className="project-intro media-intro">
-                <h2>
-                  {mediaKind === 'image' ? 'Find the right frame.' : 'A scene, in five seconds.'}
-                </h2>
+                <h2>{mediaKind === 'image' ? 'Find the right frame.' : 'Direct your scene.'}</h2>
                 <p>
                   {mediaKind === 'image'
                     ? 'Write a specific direction. Completed images can be used as references for edits and further generations.'
@@ -525,54 +609,108 @@ function Conversation({ chatId }: { chatId?: string }) {
                     {mediaKind === 'image' && <option value="square">Square</option>}
                   </Select>
                 </label>
-                <label className="field-label">
-                  Reference image
-                  <Select label="Reference image" value={reference} onChange={setReference}>
-                    <option value="">No reference</option>
-                    {successful
-                      .filter((j) => j.kind === 'image')
-                      .map((j, i) => (
-                        <option key={j.id} value={j.id}>
-                          Image {successful.length - i}
+                {mediaKind === 'image' && config.higgsfield && (
+                  <label className="field-label">
+                    Image service
+                    <Select label="Image service" value={imageSource} onChange={setSource}>
+                      <option value="auto">{config.banana ? 'Nano Banana 2.1' : 'Runly'}</option>
+                      <option value="higgsfield">Soul Standard · your account</option>
+                    </Select>
+                  </label>
+                )}
+                {mediaKind === 'image' && config.banana && imageSource === 'auto' && (
+                  <label className="field-label">
+                    Image size
+                    <Select label="Image size" value={imageSize} onChange={setSize}>
+                      {['1K', '2K', '4K'].map((size) => (
+                        <option key={size} value={size}>
+                          {size}
                         </option>
                       ))}
-                  </Select>
-                </label>
-                <label className="button small upload-reference">
-                  Upload a reference
-                  <input
-                    type="file"
-                    accept="image/png"
-                    onChange={async (e) => {
-                      const file = e.target.files?.[0];
-                      if (!file) return;
-                      if (file.size > 2000000) {
-                        setError('Choose a PNG image smaller than 2 MB');
-                        return;
-                      }
-                      try {
-                        const bytes = new Uint8Array(await file.arrayBuffer());
-                        let binary = '';
-                        for (const byte of bytes) binary += String.fromCharCode(byte);
-                        const result = await post('/projects/' + id + '/reference', {
-                          chatId,
-                          name: file.name,
-                          base64: btoa(binary),
-                        });
-                        await load();
-                        setReference(result.id);
-                        notify('Reference image uploaded');
-                      } catch (e) {
-                        setError((e as Error).message);
-                      }
-                    }}
-                  />
-                </label>
-                <p className="field-note">
-                  {reference
-                    ? 'The selected image will guide this generation.'
-                    : 'Generate an image in this project to use it as a reference.'}
-                </p>
+                    </Select>
+                  </label>
+                )}
+                {mediaKind === 'video' && config.kling && (
+                  <>
+                    <label className="field-label">
+                      Kling 4.0
+                      <Select
+                        label="Kling quality"
+                        value={reference && quality === 'flash' ? '720p' : quality}
+                        onChange={setQuality}
+                      >
+                        {!reference && <option value="flash">Flash · 720p</option>}
+                        <option value="720p">Standard · 720p</option>
+                        <option value="1080p">Standard · 1080p</option>
+                        <option value="4k">Standard · 4K</option>
+                      </Select>
+                    </label>
+                    <label className="field-label">
+                      Duration
+                      <Select label="Duration" value={duration} onChange={setDuration}>
+                        {['3', '5', '10'].map((t) => (
+                          <option key={t} value={t}>
+                            {t} seconds
+                          </option>
+                        ))}
+                      </Select>
+                    </label>
+                  </>
+                )}
+                {mediaKind === 'image' && imageSource === 'higgsfield' ? (
+                  <p>720p · Charged to your personal Higgsfield account. Text prompts only.</p>
+                ) : (
+                  <>
+                    <label className="field-label">
+                      Reference image
+                      <Select label="Reference image" value={reference} onChange={setReference}>
+                        <option value="">No reference</option>
+                        {successful
+                          .filter((j) => j.kind === 'image')
+                          .map((j, i) => (
+                            <option key={j.id} value={j.id}>
+                              Image {successful.length - i}
+                            </option>
+                          ))}
+                      </Select>
+                    </label>
+                    <label className="button small upload-reference">
+                      Upload a reference
+                      <input
+                        type="file"
+                        accept="image/png"
+                        onChange={async (e) => {
+                          const file = e.target.files?.[0];
+                          if (!file) return;
+                          if (file.size > 2000000) {
+                            setError('Choose a PNG image smaller than 2 MB');
+                            return;
+                          }
+                          try {
+                            const bytes = new Uint8Array(await file.arrayBuffer());
+                            let binary = '';
+                            for (const byte of bytes) binary += String.fromCharCode(byte);
+                            const result = await post('/projects/' + id + '/reference', {
+                              chatId,
+                              name: file.name,
+                              base64: btoa(binary),
+                            });
+                            await load();
+                            setReference(result.id);
+                            notify('Reference image uploaded');
+                          } catch (e) {
+                            setError((e as Error).message);
+                          }
+                        }}
+                      />
+                    </label>
+                    <p className="field-note">
+                      {reference
+                        ? 'The selected image will guide this generation.'
+                        : 'Generate an image in this project to use it as a reference.'}
+                    </p>
+                  </>
+                )}
               </div>
             )}
             {messages.map((m) => (
@@ -604,7 +742,23 @@ function Conversation({ chatId }: { chatId?: string }) {
             {!active && jobs[0]?.status === 'failed' && (
               <ErrorNotice message={jobs[0].error || 'The last run could not finish'} />
             )}
-            {!active && !media && files.length > 0 && (
+            {!media &&
+              legacyPictures.map((file) => {
+                const valid = /^data:image\/(png|webp|jpeg);base64,[a-z0-9+/]+=*$/i.test(
+                  file.content,
+                );
+                return valid ? (
+                  <figure className="inline-output" key={file.path}>
+                    <Picture src={file.content} alt={file.path} />
+                  </figure>
+                ) : (
+                  <p className="field-note" key={file.path}>
+                    The old uploader saved {file.path} as text. Attach the original picture again
+                    with + to see it here.
+                  </p>
+                );
+              })}
+            {!active && !media && textFiles.length > 0 && (
               <div className="build-result">
                 <button
                   className="build-name"
@@ -614,9 +768,9 @@ function Conversation({ chatId }: { chatId?: string }) {
                   }}
                 >
                   <FileText />
-                  <strong>{htmlFile?.path || files[0].path}</strong>
+                  <strong>{htmlFile?.path || textFiles[0].path}</strong>
                   <span>
-                    {files.length} {files.length === 1 ? 'file' : 'files'}
+                    {textFiles.length} {textFiles.length === 1 ? 'file' : 'files'}
                   </span>
                 </button>
                 <div>
@@ -648,15 +802,21 @@ function Conversation({ chatId }: { chatId?: string }) {
               successful.map((j) => (
                 <figure className="inline-output" key={j.id}>
                   {j.kind === 'image' ? (
-                    <img src={'/api/media/' + j.id} alt={j.prompt} />
+                    <>
+                      <Picture src={'/api/media/' + j.id} alt={j.prompt} />
+                      <figcaption className="video-links">
+                        <a href={'/api/media/' + j.id} download>
+                          <Download />
+                          Download image
+                        </a>
+                      </figcaption>
+                    </>
                   ) : (
-                    <video controls src={'/api/media/' + j.id} />
+                    <>
+                      <VideoPreview src={'/api/media/' + j.id} />
+                      <VideoActions id={j.id} />
+                    </>
                   )}
-                  <figcaption>
-                    <a href={'/api/media/' + j.id} download>
-                      Download {j.kind}
-                    </a>
-                  </figcaption>
                 </figure>
               ))}
             {media && jobs.length > 0 && <Activity key={chatId} jobs={jobs} liveEvents={events} />}
@@ -687,17 +847,29 @@ function Conversation({ chatId }: { chatId?: string }) {
             />
             <div className="run-controls">
               <div>
-                <label className="text-attachment icon-button" title="Attach a text file">
+                <label
+                  className="text-attachment icon-button"
+                  title="Attach a picture or text file"
+                >
                   <Plus />
                   <input
                     type="file"
                     disabled={!writable || !!active}
-                    aria-label="Attach project text file"
-                    accept=".txt,.md,.csv,.json,.html,.css,.js,.ts,.tsx,.jsx,.py,.sql"
+                    aria-label="Attach project text file or picture"
+                    accept="image/png,image/jpeg,image/webp,.txt,.md,.csv,.json,.html,.css,.js,.ts,.tsx,.jsx,.py,.sql"
                     onChange={async (e) => {
                       const f = e.target.files?.[0];
+                      e.target.value = '';
                       if (!f) return;
                       try {
+                        if (isPicture(f)) {
+                          const upload = await preparePicture(f);
+                          const image = await upload(id, chatId);
+                          await load();
+                          setReference(image.id);
+                          notify('Picture added to conversation');
+                          return;
+                        }
                         if (f.size > 200000) throw new Error('Choose a text file under 200 KB');
                         if (files.some((file) => file.path === f.name))
                           throw new Error(
@@ -716,7 +888,6 @@ function Conversation({ chatId }: { chatId?: string }) {
                       } catch (e) {
                         setError((e as Error).message);
                       }
-                      e.target.value = '';
                     }}
                   />
                 </label>
@@ -780,6 +951,7 @@ function Conversation({ chatId }: { chatId?: string }) {
             )}
           </div>
         </section>
+        {showPreview && split.handle}
         {showPreview && (
           <section className="artifact-panel">
             {media ? (
@@ -788,7 +960,10 @@ function Conversation({ chatId }: { chatId?: string }) {
                   successful.map((j) => (
                     <article className="generation" key={j.id}>
                       {j.kind === 'video' ? (
-                        <video controls src={'/api/media/' + j.id} preload="metadata" />
+                        <>
+                          <VideoPreview src={'/api/media/' + j.id} />
+                          <VideoActions id={j.id} download={false} />
+                        </>
                       ) : (
                         <img src={'/api/media/' + j.id} alt={j.prompt} />
                       )}
@@ -799,7 +974,9 @@ function Conversation({ chatId }: { chatId?: string }) {
                           <a
                             className="text-button"
                             href={'/api/media/' + j.id}
-                            download={'runly-' + j.id + (j.kind === 'video' ? '.mp4' : '.png')}
+                            download={
+                              'runly-' + j.id + '.' + JSON.parse(j.result || '{}').extension
+                            }
                           >
                             <Download />
                             Download
@@ -828,7 +1005,7 @@ function Conversation({ chatId }: { chatId?: string }) {
                                   await post('/chats/' + chatId + '/jobs', {
                                     kind: 'video',
                                     prompt,
-                                    config: { ratio, referenceJobId: j.id, chatId },
+                                    config: { ratio, imageSize, referenceJobId: j.id, chatId },
                                   });
                                   await load();
                                 } catch (e) {
@@ -870,17 +1047,38 @@ function Conversation({ chatId }: { chatId?: string }) {
                     </div>
                   ))}
               </div>
-            ) : tab === 'preview' ? (
-              <div className={'preview-panel device-' + device}>
+            ) : null}
+            {!media && (
+              <div hidden={tab !== 'preview'} className={'preview-panel device-' + device}>
                 {htmlFile ? (
                   <>
                     <iframe
-                      key={previewUrl + '#' + htmlFile.updated_at + '-' + previewVersion}
+                      key={
+                        previewUrl +
+                        '#' +
+                        Math.max(...files.map((f) => f.updated_at)) +
+                        '-' +
+                        previewVersion
+                      }
+                      ref={frame}
                       title="Project preview"
                       onLoad={(e) => (e.currentTarget.dataset.loaded = 'yes')}
                       sandbox="allow-scripts allow-forms"
-                      src={previewUrl + '&v=' + htmlFile.updated_at}
+                      src={previewUrl + '&inspect=1&v=' + htmlFile.updated_at}
                     />
+                    {tab === 'preview' && writable && (
+                      <VisualComment
+                        key={JSON.stringify([
+                          previewUrl,
+                          previewVersion,
+                          Math.max(...files.map((f) => f.updated_at)),
+                        ])}
+                        file={htmlFile}
+                        frame={frame}
+                        busy={busy || !!active}
+                        send={(note, target) => submit({ note, target })}
+                      />
+                    )}
                   </>
                 ) : files.some((f) => f.path.endsWith('.md')) ? (
                   <div className="document-preview markdown">
@@ -889,10 +1087,11 @@ function Conversation({ chatId }: { chatId?: string }) {
                     </ReactMarkdown>
                   </div>
                 ) : (
-                  <PreviewTips />
+                  <PreviewTips building={!!active} />
                 )}
               </div>
-            ) : tab === 'files' ? (
+            )}
+            {media || tab === 'preview' ? null : tab === 'files' ? (
               <FileLibrary
                 chatId={chatId!}
                 files={files}

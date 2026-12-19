@@ -278,39 +278,6 @@
 .night .night-card input[type='checkbox']:not(:checked) {
   border-color: var(--muted);
 }
-.night .sky-setting input[type='checkbox'] {
-  width: 42px;
-  height: 25px;
-  flex-basis: 42px;
-  border-radius: 18px;
-  background: var(--line);
-  border: none;
-  display: block;
-  position: relative;
-}
-.night .sky-setting input[type='checkbox']:before {
-  width: 21px;
-  height: 21px;
-  position: absolute;
-  left: 2px;
-  top: 2px;
-  border: none;
-  border-radius: 50%;
-  background: var(--surface);
-  box-shadow: 0 1px 3px #0003;
-  transform: none;
-}
-.night .sky-setting input[type='checkbox']:checked {
-  background: #08080a;
-  box-shadow: inset 0 0 0 1px #ffffff66;
-}
-.night .sky-setting input[type='checkbox']:checked:before {
-  background: white;
-  transform: translateX(17px);
-}
-.night .sky-setting input[type='checkbox']:disabled {
-  opacity: 0.5;
-}
 .night .member-card .queue-list li[aria-current] {
   background: var(--raised);
 }

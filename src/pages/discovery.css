@@ -101,7 +101,6 @@
   font-weight: 560;
   text-wrap: balance;
 }
-.story,
 .explainer .capabilities {
   display: grid;
   grid-template-columns: 1fr 2fr;
@@ -133,13 +132,126 @@
   font-weight: 400;
 }
 .example-stage {
-  min-height: 400px;
+  min-height: 420px;
+  width: min(100%, 920px);
+  margin: 0 auto clamp(36px, 4vw, 64px);
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
   display: grid;
   grid-template-columns: 2fr 3fr;
   gap: 14px;
-  border-radius: 32px;
-  background: linear-gradient(125deg, #71a5ea, #c2dbfa);
-  padding: 20px;
+  border-radius: 22px;
+  background: linear-gradient(#609eea, #b5daf9);
+  padding: clamp(18px, 4vw, 54px);
+}
+.example-stage::before {
+  content: '';
+  position: absolute;
+  inset: 0 -8%;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    url('/landing/cumulus-0.webp') left 110%/52% auto no-repeat,
+    url('/landing/cumulus-1.webp') right -24%/40% auto no-repeat;
+}
+[data-theme='dark'] .example-stage {
+  background: #0b192e;
+}
+[data-theme='dark'] .example-stage::before {
+  background: url('/landing/starlight.svg') center/cover;
+}
+[data-plain='true'] .example-stage::before {
+  display: none;
+}
+.night .walk {
+  max-width: 1110px;
+}
+.walk h2 {
+  text-align: center;
+}
+.story nav {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 20px;
+  align-items: start;
+}
+.night .story nav button {
+  position: relative;
+}
+.night .story nav button::before {
+  content: '';
+  position: absolute;
+  inset: -1px 0 auto;
+  height: 2px;
+  background: var(--focus);
+  transform-origin: left;
+  scale: 0 1;
+  transition: scale 0.36s var(--settle);
+}
+.night .story nav button[aria-pressed='true']::before {
+  scale: 1;
+}
+.night .story nav button:hover {
+  opacity: 1;
+}
+@media (min-width: 801px) {
+  .night .story .example-stage aside {
+    align-self: center;
+    min-height: 234px;
+    padding: 24px;
+    background: #ffffffed;
+    box-shadow: 0 12px 24px #082d5c14;
+  }
+  .night .story .example-stage aside button {
+    color: white;
+    background: #141c2a;
+  }
+  .night .example-stage aside p {
+    font-size: 17px;
+  }
+}
+@media (max-width: 980px) {
+  .story nav {
+    grid-template-columns: 1fr 1fr;
+    gap: 8px 16px;
+  }
+}
+@media (max-width: 520px) {
+  .story nav {
+    grid-template-columns: 1fr;
+  }
+  .night .story nav button:not([aria-pressed='true']) small {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) {
+    .night[data-reduce='false'] .walk .example-stage {
+      animation: demo-arrive linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 75%;
+    }
+    .night[data-reduce='false'][data-still='false'] .example-stage::before {
+      animation: demo-drift linear both;
+      animation-timeline: view();
+      animation-range: entry 0% exit 100%;
+    }
+    @keyframes demo-arrive {
+      from {
+        scale: 0.955;
+        translate: 0 14px;
+      }
+    }
+    @keyframes demo-drift {
+      from {
+        translate: -5%;
+      }
+      to {
+        translate: 5%;
+      }
+    }
+  }
 }
 .example-stage aside,
 .pottery {
@@ -171,6 +283,19 @@
   width: 100%;
   margin: auto;
   box-shadow: 0 10px 28px #1d355424;
+}
+.night .example-stage small {
+  color: inherit;
+  opacity: 0.86;
+}
+.night[data-theme='dark'] .story .example-stage aside {
+  color: var(--text);
+  background: #19283eee;
+  box-shadow: inset 0 0 0 1px #fff2;
+}
+.night[data-theme='dark'] .story .example-stage aside button {
+  color: #101929;
+  background: white;
 }
 .pottery.stage-2 {
   max-width: 230px;
@@ -283,7 +408,6 @@
   .night.discovery .night-bar {
     width: 94%;
   }
-  .story,
   .explainer .capabilities,
   .guide-reader {
     grid-template-columns: 1fr;
@@ -314,7 +438,7 @@
     animation: unfold 0.22s ease-out;
   }
   @supports (animation-timeline: view()) {
-    .night[data-reduce='false'] .explainer > section {
+    .night[data-reduce='false'] .explainer > .capabilities {
       animation: settle-in linear both;
       animation-timeline: view();
       animation-range: entry 0% entry 25%;
@@ -447,7 +571,7 @@
   border-bottom: 0;
 }
 .night .support-page .help-panel textarea {
-  resize: vertical;
+  resize: none;
 }
 .support-page .policy-copy .help-links {
   display: grid;

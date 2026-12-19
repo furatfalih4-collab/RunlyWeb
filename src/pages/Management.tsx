@@ -1,3 +1,4 @@
+import { Activity, ChevronDown, Trash2, FolderArchive, UserRoundCog } from 'lucide-react';
 import { useState, useEffect } from 'react';
 import { api, post } from '../api';
 import { useApp } from '../App';
@@ -34,6 +35,78 @@ const flags = {
   builds: 'Allow software builds',
   media: 'Allow image and video generation',
 };
+const activityLabels: Record<string, string> = {
+  'chat.create': 'Chat created',
+  'chat.delete': 'Chat deleted',
+  'chat.move': 'Chat moved',
+  'project.create': 'Project created',
+  'project.start': 'Project started',
+  'project.delete': 'Project deleted',
+  'member.add': 'Member added',
+  'page.publish': 'Page published',
+  'page.unpublish': 'Page unpublished',
+  'admin.beta.approve': 'Beta access approved',
+  'admin.beta.revoke': 'Beta access revoked',
+  'admin.request.resolved': 'Request resolved',
+  'admin.unlock': 'Admin access unlocked',
+  'admin.unlock.denied': 'Admin access denied',
+  'admin.alert.acknowledge': 'Alert acknowledged',
+  'admin.sessions.revoke': 'Sessions revoked',
+  'account.connect': 'Account connected',
+  'account.disconnect': 'Account disconnected',
+  'auth.admin.verified': 'Administrator verified',
+  'auth.admin.revoked': 'Administrator access revoked',
+  'beta.enter': 'Entered the beta',
+};
+function activityLabel(action: string) {
+  const words = action
+    .replace(/[._-]+/g, ' ')
+    .replace(/([a-z])([A-Z])/g, '$1 $2')
+    .toLowerCase();
+  return activityLabels[action] ?? words.charAt(0).toUpperCase() + words.slice(1);
+}
+function AuditRow({ item }: { item: ManagementData['audit'][number] }) {
+  const Icon = item.action.includes('delete')
+    ? Trash2
+    : item.action.includes('archive')
+      ? FolderArchive
+      : item.action.includes('user')
+        ? UserRoundCog
+        : Activity;
+  const when = new Date(item.created_at);
+  return (
+    <li className="audit-row">
+      <details>
+        <summary>
+          <span className="audit-icon">
+            <Icon />
+          </span>
+          <span>
+            <strong>{activityLabel(item.action)}</strong>
+            <small>{item.actor}</small>
+          </span>
+          <time dateTime={when.toISOString()} title={when.toLocaleString()}>
+            {when.toLocaleString(undefined, {
+              month: 'short',
+              day: 'numeric',
+              hour: 'numeric',
+              minute: '2-digit',
+            })}
+          </time>
+          <ChevronDown />
+        </summary>
+        <dl>
+          <dt>Event</dt>
+          <dd>{item.action}</dd>
+          <dt>Resource</dt>
+          <dd>{item.resource || '—'}</dd>
+          <dt>Recorded</dt>
+          <dd>{when.toLocaleString()}</dd>
+        </dl>
+      </details>
+    </li>
+  );
+}
 export function Management({ section, grant }: { section: string; grant: (a: Account) => void }) {
   const { user, refresh, notify } = useApp();
   const [data, setData] = useState<ManagementData>(),
@@ -96,7 +169,7 @@ export function Management({ section, grant }: { section: string; grant: (a: Acc
               <div>
                 {u.suspended ? 'Suspended' : 'Active'} · {u.plan}
                 <small>
-                  {u.credits.toLocaleString()} credits · {u.daily_limit ?? 'Platform'} limit
+                  ${(u.credits / 100).toFixed(4)} available · {u.daily_limit ?? 'Platform'} limit
                 </small>
               </div>
               <button className="button small" onClick={() => edit(u)}>
@@ -130,18 +203,8 @@ export function Management({ section, grant }: { section: string; grant: (a: Acc
               </li>
             ))
         : data.audit
-            .filter((a) => matches(a.action, a.actor, a.resource))
-            .map((a) => (
-              <li key={a.id}>
-                <div>
-                  <strong>{a.action}</strong>
-                  <small>
-                    {a.actor} · {a.resource}
-                  </small>
-                </div>
-                <time>{new Date(a.created_at).toLocaleString()}</time>
-              </li>
-            ));
+            .filter((a) => matches(a.action, activityLabel(a.action), a.actor, a.resource))
+            .map((a) => <AuditRow key={a.id} item={a} />);
   return (
     <section className="admin-section">
       <h2>{section}</h2>
@@ -172,7 +235,7 @@ export function Management({ section, grant }: { section: string; grant: (a: Acc
             />
           </label>
           <label>
-            Platform credit limit per rolling 24 hours
+            Platform credit limit (100 credits = $1) per rolling 24 hours
             <input
               name="limit"
               type="number"
@@ -208,7 +271,7 @@ export function Management({ section, grant }: { section: string; grant: (a: Acc
       {account && (
         <Modal title={account.name} close={close}>
           <p>
-            {account.email} · {account.plan} · {account.credits} credits
+            {account.email} · {account.plan} · ${(account.credits / 100).toFixed(4)} available
           </p>
           {error && <ErrorNotice message={error} />}
           <form
@@ -224,7 +287,7 @@ export function Management({ section, grant }: { section: string; grant: (a: Acc
             }}
           >
             <label>
-              24-hour credit limit
+              24-hour credit limit (100 credits = $1)
               <input
                 name="limit"
                 type="number"

@@ -15,8 +15,6 @@
   min-height: 0;
   overflow: auto;
   overscroll-behavior: contain;
-  scrollbar-width: thin;
-  scrollbar-color: var(--line) transparent;
 }
 .runly-app .app-sidebar .side-footer {
   margin-top: auto;
@@ -288,12 +286,12 @@
   }
   @media (min-width: 761px) {
     :root .runly-app[data-reduce='false'] {
-      transition: grid-template-columns 0.22s var(--glide);
+      transition: grid-template-columns 0.3s var(--settle);
     }
     :root .runly-app[data-reduce='false'] .app-sidebar {
       transition:
-        transform 0.22s var(--glide),
-        visibility 0.22s;
+        transform 0.3s var(--settle),
+        visibility 0.3s;
     }
   }
 }
