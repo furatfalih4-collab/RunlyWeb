@@ -20,7 +20,6 @@ import {
   type Footage,
   type Draft,
 } from './filmLibrary';
-import { templates, type Look } from '../../shared/filmLooks';
 import { clipFrames } from '../../shared/edit';
 import {
   Clapperboard,
@@ -38,7 +37,7 @@ import { traceEdit, layout, type Cursor } from './editCursor';
 import { FilmTimeline, timecode } from './FilmTimeline';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useApp } from '../App';
-import { Mark, Modal } from '../components';
+import { Modal } from '../components';
 import { Dictation } from '../Composer';
 import { Choice } from '../design/Choice';
 import {
@@ -84,6 +83,9 @@ import { api, post } from '../api';
 import { ErrorNotice } from '../components';
 import {
   applyEdit,
+  filmStyle,
+  mediaClips,
+  timelineSchema,
   directEdits,
   initial,
   edits,
@@ -185,6 +187,28 @@ function Cut({ voiceSrc, sources, timeline: t }: Composition) {
           </AbsoluteFill>
         </AbsoluteFill>
       </AbsoluteFill>
+      {(t.videoLayers ?? []).map((layer, i) => (
+        <Sequence key={i} from={layer.at} durationInFrames={layer.end - layer.start}>
+          <div
+            style={{
+              position: 'absolute',
+              width: '34%',
+              height: '34%',
+              background: 'black',
+              [layer.corner % 2 ? 'left' : 'right']: '4%',
+              [layer.corner >= 2 ? 'top' : 'bottom']: '4%',
+            }}
+          >
+            <Html5Video
+              src={sources[layer.source]}
+              trimBefore={layer.start}
+              muted
+              pauseWhenBuffering
+              style={{ width: '100%', height: '100%', objectFit: 'contain' }}
+            />
+          </div>
+        </Sequence>
+      ))}
       {voiceSrc && t.voice && (
         <Sequence from={t.voice.start}>
           <Html5Audio src={voiceSrc} volume={t.voice.gain} />
@@ -253,13 +277,21 @@ async function processFile(
   chat?: string,
 ) {
   validateMedia(t, library);
-  const files = library.filter((f) => t.clips.some((c) => c.source === f.source));
+  const files = library.filter((f) => mediaClips(t).some((c) => c.source === f.source));
   const clips = t.clips.map((c) => ({
     ...c,
     source: files.findIndex((f) => f.source === c.source),
   }));
   const json = new TextEncoder().encode(
-    JSON.stringify({ ...t, clips, sizes: files.map((f) => f.file.size) }),
+    JSON.stringify({
+      ...t,
+      clips,
+      videoLayers: t.videoLayers?.map((l) => ({
+        ...l,
+        source: files.findIndex((f) => f.source === l.source),
+      })),
+      sizes: files.map((f) => f.file.size),
+    }),
   );
   const header = new DataView(new ArrayBuffer(4));
   header.setUint32(0, json.length);
@@ -436,7 +468,6 @@ function Editor({ drive }: { drive: string }) {
   const links = useRef(new Set<string>());
   const input = useRef<HTMLInputElement>(null);
   const [ready, loaded] = useState(false),
-    [title, setTitle] = useState(''),
     [shot, selectShot] = useState(0);
   const [timeline, setTimeline] = useState<Timeline>(() => emptyDraft(initial(300))),
     [undo, setUndo] = useState<Timeline[]>([]);
@@ -484,7 +515,11 @@ function Editor({ drive }: { drive: string }) {
         setId(saved.recent[0].id);
         rename(saved.recent[0].name);
       }
-      let draft = saved.timeline ?? emptyDraft(initial(300));
+      let draft =
+        saved.timeline ??
+        (saved.recent[0] && !saved.recent[0].timeline.clips.length
+          ? saved.recent[0].timeline
+          : emptyDraft(initial(300)));
       setTimeline(draft);
       to(seconds(lengthOf(draft)));
       if (id && /^[\da-f-]{36}$/i.test(id)) {
@@ -669,7 +704,6 @@ function Editor({ drive }: { drive: string }) {
           bin(false);
           expand(false);
           if (e.op === 'shot') selectShot(e.index);
-          if (e.op === 'template') setTitle(e.title ?? '');
           if (e.op === 'caption') text(e.text);
           if (animate) await layout();
         }
@@ -770,6 +804,7 @@ function Editor({ drive }: { drive: string }) {
       let next: Timeline = {
         ...timeline,
         layers: timeline.layers.filter((_, i) => !ids.has('layer:' + i)),
+        videoLayers: timeline.videoLayers?.filter((_, i) => !ids.has('video-layer:' + i)),
         keys: timeline.keys.filter((k) => !ids.has('key:' + k.frame)),
         captions: timeline.captions.filter((_, i) => !ids.has('caption:' + i)),
         voice: ids.has('voice') ? undefined : timeline.voice,
@@ -865,6 +900,47 @@ function Editor({ drive }: { drive: string }) {
       requestAnimationFrame(() => player.current?.seekTo(a));
     } catch (e) {
       report((e as Error).message);
+    }
+  }
+  function addVideoLayer(item: Footage) {
+    if (!source || busy) return;
+    try {
+      const at = Math.min(total - 3, Math.max(0, player.current?.getCurrentFrame() ?? 0));
+      const layers = timeline.videoLayers ?? [];
+      const next = timelineSchema.parse({
+        ...timeline,
+        videoLayers: [
+          ...layers,
+          {
+            source: item.source,
+            start: 0,
+            end: Math.min(item.frames, total - at),
+            at,
+            corner: layers.length % 4,
+          },
+        ],
+      });
+      validateMedia(next, library);
+      change(next);
+      requestAnimationFrame(() => player.current?.seekTo(at));
+      setStatus('Video layer added at playhead');
+      report('');
+    } catch (e) {
+      report((e as Error).message);
+    }
+  }
+  function updateVideoLayer(
+    index: number,
+    fields: Partial<NonNullable<Timeline['videoLayers']>[number]>,
+  ) {
+    const videoLayers = (timeline.videoLayers ?? []).map((layer, i) =>
+      i === index ? { ...layer, ...fields } : layer,
+    );
+    const result = timelineSchema.safeParse({ ...timeline, videoLayers });
+    if (result.success) {
+      patch({ videoLayers });
+      player.current?.pause();
+      requestAnimationFrame(() => player.current?.seekTo(videoLayers[index].at));
     }
   }
   function drop(e: React.DragEvent, before?: number) {
@@ -1079,14 +1155,14 @@ function Editor({ drive }: { drive: string }) {
       report('Could not save your draft. Check storage space.');
     }
   }
-  async function resume(d?: Draft) {
+  async function resume(d?: Draft, preset?: { name: string; timeline: Timeline }) {
     if (d?.id === draftId) {
       showHome('');
       return;
     }
     if (
       d &&
-      d.timeline.clips.some(
+      mediaClips(d.timeline).some(
         (c) => !library.some((f) => f.source === c.source && d.ids[f.source] === f.id),
       )
     ) {
@@ -1096,17 +1172,23 @@ function Editor({ drive }: { drive: string }) {
     }
     if (busy) return;
     wait(true);
+    let created: Draft | undefined;
     try {
       await saveDraft();
+      if (preset) {
+        const draft = await store.save(preset.timeline, library, crypto.randomUUID(), preset.name);
+        created = draft;
+        list((old) => [draft, ...old.filter((item) => item.id !== draft.id)]);
+      }
     } catch {
       report('Could not save your current project. Check storage space.');
       return;
     } finally {
       wait(false);
     }
-    setId(d?.id ?? crypto.randomUUID());
-    rename(d?.name ?? 'Untitled');
-    commit(d?.timeline ?? emptyDraft(initial(300)));
+    setId(d?.id ?? created?.id ?? crypto.randomUUID());
+    rename(d?.name ?? preset?.name ?? 'Untitled');
+    commit(d?.timeline ?? preset?.timeline ?? emptyDraft(initial(300)));
     setUndo([]);
     setRedo([]);
     selectShot(0);
@@ -1421,7 +1503,7 @@ function Editor({ drive }: { drive: string }) {
             />
           ) : panel === 'Templates' && !source ? (
             <button className="browse-templates" onClick={() => browse('Templates')}>
-              Browse community templates
+              Browse video templates
             </button>
           ) : !library.length || (!source && panel !== 'Library') ? (
             <div className="film-drop">
@@ -1453,11 +1535,11 @@ function Editor({ drive }: { drive: string }) {
                 </button>
               </div>
               {library.map((item, i) => {
-                const count = timeline.clips.filter((c) => c.source === item.source).length;
+                const count = mediaClips(timeline).filter((c) => c.source === item.source).length;
                 const used = recent.some(
                   (d) =>
                     d.id !== draftId &&
-                    d.timeline.clips.some(
+                    mediaClips(d.timeline).some(
                       (c) => c.source === item.source && d.ids[item.source] === item.id,
                     ),
                 );
@@ -1493,6 +1575,15 @@ function Editor({ drive }: { drive: string }) {
                           {count ? 'On timeline' + (count > 1 ? ' x' + count : '') : 'Library only'}
                         </small>
                       </div>
+                      <button
+                        className="add-layer"
+                        disabled={busy || !source || (timeline.videoLayers?.length ?? 0) >= 12}
+                        title="Add picture-in-picture at playhead"
+                        aria-label={'Add ' + item.name + ' as video layer'}
+                        onClick={() => addVideoLayer(item)}
+                      >
+                        <Layers />
+                      </button>
                       <button
                         disabled={busy || !!count || used}
                         aria-label={'Remove ' + item.name + ' from library'}
@@ -1543,38 +1634,10 @@ function Editor({ drive }: { drive: string }) {
             </div>
           ) : panel === 'Templates' ? (
             <div className="film-looks">
+              <p>Choose a visual preset to start a separate video project.</p>
               <button className="browse-templates" onClick={() => browse('Templates')}>
-                Community templates
+                Browse video templates <ChevronRight />
               </button>
-              <label>
-                Opening title
-                <input
-                  value={title}
-                  maxLength={64}
-                  onChange={(e) => setTitle(e.target.value)}
-                  placeholder="Optional title"
-                />
-              </label>
-              {Object.entries(templates).map(([name, [format]]) => (
-                <button
-                  key={name}
-                  data-look={name}
-                  disabled={busy}
-                  onClick={() => perform({ op: 'template', name: name as Look, title })}
-                >
-                  <span className="look-cover">
-                    <video src={source!.src + '#t=0.1'} preload="metadata" muted playsInline />
-                    <b>{title.trim() || name}</b>
-                  </span>
-                  <span>
-                    {name} <small>{format}</small>
-                  </span>
-                </button>
-              ))}
-              <p>
-                Applies framing, motion, color and fades. Customize each setting or undo in one
-                step.
-              </p>
             </div>
           ) : panel === 'Shots' && selected ? (
             <fieldset disabled={busy} className="film-shots" data-edit="shot">
@@ -1748,6 +1811,98 @@ function Editor({ drive }: { drive: string }) {
                   ))}
                 </>
               )}
+              {panel === 'Layers' && !!timeline.videoLayers?.length && (
+                <section className="video-layer-controls">
+                  <h3>Video overlays</h3>
+                  {timeline.videoLayers.map((layer, i) => {
+                    const file = library.find((item) => item.source === layer.source);
+                    return (
+                      <article key={i}>
+                        <div className="video-layer-heading">
+                          <span title={file?.name}>
+                            V{i + 2} · {file?.name ?? 'Video'}
+                          </span>
+                          <button
+                            type="button"
+                            aria-label={'Remove video layer ' + (i + 1)}
+                            onClick={() =>
+                              patch({
+                                videoLayers: timeline.videoLayers?.filter(
+                                  (_, index) => index !== i,
+                                ),
+                              })
+                            }
+                          >
+                            <Trash2 />
+                          </button>
+                        </div>
+                        <label>
+                          Position
+                          <select
+                            value={layer.corner}
+                            onChange={(e) => updateVideoLayer(i, { corner: +e.target.value })}
+                          >
+                            {['Bottom right', 'Bottom left', 'Top right', 'Top left'].map(
+                              (label, corner) => (
+                                <option key={label} value={corner}>
+                                  {label}
+                                </option>
+                              ),
+                            )}
+                          </select>
+                        </label>
+                        <label>
+                          Start on timeline (s)
+                          <input
+                            type="number"
+                            min={0}
+                            max={seconds(total - (layer.end - layer.start))}
+                            step={1 / fps}
+                            value={seconds(layer.at)}
+                            onChange={(e) =>
+                              updateVideoLayer(i, {
+                                at: Math.max(
+                                  0,
+                                  Math.min(
+                                    total - (layer.end - layer.start),
+                                    Math.round(Number(e.target.value) * fps),
+                                  ),
+                                ),
+                              })
+                            }
+                          />
+                        </label>
+                        <label>
+                          Duration (s)
+                          <input
+                            type="number"
+                            min={0.1}
+                            max={seconds(
+                              Math.min((file?.frames ?? layer.end) - layer.start, total - layer.at),
+                            )}
+                            step={1 / fps}
+                            value={seconds(layer.end - layer.start)}
+                            onChange={(e) =>
+                              updateVideoLayer(i, {
+                                end:
+                                  layer.start +
+                                  Math.max(
+                                    3,
+                                    Math.min(
+                                      (file?.frames ?? layer.end) - layer.start,
+                                      total - layer.at,
+                                      Math.round(Number(e.target.value) * fps),
+                                    ),
+                                  ),
+                              })
+                            }
+                          />
+                        </label>
+                      </article>
+                    );
+                  })}
+                </section>
+              )}
               <Finishing
                 selection={selection}
                 choose={chooseLayer}
@@ -1854,6 +2009,10 @@ function Editor({ drive }: { drive: string }) {
         select={selectRange}
         perform={perform}
         subtitles={() => open('Subtitles')}
+        videoLayer={() => {
+          open('Layers');
+          chooseLayer(-1);
+        }}
         layer={(i) => {
           open('Layers');
           chooseLayer(i);
@@ -1862,7 +2021,6 @@ function Editor({ drive }: { drive: string }) {
       <aside className="film-agent">
         <h2>Agent</h2>
         <div className="film-agent-body">
-          <Mark />
           <h3>{name ? 'Let’s edit, ' + name : 'Let’s edit'}</h3>
           {status && <p role="status">{status}</p>}
         </div>
@@ -1885,7 +2043,7 @@ function Editor({ drive }: { drive: string }) {
             }}
             placeholder={
               source
-                ? 'Try "add clip 2 then apply Cinema"'
+                ? 'Try "add clip 2, then trim to 10 seconds"'
                 : 'Try "add all clips then apply Cinema"'
             }
             maxLength={2000}
@@ -1933,7 +2091,6 @@ function Editor({ drive }: { drive: string }) {
             if (id === draftId) rename(name);
           }}
           drive={!!drive}
-          close={() => showHome('')}
           drafts={recent}
           files={library}
           active={draftId}
@@ -1942,15 +2099,14 @@ function Editor({ drive }: { drive: string }) {
             await store.forget(d.id);
             list((old) => old.filter((x) => x.id !== d.id));
           }}
-          look={(name) => {
-            change(applyEdit(timeline, { op: 'template', name, title }));
-            setStatus(name + ' applied');
+          look={async (name) => {
+            const style = filmStyle.parse(applyEdit(initial(300), { op: 'template', name }));
+            await resume(undefined, { name, timeline: emptyDraft({ ...initial(300), ...style }) });
           }}
           t={timeline}
           leave={leave}
-          apply={(style) => {
-            change({ ...timeline, ...style });
-            setStatus('Template applied');
+          apply={async (name, style) => {
+            await resume(undefined, { name, timeline: emptyDraft({ ...initial(300), ...style }) });
           }}
         />
       )}
@@ -1971,7 +2127,7 @@ function Editor({ drive }: { drive: string }) {
                 items((l) => l.filter((f) => f !== remove));
                 URL.revokeObjectURL(remove.src);
                 links.current.delete(remove.src);
-                const uses = (t: Timeline) => t.clips.some((c) => c.source === remove.source);
+                const uses = (t: Timeline) => mediaClips(t).some((c) => c.source === remove.source);
                 if (undo.some(uses)) setUndo([]);
                 if (redo.some(uses)) setRedo([]);
               } catch {

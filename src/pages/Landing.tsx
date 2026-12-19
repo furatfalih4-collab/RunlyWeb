@@ -83,8 +83,8 @@ const guides = [
     'Open Plugins and read the permission on the tool’s card before enabling it. Open the plus menu in a conversation to choose which enabled tools Runly can use there.',
   ],
   [
-    'Schedule a post',
-    'In Automations, choose New content draft. Save it, connect a social account in Connectors, then choose Edit draft. Pick the account and time and select Schedule post to approve publishing. A draft without a schedule stays unpublished.',
+    'Publish a post',
+    'In Connectors, connect a social account and choose New content draft. Select an account, save the draft and review it. Choose Publish now when you are ready.',
   ],
 ];
 export function Documentation() {

@@ -19,58 +19,22 @@ export function Sky({ day, paused }: { day: boolean; paused: boolean }) {
     mm.add('(prefers-reduced-motion:no-preference)', () => {
       const tl = gsap.timeline({ paused: stopped.current || document.hidden });
       motion.current = tl;
-      if (!day) {
+      gsap.utils.toArray<HTMLElement>('.cloud-layer', ref.current).forEach((node, i) => {
         tl.to(
-          ref.current!.querySelectorAll('.starlight i'),
+          node,
           {
-            opacity: 0.24,
-            scale: 0.72,
-            duration: 2.6,
+            xPercent: [12, -11, 21, -21][i],
+            yPercent: i % 2 ? 3 : -4,
+            duration: [34, 40, 42, 37][i],
+            repeat: -1,
+            yoyo: true,
             ease: 'sine.inOut',
-            stagger: { each: 0.72, repeat: -1, yoyo: true },
           },
           0,
         );
-        ref.current!.querySelectorAll('.meteor').forEach((star, i) => {
-          const trail = gsap.timeline({ repeat: -1, repeatDelay: 19 + i * 7 });
-          trail
-            .fromTo(
-              star,
-              { x: 0, y: 0, opacity: 0, scaleX: 0.12 },
-              { opacity: 0.86, scaleX: 1, duration: 0.26, ease: 'sine.in' },
-            )
-            .to(star, { x: -234, y: 99, ease: 'power1.inOut', duration: 1.2 }, 0)
-            .to(star, { opacity: 0, scaleX: 0.15, ease: 'sine.out', duration: 0.55 }, 0.54);
-          tl.add(trail, i ? 11 : 1.4);
-        });
-        tl.fromTo(
-          ref.current!.querySelector('.stars'),
-          { xPercent: -2, yPercent: 0 },
-          { xPercent: 2, yPercent: -2, duration: 72, repeat: -1, yoyo: true, ease: 'sine.inOut' },
-          0,
-        );
-        tl.to(
-          ref.current!.querySelector('.starlight'),
-          { xPercent: 5, yPercent: 3, duration: 46, repeat: -1, yoyo: true, ease: 'sine.inOut' },
-          0,
-        );
-      } else
-        gsap.utils.toArray<HTMLElement>('.cloud-layer', ref.current).forEach((node, i) => {
-          tl.to(
-            node,
-            {
-              xPercent: [12, -11, 21, -21][i],
-              yPercent: i % 2 ? 3 : -4,
-              duration: [34, 40, 42, 37][i],
-              repeat: -1,
-              yoyo: true,
-              ease: 'sine.inOut',
-            },
-            0,
-          );
-        });
+      });
       // Start partway through each glide, away from the stationary turnarounds.
-      if (day) tl.time(6);
+      tl.time(6);
       const sync = () => {
         tl.paused(!visible.current || document.hidden || stopped.current);
       };
@@ -89,43 +53,25 @@ export function Sky({ day, paused }: { day: boolean; paused: boolean }) {
     return () => mm.revert();
   }, [day]);
   return (
-    <div className="sky" aria-hidden="true" ref={ref}>
-      {!day && <div className="stars" />}
-      <div className="starlight">
-        {!day &&
-          [
-            [7, 22],
-            [19, 64],
-            [34, 11],
-            [56, 85],
-            [76, 28],
-            [89, 73],
-            [61, 18],
-            [13, 88],
-            [94, 45],
-          ].map(([x, y]) => <i key={x} style={{ left: x + '%', top: y + '%' }} />)}
-      </div>
-      <div className="meteor" />
-      <div className="meteor second" />
+    <div className="sky" data-sky={day ? 'day' : 'night'} aria-hidden="true" ref={ref}>
       <div className="daylight">
-        {day &&
-          [0, 1, 2, 2].map((n, i) => (
-            <img
-              key={i}
-              className={'cloud-layer wisps layer-' + i}
-              src={'/landing/cirrus-' + n + '.webp?v=2'}
-              decoding="async"
-              onError={({ currentTarget: img }) => {
-                if (!img.dataset.retry) {
-                  img.dataset.retry = 'yes';
-                  img.src = '/landing/cirrus-' + (n === 0 ? 1 : 0) + '.webp';
-                } else img.hidden = true;
-              }}
-              width="960"
-              height="690"
-              alt=""
-            />
-          ))}
+        {[0, 1, 2, 2].map((n, i) => (
+          <img
+            key={i}
+            className={'cloud-layer wisps layer-' + i}
+            src={'/landing/cirrus-' + n + '.webp?v=2'}
+            decoding="async"
+            onError={({ currentTarget: img }) => {
+              if (!img.dataset.retry) {
+                img.dataset.retry = 'yes';
+                img.src = '/landing/cirrus-' + (n === 0 ? 1 : 0) + '.webp';
+              } else img.hidden = true;
+            }}
+            width="960"
+            height="690"
+            alt=""
+          />
+        ))}
       </div>
     </div>
   );

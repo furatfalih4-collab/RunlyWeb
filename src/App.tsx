@@ -23,13 +23,11 @@ import {
   Workflow,
   ChartNoAxesColumn,
   Search,
-  Code2,
   Image,
   Layers,
   FolderOpen,
   MessageCircle,
   Link2,
-  CalendarClock,
   MessagesSquare,
   Send,
   Puzzle,
@@ -72,22 +70,20 @@ import './design/finish.css';
 import './design/refinement.css';
 import './design/controls.css';
 import './design/workspace-tools.css';
+import './design/studio-refresh.css';
 import type { Queue } from './pages/WaitlistRoster';
 const studioApps = [
-  ['Chats', MessageCircle, '/chats', '#12af70'],
-  ['Build', Code2, '/templates', '#1786ed'],
-  ['Images', Image, '/studio', '#f18a19'],
-  ['Video', Clapperboard, '/editor?view=projects', '#ee456b'],
-  ['Assets', FolderOpen, '/editor?view=assets', '#367be9'],
-  ['Templates', Layers, '/editor?view=templates', '#8652e6'],
-  ['Connectors', Link2, '/connect', '#0ea9a8'],
-  ['Plugins', Puzzle, '/plugins', '#635cd7'],
-  ['Schedule', CalendarClock, '/schedule', '#e65a4b'],
-  ['Automations', Workflow, '/automations', '#d16abb'],
-  ['Usage', ChartNoAxesColumn, '/usage', '#4586ad'],
-  ['Settings', Settings2, '/settings', '#586884'],
+  ['Chats', MessageCircle, '/chats'],
+  ['Images', Image, '/studio'],
+  ['Video editor', Clapperboard, '/editor?view=projects'],
+  ['Assets', FolderOpen, '/assets'],
+  ['Video templates', Layers, '/editor?view=templates'],
+  ['Connectors', Link2, '/connect'],
+  ['Plugins', Puzzle, '/plugins'],
+  ['Automations', Workflow, '/automations'],
+  ['Settings', Settings2, '/settings'],
 ] as const;
-const Routines = lazy(() => import('./pages/Routines'));
+const Assets = lazy(() => import('./pages/Assets'));
 
 const isGuest = !!document.querySelector('meta[name="runly-entry"][content="guest"]');
 const ProjectForm = lazy(() =>
@@ -389,9 +385,25 @@ export function App() {
               <Route path={workspacePaths.chat} element={<Workspace />} />
               <Route path={workspacePaths.plugins} element={<Hub section="plugins" />} />
               <Route path={workspacePaths.connect} element={<Hub section="connect" />} />
-              <Route path={workspacePaths.schedule} element={<Hub section="schedule" />} />
-              <Route path={workspacePaths.automations} element={<Routines />} />
+              <Route path={workspacePaths.schedule} element={<Navigate to="/connect" replace />} />
+              <Route
+                path={workspacePaths.automations}
+                element={
+                  <div className="page studio-coming">
+                    <div className="coming-icon">
+                      <Workflow />
+                    </div>
+                    <span className="coming-label">Coming soon</span>
+                    <h1>Automations</h1>
+                    <p>Build workflows that handle recurring tasks across your connected tools.</p>
+                    <Link to="/connect" className="button primary">
+                      Explore connectors <ChevronRight />
+                    </Link>
+                  </div>
+                }
+              />
               <Route path={workspacePaths.feedback} element={<Feedback />} />
+              <Route path={workspacePaths.assets} element={<Assets />} />
               <Route path={workspacePaths.editor} element={<FilmEditor />} />
               <Route path={workspacePaths.studio} element={<Studio />} />
               <Route path={workspacePaths.templates} element={<Templates />} />
@@ -422,7 +434,7 @@ function Shell({ children }: { children: ReactNode }) {
     location = useLocation(),
     navigate = useNavigate();
   const [balance, showBalance] = useState<{
-    available: number;
+    tokens: { input: number; output: number };
     remaining: number;
     periodAllowance: number;
     resetAt: number | null;
@@ -655,13 +667,25 @@ function Shell({ children }: { children: ReactNode }) {
           </div>
           <div className="side-history">
             <nav className="side-nav" aria-label="Studio apps">
-              {studioApps.map(([label, Icon, to, color]) => (
-                <NavLink key={to} to={to} end>
-                  <span className="studio-app-icon" style={{ backgroundColor: color }}>
+              {studioApps.map(([label, Icon, to]) => (
+                <Link
+                  key={to}
+                  to={to}
+                  aria-current={
+                    location.pathname +
+                      (location.pathname === '/editor'
+                        ? location.search || '?view=projects'
+                        : '') ===
+                    to
+                      ? 'page'
+                      : undefined
+                  }
+                >
+                  <span className="studio-app-icon">
                     <Icon aria-hidden="true" />
                   </span>
                   {label}
-                </NavLink>
+                </Link>
               ))}
             </nav>
             <div className="side-label folder-heading">
@@ -794,17 +818,16 @@ function Shell({ children }: { children: ReactNode }) {
                 {balance && (
                   <Link className="account-balance" to="/usage">
                     <strong>
-                      {balance.available.toLocaleString('en-US', {
-                        style: 'currency',
-                        currency: 'USD',
-                      })}{' '}
-                      available
+                      {(
+                        Number(balance.tokens.input) + Number(balance.tokens.output)
+                      ).toLocaleString()}{' '}
+                      tokens used
                     </strong>
                     {balance.periodAllowance > 0 && (
                       <progress
-                        value={balance.remaining}
+                        value={Math.max(0, balance.periodAllowance / 100 - balance.remaining)}
                         max={balance.periodAllowance / 100}
-                        aria-label="Monthly balance"
+                        aria-label="Monthly allowance used or reserved"
                       />
                     )}
                     <small>
@@ -824,7 +847,7 @@ function Shell({ children }: { children: ReactNode }) {
                 </Link>
                 <Link to="/usage">
                   <ChartNoAxesColumn />
-                  Usage & billing
+                  Plan & token usage
                 </Link>
                 <Link to="/pricing">
                   <CreditCard />

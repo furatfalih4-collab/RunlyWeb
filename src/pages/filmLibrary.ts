@@ -1,8 +1,8 @@
 import {
-  initial,
   fps,
   maxSeconds,
   timelineSchema,
+  mediaClips,
   type Timeline,
   type LibraryItem,
 } from '../../shared/edit';
@@ -25,7 +25,7 @@ export type Draft = {
 export const emptyDraft = (t: Timeline): Timeline => ({ ...t, clips: [] });
 const limit = 63 * 1024 * 1024;
 export function validateMedia(t: Timeline, library: Footage[]) {
-  const used = new Set(t.clips.map((c) => c.source ?? 0));
+  const used = new Set(mediaClips(t).map((c) => c.source ?? 0));
   const files = library.filter((v) => used.has(v.source));
   if (files.length !== used.size)
     throw Error('This timeline needs media that is no longer in your library.');
@@ -103,7 +103,7 @@ export function filmStore(owner: string) {
       const parsed = timelineSchema.safeParse(recent[0]?.timeline);
       const timeline =
         parsed.success &&
-        parsed.data.clips.every((c) =>
+        mediaClips(parsed.data).every((c) =>
           files.some(
             (f) => f.source === c.source && f.id === recent[0].ids[f.source] && c.end <= f.frames,
           ),
@@ -181,12 +181,9 @@ export function driveStore(account: string) {
         refs.set(key, r.id);
         if (kind === 'draft') {
           const raw = await (await send('/' + r.id)).json();
-          const empty = raw.timeline?.clips?.length === 0;
-          if (empty) raw.timeline = initial(300);
           const d = draftSchema.safeParse(raw);
           if (d.success && d.data.id === key) {
             const t = d.data.timeline;
-            if (empty) t.clips = [];
             recent.push({ ...d.data, ids: d.data.ids.map((id) => id || ''), timeline: t });
           }
         } else if (kind === 'source' && files.length < 12 && /^(?:[0-9]|1[01])$/.test(source)) {
@@ -201,7 +198,8 @@ export function driveStore(account: string) {
       files.sort((a, b) => a.source - b.source);
       const latest = recent[0];
       if (
-        latest?.timeline.clips.some(
+        latest &&
+        mediaClips(latest.timeline).some(
           (c) =>
             !files.some(
               (f) => f.source === c.source && latest.ids[f.source] === f.id && c.end <= f.frames,

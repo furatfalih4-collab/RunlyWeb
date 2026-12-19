@@ -146,6 +146,12 @@ test('Nano Banana sends a real reference part and bills provider-reported output
   }
   assert.equal(count, 2);
   await b.get('/api/media/' + image).expect(404);
+  const library = (await a.get('/api/assets').expect(200)).body;
+  assert.ok(library.some((asset: any) => asset.id === image && asset.kind === 'image'));
+  assert.deepEqual((await b.get('/api/assets').expect(200)).body, []);
+  const totals = (await a.get('/api/usage').expect(200)).body.tokens;
+  assert.ok(Number(totals.input) > 0);
+  assert.ok(Number(totals.output) > 0);
 });
 test('Kling submission is persisted, polled and billed exactly once', async () => {
   let submits = 0;
@@ -181,6 +187,11 @@ test('Kling submission is persisted, polled and billed exactly once', async () =
   await pollVideo(job);
   assert.equal(submits, 1);
   assert.equal(one('SELECT charged FROM budget_runs WHERE ref=?', video).charged, 705000000);
+  assert.ok(
+    (await a.get('/api/assets').expect(200)).body.some(
+      (asset: any) => asset.id === video && asset.kind === 'video',
+    ),
+  );
 });
 test('user credentials stay encrypted and disconnect disables new actions', async () => {
   globalThis.fetch = async () => Response.json({ url: 'unused' });
@@ -276,4 +287,20 @@ test('keyframes interpolate and cuts shift layers and keyframes on the edited cl
     timelineSchema.parse({ ...t, layers: [{ ...t.layers[0], color: 'invalid' }] }),
   );
   assert.throws(() => timelineSchema.parse({ ...t, grade: { ...t.grade, blur: 800 } }));
+});
+
+test('picture-in-picture sources survive timeline edits and invalid ranges are rejected', () => {
+  const t = timelineSchema.parse({
+    ...initial(180),
+    videoLayers: [{ source: 1, start: 10, end: 130, at: 30, corner: 0 }],
+  });
+  const cut = applyEdit(t, { op: 'cut', start: 2, end: 3 });
+  assert.deepEqual(cut.videoLayers, [
+    { source: 1, start: 10, end: 40, at: 30, corner: 0 },
+    { source: 1, start: 70, end: 130, at: 60, corner: 0 },
+  ]);
+  assert.throws(() =>
+    timelineSchema.parse({ ...t, videoLayers: [{ ...t.videoLayers![0], at: 100 }] }),
+  );
+  assert.doesNotThrow(() => timelineSchema.parse({ ...initial(300), clips: [] }));
 });

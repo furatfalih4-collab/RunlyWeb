@@ -25,7 +25,7 @@ export const examples: Feature[] = [
     'Save time on repeat tasks',
     'Make a tool that turns my opening hours into a short post for customers.',
     'Try a simple rule. When you enter new shop hours, the tool should write a message with the days and times.',
-    'Enter a shorter Saturday shift and check the message. To share it later, copy the text into a draft in Automations and choose when to post.',
+    'Enter a shorter Saturday shift and check the message. To share it, copy the text into a draft in Connectors, choose an account, and review it before publishing.',
   ],
   [
     'Projects',
@@ -135,6 +135,7 @@ export const workspacePaths = {
   automations: '/automations',
   feedback: '/feedback',
   studio: '/studio',
+  assets: '/assets',
   editor: '/editor',
   templates: '/templates',
   settings: '/settings',
