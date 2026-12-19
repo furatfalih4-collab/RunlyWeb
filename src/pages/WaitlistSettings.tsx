@@ -193,7 +193,7 @@ export function Preferences({
           ))}
         </div>
         <Toggle label="Plain background" option={plain} />
-        <Toggle label="Moving clouds and stars" option={motion} disabled={plain[0] || reduced[0]} />
+        <Toggle label="Moving clouds" option={motion} disabled={plain[0] || reduced[0]} />
         {christmasSeason() && (
           <div className="winter-setting">
             <Snowflake />

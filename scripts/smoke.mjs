@@ -74,6 +74,11 @@ try {
   const summary = await budget.json();
   assert.equal(summary.available, summary.bonus);
   assert.deepEqual(summary.history, []);
+  assert.equal(Number(summary.tokens.input), 0);
+  assert.equal(Number(summary.tokens.output), 0);
+  const assets = await fetch(origin + '/api/assets', { headers: { cookie } });
+  assert.equal(assets.status, 200);
+  assert.deepEqual(await assets.json(), []);
   const project = await (
     await fetch(origin + '/api/projects', {
       method: 'POST',

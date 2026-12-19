@@ -23,13 +23,13 @@ import {
   Workflow,
   ChartNoAxesColumn,
   Search,
-  Code2,
   Image,
   Layers,
-  FolderOpen,
+  LibraryBig,
+  LayoutGrid,
+  PanelLeft,
   MessageCircle,
   Link2,
-  CalendarClock,
   MessagesSquare,
   Send,
   Puzzle,
@@ -72,22 +72,23 @@ import './design/finish.css';
 import './design/refinement.css';
 import './design/controls.css';
 import './design/workspace-tools.css';
+import './design/studio-refresh.css';
 import type { Queue } from './pages/WaitlistRoster';
-const studioApps = [
-  ['Chats', MessageCircle, '/chats', '#12af70'],
-  ['Build', Code2, '/templates', '#1786ed'],
-  ['Images', Image, '/studio', '#f18a19'],
-  ['Video', Clapperboard, '/editor?view=projects', '#ee456b'],
-  ['Assets', FolderOpen, '/editor?view=assets', '#367be9'],
-  ['Templates', Layers, '/editor?view=templates', '#8652e6'],
-  ['Connectors', Link2, '/connect', '#0ea9a8'],
-  ['Plugins', Puzzle, '/plugins', '#635cd7'],
-  ['Schedule', CalendarClock, '/schedule', '#e65a4b'],
-  ['Automations', Workflow, '/automations', '#d16abb'],
-  ['Usage', ChartNoAxesColumn, '/usage', '#4586ad'],
-  ['Settings', Settings2, '/settings', '#586884'],
+const primaryApps = [
+  ['New chat', SquarePen, '/workspace'],
+  ['Library', LibraryBig, '/assets'],
+  ['Plugins', Puzzle, '/plugins'],
 ] as const;
-const Routines = lazy(() => import('./pages/Routines'));
+const moreApps = [
+  ['Chats', MessageCircle, '/chats'],
+  ['Images', Image, '/studio'],
+  ['Video editor', Clapperboard, '/editor?view=projects'],
+  ['Video templates', Layers, '/editor?view=templates'],
+  ['Connectors', Link2, '/connect'],
+  ['Automations', Workflow, '/automations'],
+  ['Settings', Settings2, '/settings'],
+] as const;
+const Assets = lazy(() => import('./pages/Assets'));
 
 const isGuest = !!document.querySelector('meta[name="runly-entry"][content="guest"]');
 const ProjectForm = lazy(() =>
@@ -389,9 +390,25 @@ export function App() {
               <Route path={workspacePaths.chat} element={<Workspace />} />
               <Route path={workspacePaths.plugins} element={<Hub section="plugins" />} />
               <Route path={workspacePaths.connect} element={<Hub section="connect" />} />
-              <Route path={workspacePaths.schedule} element={<Hub section="schedule" />} />
-              <Route path={workspacePaths.automations} element={<Routines />} />
+              <Route path={workspacePaths.schedule} element={<Navigate to="/connect" replace />} />
+              <Route
+                path={workspacePaths.automations}
+                element={
+                  <div className="page studio-coming">
+                    <div className="coming-icon">
+                      <Workflow />
+                    </div>
+                    <span className="coming-label">Coming soon</span>
+                    <h1>Automations</h1>
+                    <p>Build workflows that handle recurring tasks across your connected tools.</p>
+                    <Link to="/connect" className="button primary">
+                      Explore connectors <ChevronRight />
+                    </Link>
+                  </div>
+                }
+              />
               <Route path={workspacePaths.feedback} element={<Feedback />} />
+              <Route path={workspacePaths.assets} element={<Assets />} />
               <Route path={workspacePaths.editor} element={<FilmEditor />} />
               <Route path={workspacePaths.studio} element={<Studio />} />
               <Route path={workspacePaths.templates} element={<Templates />} />
@@ -422,7 +439,7 @@ function Shell({ children }: { children: ReactNode }) {
     location = useLocation(),
     navigate = useNavigate();
   const [balance, showBalance] = useState<{
-    available: number;
+    tokens: { input: number; output: number };
     remaining: number;
     periodAllowance: number;
     resetAt: number | null;
@@ -435,6 +452,8 @@ function Shell({ children }: { children: ReactNode }) {
     [mobile, setMobile] = useState(false),
     [chats, setChats] = useState<ProjectChat[]>([]),
     [projects, setProjects] = useState<Project[]>([]),
+    [historyReady, setHistoryReady] = useState(false),
+    [moreOpen, setMoreOpen] = useState(false),
     [theme, setTheme] = useState(() => savedTheme());
   const reduceMotion = useOption('runly-reduce-motion', false);
   const plainBackground = useOption('runly-plain', false);
@@ -457,6 +476,11 @@ function Shell({ children }: { children: ReactNode }) {
   }, [location.pathname, location.hash]);
   const mobileTrigger = useRef<HTMLElement>(null);
   const drawerToggle = useRef<HTMLButtonElement>(null);
+  const moreToggle = useRef<HTMLButtonElement>(null);
+  const activeApp =
+    location.pathname +
+    (location.pathname === '/editor' ? location.search || '?view=projects' : '');
+  const moreActive = moreApps.some(([, , to]) => to === activeApp) || activeApp === '/admin';
   const openNavigation = useCallback((trigger = document.activeElement) => {
     mobileTrigger.current = trigger instanceof HTMLElement ? trigger : null;
     setMobile(true);
@@ -486,7 +510,10 @@ function Shell({ children }: { children: ReactNode }) {
         setChats(c);
         setProjects(p);
       })
-      .catch(() => {});
+      .catch(() => {})
+      .finally(() => {
+        if (!signal.aborted) setHistoryReady(true);
+      });
     return () => controller.abort();
   }, [revision, location.pathname]);
   useEffect(() => {
@@ -524,6 +551,7 @@ function Shell({ children }: { children: ReactNode }) {
   useEffect(() => {
     mobileTrigger.current = null;
     setMobile(false);
+    setMoreOpen(false);
     document
       .querySelectorAll<HTMLDetailsElement>('.profile-menu[open]')
       .forEach((d) => (d.open = false));
@@ -606,7 +634,7 @@ function Shell({ children }: { children: ReactNode }) {
             aria-expanded={false}
             onClick={collapse}
           >
-            <Menu />
+            <PanelLeft />
           </button>
         </>
       )}
@@ -627,10 +655,7 @@ function Shell({ children }: { children: ReactNode }) {
           inert={narrow ? !mobile : collapsed}
         >
           <div className="side-brand">
-            <Link className="side-new" to="/workspace" title="New chat">
-              <SquarePen />
-              <span>New chat</span>
-            </Link>
+            <span className="sidebar-wordmark">Runly</span>
             <div>
               <Link
                 className="icon-button"
@@ -649,20 +674,76 @@ function Shell({ children }: { children: ReactNode }) {
                 aria-expanded
                 title={narrow ? undefined : sidebarAction}
               >
-                <Menu />
+                <PanelLeft />
               </button>
             </div>
           </div>
           <div className="side-history">
             <nav className="side-nav" aria-label="Studio apps">
-              {studioApps.map(([label, Icon, to, color]) => (
-                <NavLink key={to} to={to} end>
-                  <span className="studio-app-icon" style={{ backgroundColor: color }}>
-                    <Icon aria-hidden="true" />
-                  </span>
+              {primaryApps.map(([label, Icon, to]) => (
+                <Link key={to} to={to} aria-current={activeApp === to ? 'page' : undefined}>
+                  <Icon aria-hidden="true" />
                   {label}
-                </NavLink>
+                </Link>
               ))}
+              <div
+                className="side-more"
+                onKeyDown={(event) => {
+                  if (event.key === 'Escape' && moreOpen) {
+                    event.stopPropagation();
+                    setMoreOpen(false);
+                    moreToggle.current?.focus();
+                  }
+                }}
+              >
+                <button
+                  type="button"
+                  className="side-more-toggle"
+                  ref={moreToggle}
+                  aria-expanded={moreOpen}
+                  aria-controls="workspace-more-apps"
+                  data-current={moreActive}
+                  onClick={() => setMoreOpen((open) => !open)}
+                >
+                  <LayoutGrid aria-hidden="true" />
+                  <span>More</span>
+                  <ChevronRight className="more-chevron" aria-hidden="true" />
+                </button>
+                <div className="side-more-links" id="workspace-more-apps" hidden={!moreOpen}>
+                  {moreApps.map(([label, Icon, to]) => (
+                    <Link key={to} to={to} aria-current={activeApp === to ? 'page' : undefined}>
+                      <Icon aria-hidden="true" />
+                      {label}
+                    </Link>
+                  ))}
+                  {user.role === 'admin' && (
+                    <NavLink className="side-admin" to="/admin" title="Admin dashboard">
+                      <ShieldCheck aria-hidden="true" />
+                      <span>Admin dashboard</span>
+                    </NavLink>
+                  )}
+                  <button
+                    type="button"
+                    className="side-feedback"
+                    onClick={async () => {
+                      const url = window.location.origin + '/';
+                      try {
+                        if (navigator.share) await navigator.share({ title: 'Runly', url });
+                        else {
+                          await navigator.clipboard.writeText(url);
+                          notify('Waitlist link copied');
+                        }
+                      } catch (e) {
+                        if ((e as Error).name !== 'AbortError')
+                          window.prompt('Copy this waitlist link', url);
+                      }
+                    }}
+                  >
+                    <Send aria-hidden="true" />
+                    <span>Share Runly</span>
+                  </button>
+                </div>
+              </div>
             </nav>
             <div className="side-label folder-heading">
               <Link to="/projects" aria-label="Manage projects">
@@ -672,10 +753,16 @@ function Shell({ children }: { children: ReactNode }) {
                 <Plus />
               </button>
             </div>
-            {!projects.length && (
-              <button className="side-empty" onClick={() => setCreating(true)}>
-                Create a project
-              </button>
+            {!historyReady ? (
+              <div className="side-history-loading" aria-hidden="true">
+                <span />
+              </div>
+            ) : (
+              !projects.length && (
+                <button className="side-empty" onClick={() => setCreating(true)}>
+                  Create a project
+                </button>
+              )
             )}
             {projects.map((p) => (
               <details
@@ -727,8 +814,16 @@ function Shell({ children }: { children: ReactNode }) {
                 </div>
               </details>
             ))}
-            {chats.some((c) => c.is_workspace) && (
-              <div className="side-label recents-label">Recents</div>
+            <div className="side-label recents-label">Recents</div>
+            {!historyReady ? (
+              <div className="side-history-loading" role="status" aria-label="Loading recent chats">
+                <span />
+                <span />
+                <span />
+                <span />
+              </div>
+            ) : (
+              !chats.some((c) => c.is_workspace) && <p className="side-empty">No recent chats</p>
             )}
             {chats
               .filter((c) => c.is_workspace)
@@ -738,31 +833,6 @@ function Shell({ children }: { children: ReactNode }) {
               ))}
           </div>
           <div className="side-footer">
-            {user.role === 'admin' && (
-              <NavLink className="side-admin" to="/admin" title="Admin dashboard">
-                <ShieldCheck />
-                <span>Admin dashboard</span>
-              </NavLink>
-            )}
-            <button
-              className="side-feedback"
-              onClick={async () => {
-                const url = window.location.origin + '/';
-                try {
-                  if (navigator.share) await navigator.share({ title: 'Runly', url });
-                  else {
-                    await navigator.clipboard.writeText(url);
-                    notify('Waitlist link copied');
-                  }
-                } catch (e) {
-                  if ((e as Error).name !== 'AbortError')
-                    window.prompt('Copy this waitlist link', url);
-                }
-              }}
-            >
-              <Send />
-              <span>Share Runly</span>
-            </button>
             <details
               className="profile-menu"
               onToggle={(e) => {
@@ -794,17 +864,16 @@ function Shell({ children }: { children: ReactNode }) {
                 {balance && (
                   <Link className="account-balance" to="/usage">
                     <strong>
-                      {balance.available.toLocaleString('en-US', {
-                        style: 'currency',
-                        currency: 'USD',
-                      })}{' '}
-                      available
+                      {(
+                        Number(balance.tokens.input) + Number(balance.tokens.output)
+                      ).toLocaleString()}{' '}
+                      tokens used
                     </strong>
                     {balance.periodAllowance > 0 && (
                       <progress
-                        value={balance.remaining}
+                        value={Math.max(0, balance.periodAllowance / 100 - balance.remaining)}
                         max={balance.periodAllowance / 100}
-                        aria-label="Monthly balance"
+                        aria-label="Monthly allowance used or reserved"
                       />
                     )}
                     <small>
@@ -824,7 +893,7 @@ function Shell({ children }: { children: ReactNode }) {
                 </Link>
                 <Link to="/usage">
                   <ChartNoAxesColumn />
-                  Usage & billing
+                  Plan & token usage
                 </Link>
                 <Link to="/pricing">
                   <CreditCard />

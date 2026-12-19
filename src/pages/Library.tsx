@@ -546,8 +546,8 @@ export function Templates() {
   );
 }
 export function Studio() {
-  const [type, setType] = useState<'image' | 'video'>('image');
-  const limit = type === 'image' ? 4000 : 1000;
+  const type = 'image' as const;
+  const limit = 4000;
   const [prompt, setPrompt] = useState('');
   const [busy, setBusy] = useState(false);
   const [projects, setProjects] = useState<Project[]>([]);
@@ -555,56 +555,34 @@ export function Studio() {
   const navigate = useNavigate();
   useEffect(() => {
     api<Project[]>('/projects')
-      .then((p) => setProjects(p.filter((p) => ['image', 'video'].includes(p.kind))))
+      .then((p) => setProjects(p.filter((p) => p.kind === 'image')))
       .catch((e) => setError(e.message));
   }, []);
   return (
     <div className="page studio-page">
       <PageHeading
-        title="Creative studio"
+        title="Image studio"
         description="Start with a prompt, then refine the result in a conversation."
       />
-      <Link className="button" to="/editor">
-        <Clapperboard />
-        Edit an MP4
+      <Link className="button" to="/assets">
+        <FolderOpen /> Browse your assets
       </Link>
       <div className="studio-create">
-        <div className="studio-landscape" data-kind={type} aria-hidden="true">
-          <svg viewBox="0 0 480 340" preserveAspectRatio="xMidYMid slice">
-            <circle cx="305" cy="115" r="53" fill="#fff8de" />
-            <path
-              fill="#b5cfe5"
-              d="M0 210 105 161 160 182 260 134 300 151 355 129 480 177V340H0Z"
-            />
-            <path fill="#759ecd" d="M0 160 Q80 169 167 209T480 158V340H0Z" />
-            <path fill="#4a72a9" d="M0 267Q104 245 193 231T480 182V340H0Z" />
-            <path fill="#294470" d="M0 210Q80 202 222 270T480 265V340H0Z" />
-            <path fill="#152844" d="M0 314 Q85 323 254 294 T480 229V340H0Z" />
-          </svg>
-          <div className="studio-spec">
-            <span>{type === 'image' ? 'Still image' : 'MP4 video'}</span>
-            <span>{type === 'image' ? '3 aspect ratios' : 'Video clip'}</span>
+        <div className="image-inspiration">
+          <div className="image-inspiration-copy">
+            <Image size={30} />
+            <h2>
+              Bring an idea
+              <br />
+              into focus.
+            </h2>
+            <p>Describe the subject, atmosphere, lighting and composition you want to create.</p>
+          </div>
+          <div className="image-inspiration-art" aria-hidden="true">
+            <img src="/landing/cirrus-1.webp" alt="" />
           </div>
         </div>
         <div className="studio-form">
-          <div className="segmented">
-            <button
-              aria-pressed={type === 'image'}
-              className={type === 'image' ? 'active' : ''}
-              onClick={() => setType('image')}
-            >
-              <Image />
-              Image
-            </button>
-            <button
-              aria-pressed={type === 'video'}
-              className={type === 'video' ? 'active' : ''}
-              onClick={() => setType('video')}
-            >
-              <Clapperboard />
-              Video
-            </button>
-          </div>
           <label htmlFor="studio-prompt">Creative brief</label>
           <textarea
             id="studio-prompt"
@@ -613,11 +591,7 @@ export function Studio() {
             maxLength={limit}
             aria-describedby="studio-count"
             aria-invalid={prompt.length > limit}
-            placeholder={
-              type === 'image'
-                ? 'A close-up of a ceramic cup, soft window light, a quiet grey background…'
-                : 'A slow pan across a desk at first light. Shadows move across an open notebook…'
-            }
+            placeholder="A close-up of a ceramic cup, soft window light, a quiet grey background…"
           />
           <div className="studio-actions">
             <small id="studio-count">
@@ -646,7 +620,7 @@ export function Studio() {
               }}
             >
               <Plus />
-              {busy ? 'Creating project' : 'Create ' + type + ' project'}
+              {busy ? 'Creating project' : 'Create image project'}
             </button>
           </div>
         </div>
@@ -654,7 +628,7 @@ export function Studio() {
       {error && <ErrorNotice message={error} />}
       <div className="section-heading">
         <h2>
-          Studio projects <span className="count">{projects.length}</span>
+          Image projects <span className="count">{projects.length}</span>
         </h2>
       </div>
       {projects.length ? (
@@ -669,8 +643,8 @@ export function Studio() {
             <Image />
           </div>
           <div>
-            <h3>No studio projects yet</h3>
-            <p>Your generated images and videos will be saved inside their projects.</p>
+            <h3>No image projects yet</h3>
+            <p>Your generated images will be saved in your projects and asset library.</p>
           </div>
         </div>
       )}

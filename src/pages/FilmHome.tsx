@@ -16,7 +16,6 @@ import {
   LayoutGrid,
   FolderOpen,
   LayoutTemplate,
-  SquarePen,
   ChevronLeft,
   Plus,
   Trash2,
@@ -29,7 +28,7 @@ import {
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import type { Draft, Footage } from './filmLibrary';
-import { type FilmStyle, filmStyle, lengthOf, type Timeline } from '../../shared/edit';
+import { type FilmStyle, filmStyle, lengthOf, mediaClips, type Timeline } from '../../shared/edit';
 import { templates, type Look } from '../../shared/filmLooks';
 import { api, post } from '../api';
 import { timecode } from './FilmTimeline';
@@ -46,7 +45,6 @@ type Shared = {
 };
 export function FilmHome({
   drive,
-  close,
   drafts,
   files,
   active,
@@ -66,7 +64,6 @@ export function FilmHome({
   initial,
 }: {
   drive: boolean;
-  close: () => void;
   drafts: Draft[];
   files: Footage[];
   active: string;
@@ -79,10 +76,10 @@ export function FilmHome({
   add: (f: Footage) => void;
   removeAsset: (f: Footage) => void;
   saveAs: (d: Draft, n: string, copy: boolean) => Promise<void>;
-  look: (name: Look) => void;
+  look: (name: Look) => Promise<void>;
   t: Timeline;
   leave: (e: React.MouseEvent<HTMLAnchorElement>) => void;
-  apply: (style: FilmStyle) => void;
+  apply: (name: string, style: FilmStyle) => Promise<void>;
   initial: string;
 }) {
   const tab = initial;
@@ -158,10 +155,10 @@ export function FilmHome({
   return (
     <div className="film-home">
       <aside>
-        <button className="studio-back" onClick={close}>
+        <Link className="studio-back" to="/workspace" onClick={leave}>
           <ChevronLeft />
-          Back to edit
-        </button>
+          Back to workspace
+        </Link>
         {(
           [
             ['Home', LayoutGrid],
@@ -174,10 +171,6 @@ export function FilmHome({
             {label}
           </button>
         ))}
-        <Link to="/workspace" onClick={leave}>
-          <SquarePen />
-          New chat
-        </Link>
         <small>History</small>
         {history.map((h) => (
           <Link key={h.id} to={'/chat/' + h.id} onClick={leave}>
@@ -194,7 +187,7 @@ export function FilmHome({
         <div className="studio-heading">
           <span>
             <Clapperboard />
-            Video studio
+            Video editor
           </span>
           <small>
             {drive ? <Cloud /> : <HardDrive />}
@@ -207,7 +200,7 @@ export function FilmHome({
               ? 'Recent projects'
               : tab === 'Assets'
                 ? 'Asset library'
-                : 'Community templates'}
+                : 'Video templates'}
           </h2>
           <label>
             <Search />
@@ -414,9 +407,9 @@ export function FilmHome({
                 .filter((f) => matches(f.name))
                 .map((f) => {
                   const used =
-                    t.clips.some((c) => c.source === f.source) ||
+                    mediaClips(t).some((c) => c.source === f.source) ||
                     cuts.some((d) =>
-                      d.timeline.clips.some(
+                      mediaClips(d.timeline).some(
                         (c) => c.source === f.source && d.ids[f.source] === f.id,
                       ),
                     );
@@ -530,17 +523,16 @@ export function FilmHome({
                 </button>
               </div>
             )}
-            {!t.clips.length && <p>Add a clip in Assets to try these styles on your video.</p>}
+            <p>Choose a template to start a new video project with its own visual style.</p>
             <div className="film-grid">
               {sorted.map((r) => (
                 <article key={r.id}>
                   <button
-                    disabled={!t.clips.length || busy}
+                    disabled={busyEditor || busy}
                     onClick={() =>
                       task(async () => {
                         await post('/editor/templates/' + r.id, { action: 'fork' });
-                        apply(r.style);
-                        say(r.name + ' applied to current edit');
+                        await apply(r.name, r.style);
                       })
                     }
                   >
@@ -590,25 +582,13 @@ export function FilmHome({
               ))}
               {preset.map((k) => (
                 <article key={k}>
-                  <button
-                    disabled={!t.clips.length}
-                    onClick={() => {
-                      try {
-                        look(k);
-                        say(k + ' applied to current edit');
-                      } catch (e) {
-                        report((e as Error).message);
-                      }
-                    }}
-                  >
+                  <button disabled={busyEditor || busy} onClick={() => void task(() => look(k))}>
                     <div data-look={k} className="cover">
                       {k}
                     </div>
                   </button>
                   <footer>
-                    <small>
-                      {templates[k][0]} · {t.clips.length ? 'Apply to current edit' : 'Preset'}
-                    </small>
+                    <small>{templates[k][0]} · Create video project</small>
                   </footer>
                 </article>
               ))}

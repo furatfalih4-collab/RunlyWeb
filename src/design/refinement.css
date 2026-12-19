@@ -659,7 +659,10 @@
 }
 .night-sample {
   --sample: #222d42ef;
-  background: #081225 url('/landing/starlight.svg') center / cover;
+  background:
+    linear-gradient(150deg, #0b1429b8, #29435fb8),
+    url('/landing/cirrus-1.webp') center bottom / cover no-repeat,
+    #132032;
 }
 .runly-app .settings-panels .theme-options button[aria-pressed='true'] {
   border-color: var(--focus);

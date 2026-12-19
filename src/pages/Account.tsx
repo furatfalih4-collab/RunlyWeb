@@ -250,7 +250,7 @@ export function Settings() {
                 Plugin permissions <ArrowUpRight />
               </Link>
               <Link to="/usage">
-                Usage &amp; billing <ArrowUpRight />
+                Plan &amp; token usage <ArrowUpRight />
               </Link>
               <Link to="/connect">
                 Connected accounts <ArrowUpRight />
@@ -357,6 +357,16 @@ export function Settings() {
   );
 }
 type Budget = {
+  tokens: { input: number; output: number };
+  usage: {
+    id: string;
+    provider: string;
+    model: string;
+    input_tokens: number;
+    output_tokens: number;
+    cost_usd: number | null;
+    created_at: number;
+  }[];
   available: number;
   bonus: number;
   remaining: number;
@@ -386,7 +396,7 @@ export function Usage() {
   const { user, config } = useApp();
   const [budget, setBudget] = useState<Budget>();
   const [error, setError] = useState('');
-  const [activity, setActivity] = useState(true);
+  const [activity, setActivity] = useState(0);
   useEffect(() => {
     const controller = new AbortController();
     let timer: number;
@@ -414,7 +424,7 @@ export function Usage() {
   return (
     <div className="page budget-page">
       <PageHeading
-        title="Usage & billing"
+        title="Plan & token usage"
         description={'Current plan · ' + (current?.name ?? config.plan?.name ?? 'Free')}
       />
       {error && <ErrorNotice message={error} />}
@@ -422,9 +432,26 @@ export function Usage() {
         !error && <Loading />
       ) : (
         <>
+          <section className="token-overview" aria-label="Lifetime token usage">
+            <div>
+              <small>Total tokens used</small>
+              <strong>
+                {(Number(budget.tokens.input) + Number(budget.tokens.output)).toLocaleString()}
+              </strong>
+              <span>All recorded model usage</span>
+            </div>
+            <div>
+              <small>Input tokens</small>
+              <strong>{Number(budget.tokens.input).toLocaleString()}</strong>
+            </div>
+            <div>
+              <small>Output tokens</small>
+              <strong>{Number(budget.tokens.output).toLocaleString()}</strong>
+            </div>
+          </section>
           <section className="budget-pot" aria-label="Runly budget">
             <div>
-              <span>Available budget</span>
+              <span>Remaining plan allowance</span>
               <strong>{formatBudget(budget.available)}</strong>
             </div>
             <Link className="button primary" to="/pricing">
@@ -433,15 +460,15 @@ export function Usage() {
             </Link>
             {budget.periodAllowance > 0 && (
               <progress
-                aria-label="Monthly budget remaining"
-                value={budget.remaining}
+                aria-label="Monthly allowance used or reserved"
+                value={Math.max(0, budget.periodAllowance / 100 - budget.remaining)}
                 max={budget.periodAllowance / 100}
               />
             )}
             <dl>
               {budget.periodAllowance > 0 && (
                 <div>
-                  <dt>Monthly balance</dt>
+                  <dt>Monthly allowance remaining</dt>
                   <dd>
                     {formatBudget(budget.remaining)} of {formatBudget(budget.periodAllowance / 100)}
                   </dd>
@@ -481,52 +508,70 @@ export function Usage() {
               : 'Chats, builds, images, videos and connected services share this balance. Monthly funds are used first. Bonus funds carry over.'}
           </p>
           <div className="budget-tabs">
-            {['Usage history', 'Balance changes'].map((name, i) => (
-              <button
-                key={name}
-                aria-pressed={activity === (i === 0)}
-                onClick={() => setActivity(i === 0)}
-              >
+            {['Model usage', 'Usage charges', 'Balance changes'].map((name, i) => (
+              <button key={name} aria-pressed={activity === i} onClick={() => setActivity(i)}>
                 {name}
               </button>
             ))}
           </div>
           <ul className="budget-records">
-            {activity
-              ? budget.history.map((r, i) => (
-                  <li key={i}>
+            {activity === 0
+              ? budget.usage.map((r) => (
+                  <li key={r.id}>
                     <span>
-                      {services[r.kind] ?? r.kind}
+                      {r.model}
                       <small>
-                        {r.pending
-                          ? 'On hold'
-                          : r.unpriced
-                            ? 'Incomplete provider data'
-                            : r.amount === 0
-                              ? 'No charge'
-                              : 'Settled'}
+                        {r.provider} · {Number(r.input_tokens).toLocaleString()} input ·{' '}
+                        {Number(r.output_tokens).toLocaleString()} output
                       </small>
                     </span>
                     <time>{new Date(r.created_at).toLocaleString()}</time>
-                    <strong>{formatBudget(r.amount)}</strong>
-                  </li>
-                ))
-              : budget.ledger.map((r, i) => (
-                  <li key={i}>
-                    <span>{r.reason}</span>
-                    <time>{new Date(r.created_at).toLocaleString()}</time>
                     <strong>
-                      {r.amount > 0 ? '+' : ''}
-                      {formatBudget(r.amount / 100)}
+                      {(Number(r.input_tokens) + Number(r.output_tokens)).toLocaleString()} tokens
+                      <small>
+                        {r.cost_usd == null ? 'Cost pending' : formatBudget(r.cost_usd)}
+                      </small>
                     </strong>
                   </li>
-                ))}
+                ))
+              : activity === 1
+                ? budget.history.map((r, i) => (
+                    <li key={i}>
+                      <span>
+                        {services[r.kind] ?? r.kind}
+                        <small>
+                          {r.pending
+                            ? 'On hold'
+                            : r.unpriced
+                              ? 'Incomplete provider data'
+                              : r.amount === 0
+                                ? 'No charge'
+                                : 'Settled'}
+                        </small>
+                      </span>
+                      <time>{new Date(r.created_at).toLocaleString()}</time>
+                      <strong>{formatBudget(r.amount)}</strong>
+                    </li>
+                  ))
+                : budget.ledger.map((r, i) => (
+                    <li key={i}>
+                      <span>{r.reason}</span>
+                      <time>{new Date(r.created_at).toLocaleString()}</time>
+                      <strong>
+                        {r.amount > 0 ? '+' : ''}
+                        {formatBudget(r.amount / 100)}
+                      </strong>
+                    </li>
+                  ))}
           </ul>
-          {!(activity ? budget.history : budget.ledger).length && (
+          {!(activity === 0 ? budget.usage : activity === 1 ? budget.history : budget.ledger)
+            .length && (
             <p className="field-note">
-              {activity
-                ? 'Your first run will appear here with its cost.'
-                : 'Plan renewals and bonus changes will appear here.'}
+              {activity === 0
+                ? 'Model token usage will appear here after your first recorded run.'
+                : activity === 1
+                  ? 'Your first run will appear here with its cost.'
+                  : 'Plan renewals and bonus changes will appear here.'}
             </p>
           )}
         </>

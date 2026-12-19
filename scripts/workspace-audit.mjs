@@ -73,10 +73,92 @@ try {
       break;
     await page.waitForTimeout(100);
   }
-  if (process.argv.includes('--tools')) {
+  if (process.argv.includes('--composer')) {
+    await post('auth/local', {});
+    await post('projects', { kind: 'app', name: 'Composer notes' });
+    for (const [width, height] of [
+      [1440, 900],
+      [390, 844],
+      [320, 568],
+    ]) {
+      await page.setViewportSize({ width, height });
+      await go('/workspace', '.welcome-composer-main');
+      const prompt = page.getByLabel('Message Runly');
+      const mode = page.getByLabel('Conversation mode');
+      const send = page.locator('.welcome-composer .composer-send');
+      const context = page.getByLabel('Project context');
+      await context.click();
+      await page.getByRole('option', { name: 'Composer notes', exact: true }).click();
+      assert.match(await context.textContent(), /Composer notes/);
+      await context.click();
+      await page.getByRole('option', { name: 'No project', exact: true }).click();
+      assert.ok(await send.isDisabled());
+      await prompt.fill('One line');
+      assert.ok(await send.isEnabled());
+      const single = await prompt.evaluate((el) => el.offsetHeight);
+      const compact = await page.locator('.welcome-composer-main').boundingBox();
+      assert.ok(single <= 26 && compact.height <= 64, 'The first line stays compact');
+      await prompt.press('Shift+Enter');
+      await prompt.pressSequentially('Second line');
+      assert.ok(
+        (await prompt.evaluate((el) => el.offsetHeight)) > single,
+        'The input expands for another line',
+      );
+      await prompt.fill('');
+      await button('Create an image').click();
+      assert.match(await mode.textContent(), /Image/);
+      assert.equal(await prompt.getAttribute('placeholder'), 'Describe an image…');
+      await button('Explore a topic').click();
+      assert.match(await mode.textContent(), /Chat/);
+      assert.match(await prompt.inputValue(), /learn/);
+      await button('Write or edit').click();
+      assert.match(await prompt.inputValue(), /revise/);
+      await page.getByLabel('Attach a text file or picture').setInputFiles({
+        name: 'brief.txt',
+        mimeType: 'text/plain',
+        buffer: Buffer.from('Test brief'),
+      });
+      await page.locator('.attachment-chip').getByText('brief.txt').waitFor();
+      await button('Remove attachment').click();
+      await page.locator('.attachment-chip').waitFor({ state: 'detached' });
+      await prompt.fill('');
+      await mode.click();
+      await page.getByRole('option', { name: 'Auto', exact: true }).click();
+      await fits();
+      await shot('composer-home-' + width);
+      if (width <= 760) {
+        const form = await page.locator('.welcome-composer-main').boundingBox();
+        const dock = await page.locator('.phone-dock').boundingBox();
+        assert.ok(form.y + form.height < dock.y, 'Composer clears the mobile dock');
+      }
+    }
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await go('/workspace', '.welcome-composer-main');
+    await page.getByLabel('Conversation mode').click();
+    await page.getByRole('option', { name: 'Chat', exact: true }).click();
+    const message = 'Help me explore a simple idea';
+    await page.getByLabel('Message Runly').fill(message);
+    await button('Send message').click();
+    await page.waitForURL('**/chat/*');
+    const id = new URL(page.url()).pathname.split('/').at(-1);
+    const saved = await page.request.get('/api/chats/' + id);
+    assert.ok(saved.ok());
+    assert.equal((await saved.json()).name, message);
+    assert.deepEqual(errors, []);
+    console.log('Compact composer, prompt starters, context and attachments verified');
+  } else if (process.argv.includes('--tools')) {
     await post('auth/local', {});
     await go('/workspace', '.side-nav');
     const nav = page.locator('.side-nav');
+    const more = nav.getByRole('button', { name: 'More', exact: true });
+    await nav.getByRole('link', { name: 'Library', exact: true }).click();
+    await page.getByRole('heading', { name: 'Library', exact: true }).waitFor();
+    assert.equal(await more.getAttribute('aria-expanded'), 'false');
+    await more.click();
+    await nav.getByRole('link', { name: 'Video editor', exact: true }).waitFor();
+    await page.keyboard.press('Escape');
+    assert.equal(await more.getAttribute('aria-expanded'), 'false');
+    await nav.getByRole('link', { name: 'New chat', exact: true }).click();
     const menu = page.locator('.profile-menu summary');
     await menu.click();
     await page.locator('.account-balance').waitFor();
@@ -85,24 +167,18 @@ try {
     await page.getByRole('link', { name: 'Search chats' }).click();
     await page.getByRole('searchbox').waitFor();
     assert.ok(await page.getByRole('searchbox').evaluate((el) => document.activeElement === el));
-    await nav.getByText('Automations').click();
-    await page.locator('.routine-starters').waitFor();
+    await more.click();
+    await nav.getByRole('link', { name: 'Automations', exact: true }).click();
+    await page.locator('.studio-coming').waitFor();
     await shot('tools-automations');
-    await page.getByText('Weekly recap', { exact: true }).click();
-    await button('Create automation').click();
-    await button('Pause').click();
-    await button('Resume').click();
-    await button('Pause').waitFor();
-    await button('Delete Weekly recap').click();
-    await button('Delete automation').click();
-    await page.locator('.routine-list article').waitFor({ state: 'detached' });
-    await nav.getByText('Schedule').click();
-    await page.locator('.first-post').waitFor();
-    await shot('tools-schedule');
+    await go('/schedule', '.connection-card');
+    assert.ok(page.url().endsWith('/connect'));
+    await button('New content draft').click();
     await page.getByLabel('Post', { exact: true }).fill('Private draft');
     await button('Save draft').click();
     await page.locator('.content-posts').waitFor();
-    await nav.getByText('Connectors').click();
+    await more.click();
+    await nav.getByRole('link', { name: 'Connectors', exact: true }).click();
     await page.locator('.connection-card').first().waitFor();
     await shot('tools-connect');
     await page.getByLabel('Search connectors').fill('drive');
@@ -127,8 +203,8 @@ try {
     for (const [path, marker] of [
       ['connect', '.connection-card'],
       ['plugins', '.plugin-card'],
-      ['automations', '.routine-flow'],
-      ['schedule', '.content-posts'],
+      ['automations', '.studio-coming'],
+      ['assets', '.asset-page'],
     ]) {
       await go('/' + path, marker);
       for (const [width, height] of sizes) {
@@ -318,6 +394,77 @@ try {
     await button('Work with your files').click();
     await page.getByRole('heading', { name: 'Work with your files' }).waitFor();
     console.log('Preview behavior and responsive layout verified');
+  } else if (process.argv.includes('--layers')) {
+    await post('auth/local', {});
+    await go('/editor', '.film-drop');
+    const paths = ['test-results/layer-base.mp4', 'test-results/layer-overlay.mp4'];
+    for (const [i, path] of paths.entries())
+      execFileSync(
+        'ffmpeg',
+        [
+          '-y',
+          '-loglevel',
+          'error',
+          '-f',
+          'lavfi',
+          '-i',
+          i ? 'color=c=blue:s=320x180:d=2:r=30' : 'color=c=red:s=320x180:d=3:r=30',
+          '-c:v',
+          'libx264',
+          '-pix_fmt',
+          'yuv420p',
+          path,
+        ],
+        { windowsHide: true },
+      );
+    await page.getByLabel('Import MP4').setInputFiles(paths);
+    await button('Add layer-base.mp4 to timeline').click();
+    await button('Add layer-overlay.mp4 as video layer').click();
+    await page.locator('.video-layer-track button').first().click();
+    const controls = page.locator('.video-layer-controls');
+    await controls.locator('select').selectOption('3');
+    await controls.locator('select').selectOption('0');
+    await controls.locator('input').first().fill('1');
+    await controls.locator('input').nth(1).fill('1');
+    await shot('film-layer-controls');
+    const [download] = await Promise.all([
+      page.waitForEvent('download', { timeout: 90000 }),
+      button('Export MP4').click(),
+    ]);
+    const exported = 'test-results/layered-edit.mp4';
+    await download.saveAs(exported);
+    const pixel = (at) =>
+      execFileSync(
+        'ffmpeg',
+        [
+          '-hide_banner',
+          '-loglevel',
+          'error',
+          '-ss',
+          at,
+          '-i',
+          exported,
+          '-vf',
+          'scale=320:180,format=rgb24,crop=1:1:260:130',
+          '-frames:v',
+          '1',
+          '-f',
+          'rawvideo',
+          '-',
+        ],
+        { windowsHide: true },
+      );
+    const before = pixel('0.5'),
+      during = pixel('1.5'),
+      after = pixel('2.5');
+    assert.ok(before[0] > before[2] + 80);
+    assert.ok(during[2] > during[0] + 80);
+    assert.ok(after[0] > after[2] + 80);
+    await go('/assets', '.asset-card');
+    await page.getByRole('heading', { name: 'layer-base.mp4', exact: true }).waitFor();
+    await page.getByRole('heading', { name: 'layer-overlay.mp4', exact: true }).waitFor();
+    assert.deepEqual(errors, []);
+    console.log('Video overlays, timing, export, and workspace assets verified');
   } else if (process.argv.includes('--multi')) {
     await post('auth/local', {});
     await go('/editor', '.film-drop');
@@ -388,6 +535,7 @@ try {
         { windowsHide: true },
       ).toString(),
     );
+    await page.getByLabel('Project name').fill('Original edit');
     await button('Editor home').click();
     await shot('film-home');
     await button('Assets').click();
@@ -397,13 +545,19 @@ try {
     await shot('film-assets');
     await button('Templates').click();
     await page.locator('.film-home [data-look="Noir"]').click();
-    assert.ok(await page.locator('.film-home').isVisible());
-    await button('Back to edit').click();
+    await page.locator('.film-home').waitFor({ state: 'detached' });
+    assert.equal(await page.getByLabel('Project name').inputValue(), 'Noir');
+    assert.equal(await page.locator('.film-clip').count(), 0);
     await button('Editor home').click();
-    await page.locator('.film-home article').first().waitFor();
+    await page.locator('.film-home article').filter({ hasText: 'Original edit' }).first().waitFor();
     await page.reload();
-    await page.locator('.film-home article').first().waitFor();
-    await button('Back to edit').click();
+    await page
+      .locator('.film-home article')
+      .filter({ hasText: 'Original edit' })
+      .first()
+      .locator('button')
+      .first()
+      .click();
     assert.equal(await page.locator('.film-clip').count(), 2);
     console.log('Multi-track editor verified');
   } else if (process.argv.includes('--editor')) {
@@ -660,7 +814,7 @@ try {
       await page.getByText('$10.00', { exact: true }).first().waitFor();
       await button('Balance changes').click();
       await fits();
-      await button('Usage history').click();
+      await button('Model usage').click();
       await shot('budget-' + width);
       await go('/admin', '.operations-metrics');
       await button('Usage').click();
@@ -673,15 +827,20 @@ try {
   } else if (process.argv.includes('--history')) {
     await post('auth/local', {});
     const a = await post('projects', { kind: 'app', name: 'First folder' });
-    await post('projects', { kind: 'app', name: 'Second folder' });
+    const second = await post('projects', { kind: 'app', name: 'Second folder' });
     const chat = await post('chats', { name: 'Recipe ideas', projectId: a.id });
     const solo = await post('chats', { name: 'Standalone' });
     await go('/chat/' + chat.id, '.conversation-title');
     const menu = page.locator('.history-panel');
     const option = (name) => menu.getByRole('menuitem', { name, exact: true });
     const row = (name) => page.locator('.app-sidebar .history-chat').filter({ hasText: name });
-    const right = async (locator) => locator.click({ button: 'right' });
-    await right(row('Recipe ideas'));
+    const chatOptions = async (name) =>
+      page
+        .locator('.app-sidebar')
+        .getByRole('button', { name: 'Options for ' + name, exact: true })
+        .first()
+        .click();
+    await chatOptions('Recipe ideas');
     await option('Rename chat').waitFor();
     await shot('history-chat');
     await option('Rename chat').click();
@@ -689,14 +848,18 @@ try {
     await menu.getByRole('button', { name: 'Save' }).click();
     await row('Sourdough').waitFor();
     await page.locator('.conversation-title').getByText('Sourdough').waitFor();
-    await right(row('Sourdough'));
+    await chatOptions('Sourdough');
     await option('Pin chat').click();
     await page.locator('.history-row .history-chat svg').waitFor();
-    await right(row('Sourdough'));
+    await chatOptions('Sourdough');
     await option('Move to project').click();
     await menu.getByRole('button', { name: 'Second folder' }).click();
-    await page.locator('.conversation-title').getByText('Second folder').waitFor();
-    await right(page.getByText('First folder', { exact: true }));
+    await page.getByRole('status').filter({ hasText: 'Chat moved' }).waitFor();
+    assert.equal(
+      (await (await page.request.get('/api/chats/' + chat.id)).json()).project_id,
+      second.id,
+    );
+    await button('Manage First folder').click();
     await option('Delete project').waitFor();
     await shot('history-project');
     await option('Delete project').click();
@@ -710,7 +873,7 @@ try {
     await menu.getByRole('button', { name: 'Delete project' }).click();
     await button('Manage Baking').waitFor({ state: 'detached' });
     assert.ok(page.url().endsWith('/chat/' + chat.id));
-    await right(row('Standalone'));
+    await chatOptions('Standalone');
     await option('Archive chat').click();
     await row('Standalone').waitFor({ state: 'detached' });
     await go('/chats', '.hub-heading');
@@ -723,7 +886,8 @@ try {
     await menu.getByRole('button', { name: 'Delete chat' }).click();
     await page.waitForURL('**/workspace');
     assert.equal((await page.request.get('/api/chats/' + solo.id)).status(), 404);
-    await go('/schedule', '.first-post');
+    await go('/connect', '.content-desk');
+    await button('New content draft').click();
     await shot('post-first');
     await page.getByLabel('Post', { exact: true }).fill('Bread is ready');
     await button('Save draft').click();
@@ -746,12 +910,12 @@ try {
     await option('Delete chat').click();
     await menu.getByRole('button', { name: 'Delete chat' }).click();
     await page.getByText('No chats yet').waitFor();
-    await go('/schedule', '.content-posts');
-    await button('New post').click();
+    await go('/connect', '.content-posts');
+    await button('New content draft').click();
     await page.locator('textarea[name=content]').waitFor();
     await fits();
     await shot('post-phone');
-    // Exercise scheduling without creating an external post or linking a real account.
+    // Exercise a connected-account draft without publishing externally.
     const account = {
       id: '66666666-6666-4666-8666-666666666666',
       account_name: 'Test channel',
@@ -764,23 +928,18 @@ try {
     let submitted;
     await page.route('**/api/content', (route) => {
       submitted = route.request().postDataJSON();
-      return route.fulfill({ json: { id: 'test-schedule' } });
+      return route.fulfill({ json: { id: 'test-draft' } });
     });
-    await go('/schedule', '.first-post');
-    await page.getByLabel('Post', { exact: true }).fill('Schedule test');
-    await button('Choose a time').click();
-    await button('In one hour').click();
-    assert.equal(submitted, undefined);
-    await button('Tomorrow at 9 AM').click();
-    await shot('post-schedule');
+    await go('/connect', '.content-desk');
+    await button('New content draft').click();
+    await page.getByLabel('Post', { exact: true }).fill('Publishing draft');
+    await shot('post-connected');
     await fits();
-    const next = await page.getByLabel('Date and time').inputValue();
-    assert.match(next, /T09:00$/);
-    await button('Schedule post').click();
-    await page.getByText('Post scheduled', { exact: true }).waitFor();
+    await button('Save draft').click();
+    await page.getByText('Draft saved', { exact: true }).waitFor();
     assert.equal(submitted.connectionId, account.id);
-    assert.equal(submitted.scheduledAt, new Date(next).getTime());
-    assert.equal(submitted.content, 'Schedule test');
+    assert.equal(submitted.scheduledAt, undefined);
+    assert.equal(submitted.content, 'Publishing draft');
   } else if (process.argv.includes('--design')) {
     await go('/', '.sky-prompt');
     await button('Reject optional').click();
@@ -937,16 +1096,10 @@ try {
     await page.reload();
     await page.locator('.plugin-card').first().waitFor();
     assert.notEqual(await permission.getAttribute('aria-pressed'), initial);
-    await go('/schedule', '.first-post');
+    await go('/automations', '.studio-coming');
     await shot('new-automations');
-    await button('Hide calendar').click();
-    await button('Show calendar').click();
-    await button('Next week').click();
-    await page.locator('.publishing-week button[aria-pressed]').first().click();
-    await page.getByText('Nothing scheduled for this day').waitFor();
-    await shot('design-week');
-    await button('Today').click();
-    await page.locator('.publishing-week [aria-current=date]').waitFor();
+    await go('/schedule', '.connection-card');
+    assert.ok(page.url().endsWith('/connect'));
     await go('/settings', '#appearance');
     await page.locator('a[href="#appearance"]').click();
     await shot('design-theme');
@@ -974,8 +1127,8 @@ try {
       for (const [path, marker] of [
         ['studio', '#studio-prompt'],
         ['plugins', '.plugin-card'],
-        ['schedule', '.first-post'],
-        ['automations', '.routine-starters'],
+        ['assets', '.asset-page'],
+        ['automations', '.studio-coming'],
         ['settings', '.settings-layout'],
         ['solutions/creators', '.ceramics'],
         ['about', '.company-page'],
@@ -1042,8 +1195,8 @@ try {
     await page.setViewportSize({ width: 425, height: 816 });
     await avatar.click();
     await page.getByRole('dialog').waitFor();
-    await page.getByRole('link', { name: /Usage & billing/ }).click();
-    await page.getByRole('heading', { name: 'Usage & billing' }).waitFor();
+    await page.getByRole('link', { name: /Plan & token usage/ }).click();
+    await page.getByRole('heading', { name: 'Plan & token usage' }).waitFor();
     const openNav = button('Open navigation');
     const closeNav = button('Close navigation');
     await openNav.press('Enter');
@@ -1411,7 +1564,7 @@ try {
     await go('/chat/' + template.chatId, '.preview-toolbar');
     await page.frameLocator('iframe').locator('h1').waitFor();
     await shot('audit-build');
-    assert.equal(await page.locator('.runly-app .stars').count(), 1);
+    assert.equal(await page.locator('.runly-app .sky[data-sky=night] .cloud-layer').count(), 4);
     await button('Share project').click();
     await page.getByText('Project access', { exact: true }).waitFor();
     await page.keyboard.press('Escape');
@@ -1588,7 +1741,9 @@ try {
             const b = el.getBoundingClientRect();
             return b.y + b.height / 2;
           });
-        assert.ok(Math.abs((await mid('.side-brand .side-new')) - (await mid('.side-brand'))) < 2);
+        assert.ok(
+          Math.abs((await mid('.side-brand .sidebar-wordmark')) - (await mid('.side-brand'))) < 2,
+        );
       }
       await go(folderPath, '.project-row-link');
       await fits();

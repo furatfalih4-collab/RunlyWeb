@@ -115,6 +115,58 @@ export async function finishVideo(
     );
   }
   let base = 'timeline';
+  // Grade the main cut first, then composite the independent muted video layers.
+  for (const [i, layer] of (t.videoLayers ?? []).entries()) {
+    const ready = 'layerbase' + i;
+    const overlay = 'layerfootage' + i;
+    const output = 'layeroutput' + i;
+    const w = Math.max(2, Math.floor((width * 0.34) / 2) * 2);
+    const h = Math.max(2, Math.floor((height * 0.34) / 2) * 2);
+    const x = layer.corner % 2 ? 'W*.04' : 'W-w-W*.04';
+    const y = layer.corner >= 2 ? 'H*.04' : 'H-h-H*.04';
+    filters.push(
+      '[' + base + ']' + (stack.length ? stack.splice(0).join(',') : 'null') + '[' + ready + ']',
+    );
+    filters.push(
+      '[' +
+        layer.source +
+        ':v:0]trim=start=' +
+        layer.start / fps +
+        ':end=' +
+        layer.end / fps +
+        ',setpts=PTS-STARTPTS,fps=30,scale=' +
+        w +
+        ':' +
+        h +
+        ':force_original_aspect_ratio=decrease:force_divisible_by=2,pad=' +
+        w +
+        ':' +
+        h +
+        ':(ow-iw)/2:(oh-ih)/2,setsar=1,setpts=PTS+' +
+        layer.at / fps +
+        '/TB[' +
+        overlay +
+        ']',
+    );
+    filters.push(
+      '[' +
+        ready +
+        '][' +
+        overlay +
+        ']overlay=x=' +
+        x +
+        ':y=' +
+        y +
+        ":eof_action=pass:repeatlast=0:enable='gte(t," +
+        layer.at / fps +
+        ')*lt(t,' +
+        (layer.at + layer.end - layer.start) / fps +
+        ")'[" +
+        output +
+        ']',
+    );
+    base = output;
+  }
   for (const [i, l] of t.layers.entries()) {
     if (l.kind === 'Box' && l.shape && l.shape !== 'Rectangle' && l.shape !== 'Line') {
       const file = 'shape' + i + '.pam';

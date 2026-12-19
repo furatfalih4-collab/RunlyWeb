@@ -45,7 +45,19 @@ export const timelineSchema = z
   .object({
     ...finishing.shape,
     format: z.enum(['source', '9:16', '16:9', '1:1']).default('source'),
-    clips: z.array(interval).min(1).max(24),
+    clips: z.array(interval).max(24),
+    videoLayers: z
+      .array(
+        z.object({
+          source: slot,
+          start: frame,
+          end: frame,
+          at: frame,
+          corner: z.number().int().min(0).max(3),
+        }),
+      )
+      .max(12)
+      .optional(),
     gain: z.number().min(0).max(2),
     fade: frame.max(60),
     captions: z
@@ -58,6 +70,8 @@ export const timelineSchema = z
       t.layers.some((l) => l.end <= l.start || l.end > lengthOf(t))
     )
       ctx.addIssue({ code: 'custom', message: 'Invalid layer or keyframe time' });
+    if (t.videoLayers?.some((l) => l.end - l.start < 3 || l.at + l.end - l.start > lengthOf(t)))
+      ctx.addIssue({ code: 'custom', message: 'Invalid video layer time' });
     if (lengthOf(t) > maxSeconds * fps)
       ctx.addIssue({ code: 'custom', message: 'Keep the timeline under three minutes.' });
     if (
@@ -69,6 +83,7 @@ export const timelineSchema = z
       ctx.addIssue({ code: 'custom', message: 'Check caption times' });
   });
 export type Timeline = z.infer<typeof timelineSchema>;
+export const mediaClips = (t: Timeline) => [...t.clips, ...(t.videoLayers ?? [])];
 export function clipFrames(c: { start: number; end: number; speed?: number }) {
   return Math.round((c.end - c.start) / (c.speed ?? 1));
 }
@@ -154,6 +169,14 @@ function cut(t: Timeline, start: number, end: number) {
     captions,
     layers,
     keys,
+    videoLayers: t.videoLayers?.flatMap((l) => {
+      const before = Math.max(0, Math.min(l.end - l.start, start - l.at));
+      const after = Math.max(0, Math.min(l.end - l.start, l.at + l.end - l.start - end));
+      return [
+        ...(before >= 3 ? [{ ...l, end: l.start + before }] : []),
+        ...(after >= 3 ? [{ ...l, start: l.end - after, at: shift(Math.max(l.at, end)) }] : []),
+      ];
+    }),
     voice:
       t.voice && shift(t.voice.start) < frames
         ? { ...t.voice, start: shift(t.voice.start) }
@@ -206,6 +229,7 @@ export function applyEdit(
       clips,
       voice: t.voice ? { ...t.voice, start: shift(t.voice.start) } : undefined,
       captions: t.captions.map(range),
+      videoLayers: t.videoLayers?.map((layer) => ({ ...layer, at: shift(layer.at) })),
       layers: t.layers.map(range),
       keys: t.keys.map((k) => ({ ...k, frame: shift(k.frame) })),
     };
@@ -231,6 +255,7 @@ export function applyEdit(
       clips,
       voice: t.voice ? { ...t.voice, start: shift(t.voice.start) } : undefined,
       captions: t.captions.map(range),
+      videoLayers: t.videoLayers?.map((layer) => ({ ...layer, at: shift(layer.at) })),
       layers: t.layers.map(range),
       keys: t.keys.map((k) => ({ ...k, frame: shift(k.frame) })),
     };
@@ -258,6 +283,14 @@ export function applyEdit(
         captions: [...t.captions, { start, end, text: e.text }].sort((a, b) => a.start - b.start),
       };
   }
+  if (!next.clips.length) throw Error('Keep at least one clip.');
+  if (next.videoLayers)
+    next = {
+      ...next,
+      videoLayers: next.videoLayers
+        .map((l) => ({ ...l, end: Math.min(l.end, l.start + lengthOf(next) - l.at) }))
+        .filter((l) => l.end - l.start >= 3),
+    };
   const checked = timelineSchema.safeParse(next);
   if (!checked.success)
     throw new Error('Keep at least one clip, up to 24 cuts and 40 non-overlapping captions.');

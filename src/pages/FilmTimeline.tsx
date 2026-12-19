@@ -47,6 +47,7 @@ type Props = {
   perform: (e: Edit) => void;
   subtitles: () => void;
   layer: (index: number) => void;
+  videoLayer: () => void;
 };
 export function FilmTimeline({
   timeline: t,
@@ -65,6 +66,7 @@ export function FilmTimeline({
   perform,
   subtitles,
   layer,
+  videoLayer,
 }: Props) {
   const [playing, play] = useState(false),
     [zoom, setZoom] = useState(1);
@@ -422,6 +424,25 @@ export function FilmTimeline({
                 style={{ left: (100 * k.frame) / length + '%' }}
                 onClick={() => player.current?.seekTo(k.frame)}
               />
+            ))}
+            {(t.videoLayers ?? []).map((l, i) => (
+              <div className="fx-track video-layer-track" key={'video-layer:' + i}>
+                <button
+                  data-item={'video-layer:' + i}
+                  title="Picture-in-picture layer"
+                  style={{
+                    left: (100 * l.at) / length + '%',
+                    width: (100 * (l.end - l.start)) / length + '%',
+                  }}
+                  onClick={() => {
+                    player.current?.pause();
+                    player.current?.seekTo(l.at);
+                    videoLayer();
+                  }}
+                >
+                  V{i + 2} · {files.find((f) => f.source === l.source)?.name ?? 'Video'}
+                </button>
+              </div>
             ))}
             {t.layers.map((l, i) => (
               <div className="fx-track" key={i}>

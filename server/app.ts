@@ -882,6 +882,35 @@ app.post('/api/jobs/:id/cancel', (req, res) => {
   cancelJob(job);
   res.json({ ok: true });
 });
+app.get('/api/assets', (req, res) => {
+  const rows = all(
+    `SELECT j.id,j.project_id,j.prompt,j.result,j.created_at,p.name AS project_name
+    FROM jobs j JOIN projects p ON p.id=j.project_id
+    WHERE j.status='completed' AND (p.owner_id=? OR EXISTS(
+      SELECT 1 FROM members m WHERE m.project_id=p.id AND m.user_id=?
+    )) ORDER BY j.created_at DESC`,
+    req.user.id,
+    req.user.id,
+  );
+  res.json(
+    rows.flatMap((row) => {
+      const result = JSON.parse(row.result || '{}');
+      if (!['png', 'jpg', 'webp', 'mp4'].includes(result.extension)) return [];
+      return [
+        {
+          id: row.id,
+          project_id: row.project_id,
+          name: row.prompt || row.project_name,
+          project_name: row.project_name,
+          created_at: row.created_at,
+          kind: result.extension === 'mp4' ? 'video' : 'image',
+          extension: result.extension,
+          src: '/api/media/' + row.id,
+        },
+      ];
+    }),
+  );
+});
 app.get('/api/media/:id', (req, res) => {
   const job = one('SELECT * FROM jobs WHERE id=? AND status=?', String(req.params.id), 'completed');
   if (!job) throw Object.assign(new Error('Media not found'), { status: 404 });
@@ -933,6 +962,10 @@ app.get('/api/usage', (req, res) =>
   res.json({
     ...statement(req.user.id),
     plan: req.user.plan,
+    tokens: one(
+      'SELECT COALESCE(SUM(input_tokens),0) AS input,COALESCE(SUM(output_tokens),0) AS output FROM usage WHERE user_id=?',
+      req.user.id,
+    ),
     ledger: all(
       "SELECT amount,reason,created_at FROM ledger WHERE user_id=? AND reason NOT IN ('Budget reservation','Budget settlement') ORDER BY created_at DESC LIMIT 100",
       req.user.id,

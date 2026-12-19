@@ -195,7 +195,7 @@ try {
   assert.equal(await page.locator('.cloud-sign,.cloud-layer').count(), 0);
   await button('Settings').click();
   await page.getByLabel('Plain background').uncheck();
-  const animate = page.getByLabel('Moving clouds and stars');
+  const animate = page.getByLabel('Moving clouds');
   await animate.uncheck();
   const position = () => page.locator('.layer-2').evaluate((el) => getComputedStyle(el).transform);
   await page.goBack();
@@ -210,16 +210,18 @@ try {
   await button('Settings').click();
   await button('Night').click();
   await page.goBack();
-  const starPosition = () =>
-    page.locator('.starlight').evaluate((el) => getComputedStyle(el).transform);
-  const before = await starPosition();
+  const nightClouds = page.locator('.sky[data-sky="night"] .cloud-layer');
+  await nightClouds.first().waitFor();
+  assert.equal(await nightClouds.count(), 4);
+  assert.equal(await page.locator('.starlight,.stars').count(), 0);
+  const before = await position();
   await page.waitForTimeout(450);
   await shot('night');
   await mark.waitFor();
   assert.equal(await mark.evaluate((el) => getComputedStyle(el).transform), 'none');
   await checkButton(page.locator('.night-primary'));
   await checkButton(page.locator('.night-pill'));
-  assert.notEqual(await starPosition(), before);
+  assert.notEqual(await position(), before, 'Night clouds drift while animation is enabled');
   await button('Settings').click();
   await button('Light').click();
   await page.goBack();

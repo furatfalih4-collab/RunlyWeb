@@ -22,6 +22,7 @@ import {
   maxSeconds,
   edits,
   timelineSchema,
+  mediaClips,
   lengthOf,
   fadeFrames,
   type Timeline,
@@ -260,6 +261,7 @@ editorRouter.post(
       fail('Invalid edit data');
     }
     const t = timelineSchema.parse(json);
+    if (!t.clips.length) fail('Add a clip before exporting.');
     const sizes = z
       .array(
         z
@@ -271,7 +273,7 @@ editorRouter.post(
       .min(1)
       .max(12)
       .parse(json.sizes ?? [data.length - offset]);
-    const used = new Set(t.clips.map((c) => c.source ?? 0));
+    const used = new Set(mediaClips(t).map((c) => c.source ?? 0));
     if (
       sizes.reduce((n: number, v: number) => n + v, offset) !== data.length ||
       used.size !== sizes.length ||
@@ -326,7 +328,7 @@ editorRouter.post(
           !(duration > 0 && duration <= maxSeconds) ||
           !(video.width > 0 && video.height > 0) ||
           video.width * video.height > 9000000 ||
-          t.clips.some((c) => (c.source ?? 0) === i && c.end > Math.ceil(duration * fps) + 1)
+          mediaClips(t).some((c) => (c.source ?? 0) === i && c.end > Math.ceil(duration * fps) + 1)
         )
           fail('Use a video up to three minutes and 4K.');
         sources.push({ ...video, audio });

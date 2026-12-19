@@ -12,7 +12,6 @@ import {
   Workflow,
   ShieldCheck,
   Clock3,
-  CalendarDays,
   FolderOpen,
   Layers,
   Video,
@@ -20,7 +19,6 @@ import {
   Sun,
   Moon,
   Clapperboard,
-  LayoutTemplate,
 } from 'lucide-react';
 import { useApp, SignOut } from '../App';
 import { Modal } from '../components';
@@ -96,10 +94,6 @@ export function PhoneBar({
               <Puzzle />
               Plugins
             </Link>
-            <Link to="/schedule">
-              <CalendarDays />
-              Schedule
-            </Link>
             <Link to="/automations">
               <Clock3 />
               Automations
@@ -108,9 +102,9 @@ export function PhoneBar({
               <Video />
               Video editor
             </Link>
-            <Link to="/editor?view=assets">
+            <Link to="/assets">
               <FolderOpen />
-              Assets
+              Library
             </Link>
             <Link to="/editor?view=templates">
               <Layers />
@@ -138,19 +132,15 @@ export function PhoneBar({
             )}
             <Link to="/usage">
               <CreditCard />
-              {config.plan?.name} · Usage & billing
+              {config.plan?.name} · Plan & token usage
             </Link>
             <Link to="/projects">
               <LayoutGrid />
               Projects
             </Link>
-            <Link to="/templates">
-              <LayoutTemplate />
-              Starting points
-            </Link>
             <Link to="/studio">
               <Clapperboard />
-              Creative studio
+              Image studio
             </Link>
             <SignOut />
           </nav>
