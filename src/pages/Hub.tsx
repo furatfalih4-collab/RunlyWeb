@@ -16,8 +16,11 @@ import {
   ShieldCheck,
   FolderOpen,
   MessageSquare,
-  Globe,
+  GraduationCap,
+  PenLine,
+  Brain,
   Code2,
+  Clapperboard,
   FileText,
   Link2,
   Archive,
@@ -27,9 +30,6 @@ import {
   Check,
   ArrowUp,
   X,
-  Workflow,
-  Mail,
-  Globe2,
   ExternalLink,
 } from 'lucide-react';
 import { api, post } from '../api';
@@ -125,18 +125,8 @@ export default function Hub({ section }: { section: 'new' | 'chats' | 'plugins' 
     return (
       <div className="new-chat-page">
         <div className="new-chat-center">
-          <Link className="phone-tools" to="/connect">
-            <span>
-              <Mail />
-              <Globe2 />
-              <Workflow />
-            </span>
-            Connect your tools
-          </Link>
-
           <h1>
-            <span className="desktop-question">What are we working on</span>
-            <span className="mobile-only">What’s the vision</span>
+            What’s on your mind
             {user.name.split(' ')[0] && !['Personal', 'Local'].includes(user.name.split(' ')[0])
               ? ', ' + user.name.split(' ')[0]
               : ''}
@@ -144,30 +134,30 @@ export default function Hub({ section }: { section: 'new' | 'chats' | 'plugins' 
           </h1>
 
           <NewComposer projects={projects} />
-          <div className="starter-prompts">
-            {[
+          <div className="starter-prompts" aria-label="Prompt starters">
+            {(
               [
-                Globe,
-                'Build a website',
-                'Build a responsive website for my business. First ask me about the business and what visitors should do.',
-              ],
-              [
-                Code2,
-                'Make an application',
-                'Help me build an application. Start by clarifying who it is for and the main workflow.',
-              ],
-              [
-                FileText,
-                'Work through an idea',
-                'Help me shape a business idea. Ask me one focused question at a time.',
-              ],
-            ].map(([Icon, title, prompt]: any) => (
+                [
+                  GraduationCap,
+                  'Explore a topic',
+                  'Help me learn something step by step. Start by asking what I’d like to understand.',
+                  'chat',
+                ],
+                [Image, 'Create an image', '', 'image'],
+                [
+                  PenLine,
+                  'Write or edit',
+                  'Help me write or revise a draft. Start by asking what I’m working on and who it’s for.',
+                  'chat',
+                ],
+              ] as const
+            ).map(([Icon, title, prompt, mode]) => (
               <button
                 key={title}
                 onClick={() =>
                   window.dispatchEvent(
                     new CustomEvent('runly:prompt', {
-                      detail: { prompt, mode: Icon === FileText ? 'chat' : 'agent' },
+                      detail: { prompt, mode },
                     }),
                   )
                 }
@@ -390,13 +380,21 @@ function NewComposer({ projects }: { projects: any[] }) {
     const fn = (e: Event) => {
       const { prompt, mode } = (e as CustomEvent).detail;
       setMode(mode);
-      setPrompt(prompt);
+      setPrompt((current) => prompt || current);
       input.current?.focus();
     };
     window.addEventListener('runly:prompt', fn);
     return () => window.removeEventListener('runly:prompt', fn);
   }, []);
   const availableProjects = projects.filter((p) => p.role !== 'viewer');
+  const ModeIcon =
+    (
+      [
+        ['agent', Code2],
+        ['image', Image],
+        ['video', Clapperboard],
+      ] as const
+    ).find(([value]) => value === mode)?.[1] ?? Brain;
   async function submit() {
     if (!prompt.trim() || busy) return;
     setBusy(true);
@@ -455,49 +453,91 @@ function NewComposer({ projects }: { projects: any[] }) {
           void submit();
         }}
       >
-        <Prompt
-          ref={input}
-          aria-label="Message Runly"
-          placeholder={mode === 'agent' ? 'Build a website for…' : 'Message Runly'}
-          maxLength={mode === 'video' ? 1000 : 16000}
-          value={prompt}
-          onChange={(e) => setPrompt(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
-              e.preventDefault();
-              void submit();
+        <div className="welcome-composer-main">
+          {attachment && (
+            <div className="attachment-chip">
+              {isPicture(attachment) ? <Thumbnail file={attachment} /> : <FileText />}
+              <span className="attachment-name" title={attachment.name}>
+                {attachment.name}
+              </span>
+              <button
+                type="button"
+                className="icon-button"
+                aria-label="Remove attachment"
+                onClick={() => setAttachment(null)}
+              >
+                <X />
+              </button>
+            </div>
+          )}
+          <label className="icon-button composer-attach" title="Attach a text file or picture">
+            <Plus />
+            <input
+              type="file"
+              aria-label="Attach a text file or picture"
+              accept="image/png,image/jpeg,image/webp,.txt,.md,.csv,.json,.html,.css,.js,.ts,.tsx,.jsx,.py,.sql"
+              onChange={(e) => {
+                setAttachment(e.target.files?.[0] || null);
+                e.target.value = '';
+              }}
+            />
+          </label>
+          <Prompt
+            ref={input}
+            aria-label="Message Runly"
+            placeholder={
+              mode === 'agent'
+                ? 'Describe what to build…'
+                : mode === 'image'
+                  ? 'Describe an image…'
+                  : mode === 'video'
+                    ? 'Describe a video…'
+                    : 'Ask Runly'
             }
-          }}
-        />
-        {attachment && (
-          <div className="attachment-chip">
-            {isPicture(attachment) ? <Thumbnail file={attachment} /> : <FileText />}
-            {attachment.name}
-            <button
-              type="button"
-              className="icon-button"
-              aria-label="Remove attachment"
-              onClick={() => setAttachment(null)}
+            maxLength={mode === 'video' ? 1000 : 16000}
+            value={prompt}
+            onChange={(e) => setPrompt(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+                e.preventDefault();
+                void submit();
+              }
+            }}
+          />
+          <div className="welcome-composer-tools">
+            <Choice
+              label="Conversation mode"
+              value={mode}
+              change={setMode}
+              options={modes}
+              className="choice-button welcome-mode"
             >
-              <X />
+              <ModeIcon aria-hidden="true" />
+              <span>{modes.find(([key]) => key === mode)?.[1]}</span>
+            </Choice>
+            <Dictation
+              disabled={busy}
+              append={(s) =>
+                setPrompt((old) =>
+                  [old, s]
+                    .filter(Boolean)
+                    .join(' ')
+                    .slice(0, mode === 'video' ? 1000 : 16000),
+                )
+              }
+            />
+            <button
+              className="composer-send"
+              aria-label="Send message"
+              disabled={!prompt.trim() || busy}
+            >
+              {busy ? <span className="loading-stroke" /> : <ArrowUp />}
             </button>
           </div>
-        )}
-        <div className="welcome-composer-tools">
-          <div>
-            <label className="icon-button" title="Attach a text file or picture">
-              <Plus />
-              <input
-                type="file"
-                aria-label="Attach a text file or picture"
-                accept="image/png,image/jpeg,image/webp,.txt,.md,.csv,.json,.html,.css,.js,.ts,.tsx,.jsx,.py,.sql"
-                onChange={(e) => {
-                  setAttachment(e.target.files?.[0] || null);
-                  e.target.value = '';
-                }}
-              />
-            </label>
-            <Choice label="Conversation mode" value={mode} change={setMode} options={modes} />
+        </div>
+        {(availableProjects.length > 0 ||
+          (config.models.length > 1 && ['agent', 'chat'].includes(mode))) && (
+          <div className="welcome-composer-options" aria-label="Conversation settings">
             {config.models.length > 1 && ['agent', 'chat'].includes(mode) && (
               <ModelChoice value={model} change={setModel} />
             )}
@@ -513,24 +553,13 @@ function NewComposer({ projects }: { projects: any[] }) {
                 ]}
               >
                 <FolderOpen size={16} />
-                {projectId && (
-                  <span>{availableProjects.find((p) => p.id === projectId)?.name}</span>
-                )}
+                <span>
+                  {availableProjects.find((p) => p.id === projectId)?.name ?? 'No project'}
+                </span>
               </Choice>
             )}
-            <Dictation
-              disabled={busy}
-              append={(s) => setPrompt((old) => [old, s].filter(Boolean).join(' ').slice(0, 16000))}
-            />
           </div>
-          <button
-            className="composer-send"
-            aria-label="Send message"
-            disabled={!prompt.trim() || busy}
-          >
-            {busy ? <span className="loading-stroke" /> : <ArrowUp />}
-          </button>
-        </div>
+        )}
       </form>
       <p className={mode === 'chat' || mode === 'auto' ? 'sr-only' : 'composer-footnote'}>
         {mode === 'auto'

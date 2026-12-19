@@ -73,7 +73,80 @@ try {
       break;
     await page.waitForTimeout(100);
   }
-  if (process.argv.includes('--tools')) {
+  if (process.argv.includes('--composer')) {
+    await post('auth/local', {});
+    await post('projects', { kind: 'app', name: 'Composer notes' });
+    for (const [width, height] of [
+      [1440, 900],
+      [390, 844],
+      [320, 568],
+    ]) {
+      await page.setViewportSize({ width, height });
+      await go('/workspace', '.welcome-composer-main');
+      const prompt = page.getByLabel('Message Runly');
+      const mode = page.getByLabel('Conversation mode');
+      const send = page.locator('.welcome-composer .composer-send');
+      const context = page.getByLabel('Project context');
+      await context.click();
+      await page.getByRole('option', { name: 'Composer notes', exact: true }).click();
+      assert.match(await context.textContent(), /Composer notes/);
+      await context.click();
+      await page.getByRole('option', { name: 'No project', exact: true }).click();
+      assert.ok(await send.isDisabled());
+      await prompt.fill('One line');
+      assert.ok(await send.isEnabled());
+      const single = await prompt.evaluate((el) => el.offsetHeight);
+      const compact = await page.locator('.welcome-composer-main').boundingBox();
+      assert.ok(single <= 26 && compact.height <= 64, 'The first line stays compact');
+      await prompt.press('Shift+Enter');
+      await prompt.pressSequentially('Second line');
+      assert.ok(
+        (await prompt.evaluate((el) => el.offsetHeight)) > single,
+        'The input expands for another line',
+      );
+      await prompt.fill('');
+      await button('Create an image').click();
+      assert.match(await mode.textContent(), /Image/);
+      assert.equal(await prompt.getAttribute('placeholder'), 'Describe an image…');
+      await button('Explore a topic').click();
+      assert.match(await mode.textContent(), /Chat/);
+      assert.match(await prompt.inputValue(), /learn/);
+      await button('Write or edit').click();
+      assert.match(await prompt.inputValue(), /revise/);
+      await page.getByLabel('Attach a text file or picture').setInputFiles({
+        name: 'brief.txt',
+        mimeType: 'text/plain',
+        buffer: Buffer.from('Test brief'),
+      });
+      await page.locator('.attachment-chip').getByText('brief.txt').waitFor();
+      await button('Remove attachment').click();
+      await page.locator('.attachment-chip').waitFor({ state: 'detached' });
+      await prompt.fill('');
+      await mode.click();
+      await page.getByRole('option', { name: 'Auto', exact: true }).click();
+      await fits();
+      await shot('composer-home-' + width);
+      if (width <= 760) {
+        const form = await page.locator('.welcome-composer-main').boundingBox();
+        const dock = await page.locator('.phone-dock').boundingBox();
+        assert.ok(form.y + form.height < dock.y, 'Composer clears the mobile dock');
+      }
+    }
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await go('/workspace', '.welcome-composer-main');
+    await page.getByLabel('Conversation mode').click();
+    await page.getByRole('option', { name: 'Chat', exact: true }).click();
+    const message = 'Help me explore a simple idea';
+    await page.getByLabel('Message Runly').fill(message);
+    await button('Send message').click();
+    await page.waitForURL('**/chat/*');
+    const id = new URL(page.url()).pathname.split('/').at(-1);
+    const saved = await page.request.get('/api/chats/' + id);
+    assert.ok(saved.ok());
+    assert.equal((await saved.json()).name, message);
+    assert.deepEqual(errors, []);
+    console.log('Compact composer, prompt starters, context and attachments verified');
+  } else if (process.argv.includes('--tools')) {
     await post('auth/local', {});
     await go('/workspace', '.side-nav');
     const nav = page.locator('.side-nav');
