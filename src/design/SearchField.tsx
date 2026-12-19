@@ -1,18 +1,23 @@
 import { Search, X } from 'lucide-react';
-import { useRef } from 'react';
+import { useRef, useEffect } from 'react';
 
 export function SearchField({
   label,
+  focusKey,
   placeholder = label,
   value,
   onChange,
 }: {
   label: string;
+  focusKey?: string;
   placeholder?: string;
   value: string;
   onChange: (value: string) => void;
 }) {
   const field = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (focusKey) field.current?.focus();
+  }, [focusKey]);
   return (
     <div className="search-field">
       <Search aria-hidden="true" />

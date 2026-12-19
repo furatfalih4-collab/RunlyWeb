@@ -20,13 +20,19 @@ import {
   CircleHelp,
   ChevronRight,
   Clapperboard,
-  LayoutTemplate,
+  Workflow,
+  ChartNoAxesColumn,
   Search,
+  Code2,
+  Image,
+  Layers,
+  FolderOpen,
+  MessageCircle,
+  Link2,
+  CalendarClock,
   MessagesSquare,
-  Blocks,
   Send,
   Puzzle,
-  Workflow,
   Settings2,
   Sun,
   Moon,
@@ -65,7 +71,24 @@ import './design/continuity.css';
 import './design/finish.css';
 import './design/refinement.css';
 import './design/controls.css';
+import './design/workspace-tools.css';
 import type { Queue } from './pages/WaitlistRoster';
+const studioApps = [
+  ['Chats', MessageCircle, '/chats', '#12af70'],
+  ['Build', Code2, '/templates', '#1786ed'],
+  ['Images', Image, '/studio', '#f18a19'],
+  ['Video', Clapperboard, '/editor?view=projects', '#ee456b'],
+  ['Assets', FolderOpen, '/editor?view=assets', '#367be9'],
+  ['Templates', Layers, '/editor?view=templates', '#8652e6'],
+  ['Connectors', Link2, '/connect', '#0ea9a8'],
+  ['Plugins', Puzzle, '/plugins', '#635cd7'],
+  ['Schedule', CalendarClock, '/schedule', '#e65a4b'],
+  ['Automations', Workflow, '/automations', '#d16abb'],
+  ['Usage', ChartNoAxesColumn, '/usage', '#4586ad'],
+  ['Settings', Settings2, '/settings', '#586884'],
+] as const;
+const Routines = lazy(() => import('./pages/Routines'));
+
 const isGuest = !!document.querySelector('meta[name="runly-entry"][content="guest"]');
 const ProjectForm = lazy(() =>
   import('./pages/Projects').then((m) => ({ default: m.ProjectForm })),
@@ -366,7 +389,8 @@ export function App() {
               <Route path={workspacePaths.chat} element={<Workspace />} />
               <Route path={workspacePaths.plugins} element={<Hub section="plugins" />} />
               <Route path={workspacePaths.connect} element={<Hub section="connect" />} />
-              <Route path={workspacePaths.automations} element={<Hub section="automations" />} />
+              <Route path={workspacePaths.schedule} element={<Hub section="schedule" />} />
+              <Route path={workspacePaths.automations} element={<Routines />} />
               <Route path={workspacePaths.feedback} element={<Feedback />} />
               <Route path={workspacePaths.editor} element={<FilmEditor />} />
               <Route path={workspacePaths.studio} element={<Studio />} />
@@ -549,7 +573,10 @@ function Shell({ children }: { children: ReactNode }) {
         (isProject ? ' project-route' : '')
       }
     >
-      {(isChat || location.pathname === '/workspace') && (
+      {(isChat ||
+        ['/workspace', '/connect', '/plugins', '/schedule', '/automations'].includes(
+          location.pathname,
+        )) && (
         <Atmosphere
           theme={theme}
           plain={plainBackground[0]}
@@ -605,6 +632,14 @@ function Shell({ children }: { children: ReactNode }) {
               <span>New chat</span>
             </Link>
             <div>
+              <Link
+                className="icon-button"
+                to="/chats?search=1"
+                title="Search chats"
+                aria-label="Search chats"
+              >
+                <Search />
+              </Link>
               <button
                 ref={drawerToggle}
                 className="icon-button"
@@ -618,21 +653,17 @@ function Shell({ children }: { children: ReactNode }) {
               </button>
             </div>
           </div>
-          <nav className="side-nav">
-            {[
-              [Search, 'Search', '/chats'],
-              [Blocks, 'Connectors', '/connect'],
-              [Puzzle, 'Plugins', '/plugins'],
-              [Workflow, 'Automations', '/automations'],
-              [Clapperboard, 'Video editor', '/editor?view=projects'],
-            ].map(([Icon, label, path]: any) => (
-              <NavLink key={path} to={path} end>
-                <Icon />
-                <span>{label}</span>
-              </NavLink>
-            ))}
-          </nav>
           <div className="side-history">
+            <nav className="side-nav" aria-label="Studio apps">
+              {studioApps.map(([label, Icon, to, color]) => (
+                <NavLink key={to} to={to} end>
+                  <span className="studio-app-icon" style={{ backgroundColor: color }}>
+                    <Icon aria-hidden="true" />
+                  </span>
+                  {label}
+                </NavLink>
+              ))}
+            </nav>
             <div className="side-label folder-heading">
               <Link to="/projects" aria-label="Manage projects">
                 Projects
@@ -751,11 +782,15 @@ function Shell({ children }: { children: ReactNode }) {
                 </div>
                 <div>
                   <strong>{profileName}</strong>
+                  <small>{config.plan?.name ?? 'Personal workspace'}</small>
                 </div>
                 <MoreHorizontal />
               </summary>
               <div className="profile-popover">
-                <div className="profile-email">{user.email}</div>
+                <div className="profile-email">
+                  <strong>{profileName}</strong>
+                  <span>{user.email}</span>
+                </div>
                 {balance && (
                   <Link className="account-balance" to="/usage">
                     <strong>
@@ -783,10 +818,19 @@ function Shell({ children }: { children: ReactNode }) {
                     </small>
                   </Link>
                 )}
-                <Link to="/feedback">
-                  <MessagesSquare />
-                  Feedback
+                <Link to="/settings">
+                  <Settings2 />
+                  Account settings
                 </Link>
+                <Link to="/usage">
+                  <ChartNoAxesColumn />
+                  Usage & billing
+                </Link>
+                <Link to="/pricing">
+                  <CreditCard />
+                  Pricing
+                </Link>
+                <hr />
                 <Link to="/docs">
                   <BookOpen />
                   Documentation
@@ -795,30 +839,11 @@ function Shell({ children }: { children: ReactNode }) {
                   <CircleHelp />
                   Help center
                 </Link>
-                <Link to="/settings">
-                  <Settings2 />
-                  Settings
+                <Link to="/feedback">
+                  <MessagesSquare />
+                  Feedback
                 </Link>
-                <Link to="/pricing">
-                  <CreditCard />
-                  Pricing
-                </Link>
-                <Link to="/usage">
-                  <CreditCard />
-                  Usage & billing
-                </Link>
-                <Link to="/plugins">
-                  <Puzzle />
-                  Plugins
-                </Link>
-                <Link to="/studio">
-                  <Clapperboard />
-                  Creative studio
-                </Link>
-                <Link to="/templates">
-                  <LayoutTemplate />
-                  Starting points
-                </Link>
+                <hr />
                 <button onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}>
                   {theme === 'dark' ? <Sun /> : <Moon />}
                   {theme === 'dark' ? 'Light appearance' : 'Dark appearance'}

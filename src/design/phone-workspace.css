@@ -408,7 +408,7 @@
     display: flex;
   }
   .runly-app .workspace .conversation-only .run-composer {
-    margin: 6px 6px calc(8px + env(safe-area-inset-bottom));
+    margin: 6px 10px calc(14px + env(safe-area-inset-bottom));
     padding: 13px 10px 10px;
     border-radius: 26px;
   }

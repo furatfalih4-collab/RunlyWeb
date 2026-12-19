@@ -51,9 +51,6 @@
 .night :is(.phone-scroll, .sky-menu, .sheet-scroll) {
   overscroll-behavior: contain;
 }
-.runly-app .side-history {
-  scrollbar-gutter: stable;
-}
 .runly-app .side-footer .profile-popover {
   width: 100%;
   max-height: min(62dvh, 440px);

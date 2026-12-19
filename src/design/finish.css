@@ -173,17 +173,9 @@
     0 2px 6px #08192b09,
     0 12px 40px #08192b0d,
     inset 0 0 0 1px var(--soft-line);
-  border-radius: 22px;
+  border-radius: 0;
 }
 @media (min-width: 761px) {
-  .runly-app .app-sidebar {
-    left: 8px;
-    top: 8px;
-    height: calc(100dvh - 16px);
-  }
-  .runly-app.tucked .app-sidebar {
-    transform: translateX(calc(-100% - 24px));
-  }
   .runly-app.tucked:not(.conversation-route) .app-content:not(:has(.new-chat-page)) {
     padding-top: 36px;
   }
@@ -210,10 +202,6 @@
 .runly-app .app-sidebar .side-new svg {
   color: inherit;
 }
-.runly-app .side-nav {
-  display: grid;
-  gap: 4px;
-}
 .runly-app .app-sidebar :is(.side-nav a, .side-admin, .side-feedback) {
   display: flex;
   align-items: center;
@@ -235,6 +223,17 @@
   height: 18px;
   stroke-width: 1.75;
   color: inherit;
+}
+@media (prefers-reduced-motion: no-preference) and (hover: hover) {
+  .runly-app[data-reduce='false'] .studio-app-icon {
+    transition: transform 200ms var(--settle);
+  }
+  .runly-app[data-reduce='false'] .side-nav a:is(:hover, :focus-visible) .studio-app-icon {
+    transform: translateY(-1px) scale(1.06);
+  }
+  .runly-app[data-reduce='false'] .side-nav a:active .studio-app-icon {
+    transform: scale(0.96);
+  }
 }
 .runly-app .app-sidebar .side-feedback span {
   display: inline;
@@ -412,7 +411,7 @@
   :root .runly-app[data-theme] .app-sidebar {
     width: min(294px, calc(100% - 40px));
     background: var(--sidebar);
-    border-radius: 0 22px 22px 0;
+    border-radius: 0;
     box-shadow: none;
     padding-bottom: max(12px, env(safe-area-inset-bottom));
   }

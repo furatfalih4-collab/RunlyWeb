@@ -1,3 +1,4 @@
+import { routineRouter, createDueDrafts } from './routines.js';
 import { verifySoul } from './generation.js';
 import { fail } from './policy.js';
 import { reserve, settle, recordCost } from './budget.js';
@@ -413,6 +414,7 @@ function publishError(postId: string, error: unknown) {
   );
 }
 export const connectionRouter = Router();
+connectionRouter.use(routineRouter);
 connectionRouter.get('/connections', (req, res) =>
   res.json({
     providers: [
@@ -630,6 +632,11 @@ export function startContentWorker() {
     if (busy) return;
     busy = true;
     try {
+      try {
+        createDueDrafts();
+      } catch {
+        console.error('Recurring drafts could not run. Retrying next cycle.');
+      }
       for (const p of all(
         "SELECT * FROM social_posts WHERE status='scheduled' AND scheduled_at<=? LIMIT 10",
         Date.now(),

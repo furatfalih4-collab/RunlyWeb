@@ -131,6 +131,7 @@ export const workspacePaths = {
   chat: '/chat/:chatId',
   plugins: '/plugins',
   connect: '/connect',
+  schedule: '/schedule',
   automations: '/automations',
   feedback: '/feedback',
   studio: '/studio',

@@ -12,6 +12,10 @@ import {
   Workflow,
   ShieldCheck,
   Clock3,
+  CalendarDays,
+  FolderOpen,
+  Layers,
+  Video,
   Puzzle,
   Sun,
   Moon,
@@ -92,9 +96,25 @@ export function PhoneBar({
               <Puzzle />
               Plugins
             </Link>
+            <Link to="/schedule">
+              <CalendarDays />
+              Schedule
+            </Link>
             <Link to="/automations">
               <Clock3 />
               Automations
+            </Link>
+            <Link to="/editor?view=projects">
+              <Video />
+              Video editor
+            </Link>
+            <Link to="/editor?view=assets">
+              <FolderOpen />
+              Assets
+            </Link>
+            <Link to="/editor?view=templates">
+              <Layers />
+              Video templates
             </Link>
             <Link to="/pricing">
               <Zap />

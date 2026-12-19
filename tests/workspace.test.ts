@@ -500,3 +500,33 @@ test('publishing requires an explicit action, refreshes expired credentials and 
     globalThis.fetch = originalFetch;
   }
 });
+
+test('recurring drafts are private, isolated, pausable and catch up once after downtime', async () => {
+  const { createDueDrafts } = await import('../server/routines.js');
+  const start = Date.now() + 120000;
+  const body = { title: 'New this week', content: 'Behind the scenes', days: 7, next_at: start };
+  await a
+    .post('/api/routines')
+    .send({ ...body, days: 0 })
+    .expect(400);
+  const path = '/api/routines/' + (await a.post('/api/routines').send(body).expect(201)).body.id;
+  assert.deepEqual((await b.get('/api/routines')).body, []);
+  await b.patch(path).send({ active: false }).expect(404);
+  await b.delete(path).expect(404);
+  await a.patch(path).send({ active: false }).expect(200);
+  const drafts = () =>
+    all('SELECT * FROM social_posts WHERE user_id=? AND content=?', userId, body.content);
+  createDueDrafts(start);
+  assert.equal(drafts().length, 0);
+  await a.patch(path).send({ active: true }).expect(200);
+  const later = start + 18 * 86400000;
+  createDueDrafts(later);
+  createDueDrafts(later);
+  assert.equal(drafts().length, 1);
+  assert.equal(drafts()[0].status, 'draft');
+  assert.equal(drafts()[0].connection_id, null);
+  assert.equal((await a.get('/api/routines')).body[0].next_at, start + 21 * 86400000);
+  await a.delete(path).expect(200);
+  createDueDrafts(start + 22 * 86400000);
+  assert.equal(drafts().length, 1);
+});
