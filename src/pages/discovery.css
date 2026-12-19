@@ -159,7 +159,9 @@
   background: #0b192e;
 }
 [data-theme='dark'] .example-stage::before {
-  background: url('/landing/starlight.svg') center/cover;
+  background:
+    linear-gradient(150deg, #0b192eb0, #29435f99),
+    url('/landing/cirrus-1.webp') center bottom / cover no-repeat;
 }
 [data-plain='true'] .example-stage::before {
   display: none;

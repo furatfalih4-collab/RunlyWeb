@@ -25,7 +25,9 @@ import {
   Search,
   Image,
   Layers,
-  FolderOpen,
+  LibraryBig,
+  LayoutGrid,
+  PanelLeft,
   MessageCircle,
   Link2,
   MessagesSquare,
@@ -72,14 +74,17 @@ import './design/controls.css';
 import './design/workspace-tools.css';
 import './design/studio-refresh.css';
 import type { Queue } from './pages/WaitlistRoster';
-const studioApps = [
+const primaryApps = [
+  ['New chat', SquarePen, '/workspace'],
+  ['Library', LibraryBig, '/assets'],
+  ['Plugins', Puzzle, '/plugins'],
+] as const;
+const moreApps = [
   ['Chats', MessageCircle, '/chats'],
   ['Images', Image, '/studio'],
   ['Video editor', Clapperboard, '/editor?view=projects'],
-  ['Assets', FolderOpen, '/assets'],
   ['Video templates', Layers, '/editor?view=templates'],
   ['Connectors', Link2, '/connect'],
-  ['Plugins', Puzzle, '/plugins'],
   ['Automations', Workflow, '/automations'],
   ['Settings', Settings2, '/settings'],
 ] as const;
@@ -447,6 +452,8 @@ function Shell({ children }: { children: ReactNode }) {
     [mobile, setMobile] = useState(false),
     [chats, setChats] = useState<ProjectChat[]>([]),
     [projects, setProjects] = useState<Project[]>([]),
+    [historyReady, setHistoryReady] = useState(false),
+    [moreOpen, setMoreOpen] = useState(false),
     [theme, setTheme] = useState(() => savedTheme());
   const reduceMotion = useOption('runly-reduce-motion', false);
   const plainBackground = useOption('runly-plain', false);
@@ -469,6 +476,11 @@ function Shell({ children }: { children: ReactNode }) {
   }, [location.pathname, location.hash]);
   const mobileTrigger = useRef<HTMLElement>(null);
   const drawerToggle = useRef<HTMLButtonElement>(null);
+  const moreToggle = useRef<HTMLButtonElement>(null);
+  const activeApp =
+    location.pathname +
+    (location.pathname === '/editor' ? location.search || '?view=projects' : '');
+  const moreActive = moreApps.some(([, , to]) => to === activeApp) || activeApp === '/admin';
   const openNavigation = useCallback((trigger = document.activeElement) => {
     mobileTrigger.current = trigger instanceof HTMLElement ? trigger : null;
     setMobile(true);
@@ -498,7 +510,10 @@ function Shell({ children }: { children: ReactNode }) {
         setChats(c);
         setProjects(p);
       })
-      .catch(() => {});
+      .catch(() => {})
+      .finally(() => {
+        if (!signal.aborted) setHistoryReady(true);
+      });
     return () => controller.abort();
   }, [revision, location.pathname]);
   useEffect(() => {
@@ -536,6 +551,7 @@ function Shell({ children }: { children: ReactNode }) {
   useEffect(() => {
     mobileTrigger.current = null;
     setMobile(false);
+    setMoreOpen(false);
     document
       .querySelectorAll<HTMLDetailsElement>('.profile-menu[open]')
       .forEach((d) => (d.open = false));
@@ -618,7 +634,7 @@ function Shell({ children }: { children: ReactNode }) {
             aria-expanded={false}
             onClick={collapse}
           >
-            <Menu />
+            <PanelLeft />
           </button>
         </>
       )}
@@ -639,10 +655,7 @@ function Shell({ children }: { children: ReactNode }) {
           inert={narrow ? !mobile : collapsed}
         >
           <div className="side-brand">
-            <Link className="side-new" to="/workspace" title="New chat">
-              <SquarePen />
-              <span>New chat</span>
-            </Link>
+            <span className="sidebar-wordmark">Runly</span>
             <div>
               <Link
                 className="icon-button"
@@ -661,32 +674,76 @@ function Shell({ children }: { children: ReactNode }) {
                 aria-expanded
                 title={narrow ? undefined : sidebarAction}
               >
-                <Menu />
+                <PanelLeft />
               </button>
             </div>
           </div>
           <div className="side-history">
             <nav className="side-nav" aria-label="Studio apps">
-              {studioApps.map(([label, Icon, to]) => (
-                <Link
-                  key={to}
-                  to={to}
-                  aria-current={
-                    location.pathname +
-                      (location.pathname === '/editor'
-                        ? location.search || '?view=projects'
-                        : '') ===
-                    to
-                      ? 'page'
-                      : undefined
-                  }
-                >
-                  <span className="studio-app-icon">
-                    <Icon aria-hidden="true" />
-                  </span>
+              {primaryApps.map(([label, Icon, to]) => (
+                <Link key={to} to={to} aria-current={activeApp === to ? 'page' : undefined}>
+                  <Icon aria-hidden="true" />
                   {label}
                 </Link>
               ))}
+              <div
+                className="side-more"
+                onKeyDown={(event) => {
+                  if (event.key === 'Escape' && moreOpen) {
+                    event.stopPropagation();
+                    setMoreOpen(false);
+                    moreToggle.current?.focus();
+                  }
+                }}
+              >
+                <button
+                  type="button"
+                  className="side-more-toggle"
+                  ref={moreToggle}
+                  aria-expanded={moreOpen}
+                  aria-controls="workspace-more-apps"
+                  data-current={moreActive}
+                  onClick={() => setMoreOpen((open) => !open)}
+                >
+                  <LayoutGrid aria-hidden="true" />
+                  <span>More</span>
+                  <ChevronRight className="more-chevron" aria-hidden="true" />
+                </button>
+                <div className="side-more-links" id="workspace-more-apps" hidden={!moreOpen}>
+                  {moreApps.map(([label, Icon, to]) => (
+                    <Link key={to} to={to} aria-current={activeApp === to ? 'page' : undefined}>
+                      <Icon aria-hidden="true" />
+                      {label}
+                    </Link>
+                  ))}
+                  {user.role === 'admin' && (
+                    <NavLink className="side-admin" to="/admin" title="Admin dashboard">
+                      <ShieldCheck aria-hidden="true" />
+                      <span>Admin dashboard</span>
+                    </NavLink>
+                  )}
+                  <button
+                    type="button"
+                    className="side-feedback"
+                    onClick={async () => {
+                      const url = window.location.origin + '/';
+                      try {
+                        if (navigator.share) await navigator.share({ title: 'Runly', url });
+                        else {
+                          await navigator.clipboard.writeText(url);
+                          notify('Waitlist link copied');
+                        }
+                      } catch (e) {
+                        if ((e as Error).name !== 'AbortError')
+                          window.prompt('Copy this waitlist link', url);
+                      }
+                    }}
+                  >
+                    <Send aria-hidden="true" />
+                    <span>Share Runly</span>
+                  </button>
+                </div>
+              </div>
             </nav>
             <div className="side-label folder-heading">
               <Link to="/projects" aria-label="Manage projects">
@@ -696,10 +753,16 @@ function Shell({ children }: { children: ReactNode }) {
                 <Plus />
               </button>
             </div>
-            {!projects.length && (
-              <button className="side-empty" onClick={() => setCreating(true)}>
-                Create a project
-              </button>
+            {!historyReady ? (
+              <div className="side-history-loading" aria-hidden="true">
+                <span />
+              </div>
+            ) : (
+              !projects.length && (
+                <button className="side-empty" onClick={() => setCreating(true)}>
+                  Create a project
+                </button>
+              )
             )}
             {projects.map((p) => (
               <details
@@ -751,8 +814,16 @@ function Shell({ children }: { children: ReactNode }) {
                 </div>
               </details>
             ))}
-            {chats.some((c) => c.is_workspace) && (
-              <div className="side-label recents-label">Recents</div>
+            <div className="side-label recents-label">Recents</div>
+            {!historyReady ? (
+              <div className="side-history-loading" role="status" aria-label="Loading recent chats">
+                <span />
+                <span />
+                <span />
+                <span />
+              </div>
+            ) : (
+              !chats.some((c) => c.is_workspace) && <p className="side-empty">No recent chats</p>
             )}
             {chats
               .filter((c) => c.is_workspace)
@@ -762,31 +833,6 @@ function Shell({ children }: { children: ReactNode }) {
               ))}
           </div>
           <div className="side-footer">
-            {user.role === 'admin' && (
-              <NavLink className="side-admin" to="/admin" title="Admin dashboard">
-                <ShieldCheck />
-                <span>Admin dashboard</span>
-              </NavLink>
-            )}
-            <button
-              className="side-feedback"
-              onClick={async () => {
-                const url = window.location.origin + '/';
-                try {
-                  if (navigator.share) await navigator.share({ title: 'Runly', url });
-                  else {
-                    await navigator.clipboard.writeText(url);
-                    notify('Waitlist link copied');
-                  }
-                } catch (e) {
-                  if ((e as Error).name !== 'AbortError')
-                    window.prompt('Copy this waitlist link', url);
-                }
-              }}
-            >
-              <Send />
-              <span>Share Runly</span>
-            </button>
             <details
               className="profile-menu"
               onToggle={(e) => {

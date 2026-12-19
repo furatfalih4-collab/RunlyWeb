@@ -11,7 +11,10 @@
   color: #143456;
 }
 [data-theme='dark'] .guide-art {
-  background: #142846 url('/landing/starlight.svg') center / cover;
+  background:
+    linear-gradient(150deg, #102038bf, #29435fb0),
+    url('/landing/cirrus-0.webp') center bottom / cover no-repeat,
+    #142846;
 }
 .guide-art[data-art='Small businesses'] {
   background: linear-gradient(140deg, #e2eeff, #89b8e7);
@@ -470,7 +473,10 @@ form:is(:hover, :focus-within) .work-order {
   background-position: right 150%;
 }
 [data-theme='dark'] .guide-art:has(.product-art) {
-  background: #213450 url('/landing/starlight.svg') center/cover;
+  background:
+    linear-gradient(150deg, #102038bf, #29435fb0),
+    url('/landing/cirrus-1.webp') center bottom / cover no-repeat,
+    #213450;
 }
 .product-art :is(.art-detail, .art-paper, .art-bar, .time-hand, .wire-pulse) {
   transition:

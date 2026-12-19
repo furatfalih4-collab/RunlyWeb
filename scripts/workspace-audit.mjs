@@ -77,6 +77,15 @@ try {
     await post('auth/local', {});
     await go('/workspace', '.side-nav');
     const nav = page.locator('.side-nav');
+    const more = nav.getByRole('button', { name: 'More', exact: true });
+    await nav.getByRole('link', { name: 'Library', exact: true }).click();
+    await page.getByRole('heading', { name: 'Library', exact: true }).waitFor();
+    assert.equal(await more.getAttribute('aria-expanded'), 'false');
+    await more.click();
+    await nav.getByRole('link', { name: 'Video editor', exact: true }).waitFor();
+    await page.keyboard.press('Escape');
+    assert.equal(await more.getAttribute('aria-expanded'), 'false');
+    await nav.getByRole('link', { name: 'New chat', exact: true }).click();
     const menu = page.locator('.profile-menu summary');
     await menu.click();
     await page.locator('.account-balance').waitFor();
@@ -85,7 +94,8 @@ try {
     await page.getByRole('link', { name: 'Search chats' }).click();
     await page.getByRole('searchbox').waitFor();
     assert.ok(await page.getByRole('searchbox').evaluate((el) => document.activeElement === el));
-    await nav.getByText('Automations').click();
+    await more.click();
+    await nav.getByRole('link', { name: 'Automations', exact: true }).click();
     await page.locator('.studio-coming').waitFor();
     await shot('tools-automations');
     await go('/schedule', '.connection-card');
@@ -94,7 +104,8 @@ try {
     await page.getByLabel('Post', { exact: true }).fill('Private draft');
     await button('Save draft').click();
     await page.locator('.content-posts').waitFor();
-    await nav.getByText('Connectors').click();
+    await more.click();
+    await nav.getByRole('link', { name: 'Connectors', exact: true }).click();
     await page.locator('.connection-card').first().waitFor();
     await shot('tools-connect');
     await page.getByLabel('Search connectors').fill('drive');
@@ -1657,7 +1668,9 @@ try {
             const b = el.getBoundingClientRect();
             return b.y + b.height / 2;
           });
-        assert.ok(Math.abs((await mid('.side-brand .side-new')) - (await mid('.side-brand'))) < 2);
+        assert.ok(
+          Math.abs((await mid('.side-brand .sidebar-wordmark')) - (await mid('.side-brand'))) < 2,
+        );
       }
       await go(folderPath, '.project-row-link');
       await fits();

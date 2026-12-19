@@ -104,7 +104,7 @@ export function PhoneBar({
             </Link>
             <Link to="/assets">
               <FolderOpen />
-              Assets
+              Library
             </Link>
             <Link to="/editor?view=templates">
               <Layers />

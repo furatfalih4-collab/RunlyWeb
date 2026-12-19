@@ -91,7 +91,7 @@ export default function Assets() {
   return (
     <div className="page asset-page">
       <PageHeading
-        title="Assets"
+        title="Library"
         description="Find the images, videos and source footage from across your workspace."
       />
       <div className="asset-toolbar">
