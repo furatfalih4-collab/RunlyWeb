@@ -1,4 +1,4 @@
-import { randomBytes } from 'node:crypto';
+import { pair } from './pair.mjs';
 import { spawn } from 'node:child_process';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -78,18 +78,7 @@ try {
   assert.equal(Number(summary.tokens.input), 0);
   assert.equal(Number(summary.tokens.output), 0);
   assert.equal((await fetch(origin + '/api/projects', { headers: { cookie } })).status, 403);
-  const headers = { 'content-type': 'application/json', cookie };
-  const link = await fetch(origin + '/api/desktop/link', { method: 'POST', headers, body: '{}' });
-  assert.equal(link.status, 200);
-  const { code } = await link.json();
-  const token = randomBytes(32).toString('hex');
-  const redemption = await fetch(origin + '/api/desktop/redeem', {
-    method: 'POST',
-    headers,
-    body: JSON.stringify({ code, token }),
-  });
-  assert.equal(redemption.status, 200);
-  const device = { 'X-Runly-Device': token };
+  const device = await pair(origin, { cookie });
   const assets = await fetch(origin + '/api/assets', { headers: device });
   assert.equal(assets.status, 200);
   assert.deepEqual(await assets.json(), []);

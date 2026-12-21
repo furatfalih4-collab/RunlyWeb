@@ -1,3 +1,4 @@
+import { pair } from './pair.mjs';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { randomBytes, randomUUID } from 'node:crypto';
@@ -291,10 +292,11 @@ async function runWorkspace() {
         : 'Hosted Supabase sign-in passed.',
     );
     if (!localSupabase) {
+      const device = await pair(origin, headers);
       const project = await expect(
         await call(origin, '/api/projects', {
           method: 'POST',
-          headers,
+          headers: device,
           body: { name: 'Staging verification', kind: 'app' },
         }),
         201,
@@ -304,7 +306,7 @@ async function runWorkspace() {
         expect(
           await call(origin, '/api/chats', {
             method: 'POST',
-            headers,
+            headers: device,
             body: { projectId: project.id, name },
           }),
           201,
@@ -314,7 +316,7 @@ async function runWorkspace() {
       const second = await conversation('Build check');
       await runAgent(
         origin,
-        headers,
+        device,
         project.id,
         first.id,
         'chat',
@@ -322,14 +324,14 @@ async function runWorkspace() {
       );
       result = await runAgent(
         origin,
-        headers,
+        device,
         project.id,
         second.id,
         'agent',
         'Use write_file to create index.html. It must display the exact heading Runly staging preview. Keep the file small, use no external resources, and then reply with a short confirmation.',
       );
       const messages = await (
-        await call(origin, `/api/chats/${second.id}/messages`, { headers })
+        await call(origin, `/api/chats/${second.id}/messages`, { headers: device })
       ).json();
       if (!messages.some((message) => message.role === 'assistant' && message.content.trim()))
         throw new Error('The assistant reply was not persisted.');
@@ -464,8 +466,13 @@ async function verifyPublishing() {
     throw new Error('Choose a provider with Runly publishing support.');
   if (provider === 'instagram' && !env.STAGING_SOCIAL_MEDIA_URL)
     throw new Error('Instagram requires a staging image URL.');
-  const { headers } = await login(origin, env.STAGING_SOCIAL_EMAIL, env.STAGING_SOCIAL_PASSWORD);
+  const { headers: session } = await login(
+    origin,
+    env.STAGING_SOCIAL_EMAIL,
+    env.STAGING_SOCIAL_PASSWORD,
+  );
   try {
+    const headers = await pair(origin, session);
     const connections = async () =>
       expect(await call(origin, '/api/connections', { headers }), 200, 'Connected accounts').json();
     const info = await connections();
@@ -509,7 +516,7 @@ async function verifyPublishing() {
       `${provider} confirmed publication to the configured test account. Provider ID ${published.remote_id}.`,
     );
   } finally {
-    await call(origin, '/api/auth/logout', { method: 'POST', headers, body: {} });
+    await call(origin, '/api/auth/logout', { method: 'POST', headers: session, body: {} });
   }
 }
 
