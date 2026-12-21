@@ -4,6 +4,7 @@ import { test, after, afterEach, before } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
 import request from 'supertest';
+import { linkDesktop } from './linkDesktop.js';
 import { applyEdit, initial, edits, lengthOf, directEdits } from '../shared/edit.js';
 Object.assign(process.env, {
   WAITLIST_ENABLED: 'false',
@@ -41,6 +42,8 @@ before(async () => {
         password: 'editorial test only',
       })
       .expect(201);
+  await linkDesktop(a);
+  await linkDesktop(b);
   uid = one("SELECT id FROM users WHERE email='studio0@example.test'").id;
   chat = (await a.post('/api/chats').send({ name: 'Studio' }).expect(201)).body;
 });
@@ -48,8 +51,8 @@ afterEach(() => {
   globalThis.fetch = original;
 });
 after(() => db.close());
-test('video editing requires the signed-in user’s scoped Drive connection outside local mode', async () => {
-  await a.get('/api/editor/templates').expect(403);
+test('desktop editing is local while Drive operations still require a scoped connection', async () => {
+  await a.get('/api/editor/templates').expect(200);
   await a.get('/api/film-drive').expect(403);
   const key = id();
   run(
@@ -85,7 +88,8 @@ test('video editing requires the signed-in user’s scoped Drive connection outs
     await a.get('/api/film-drive/other').set('X-Runly-Drive', key).expect(404);
     await a.delete('/api/film-drive/other').set('X-Runly-Drive', key).expect(404);
     run("UPDATE connections SET status='reconnect' WHERE id=?", key);
-    await a.get('/api/editor/templates').expect(403);
+    await a.get('/api/editor/templates').expect(200);
+    await a.get('/api/film-drive').set('X-Runly-Drive', key).expect(403);
     assert.equal(calls, 3);
   } finally {
     run('DELETE FROM connections WHERE id=?', key);

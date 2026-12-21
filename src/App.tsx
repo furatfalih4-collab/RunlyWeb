@@ -1,54 +1,22 @@
-import { SkyAvatar } from './pages/SkyAvatar';
+import { AccountSite } from './pages/DesktopAccount';
 import {
   createContext,
   useContext,
   useState,
-  useRef,
   useEffect,
   useCallback,
   useLayoutEffect,
   lazy,
   Suspense,
-  type ReactNode,
 } from 'react';
-import { Routes, Route, Link, NavLink, Navigate, useNavigate, useLocation } from 'react-router-dom';
-import {
-  Plus,
-  SquarePen,
-  MoreHorizontal,
-  BookOpen,
-  CircleHelp,
-  ChevronRight,
-  Clapperboard,
-  Workflow,
-  ChartNoAxesColumn,
-  Search,
-  Image,
-  Layers,
-  LibraryBig,
-  LayoutGrid,
-  PanelLeft,
-  MessageCircle,
-  Link2,
-  MessagesSquare,
-  Send,
-  Puzzle,
-  Settings2,
-  Sun,
-  Moon,
-  Menu,
-  X,
-  ShieldCheck,
-  LogOut,
-  CreditCard,
-} from 'lucide-react';
+import { Link, Navigate, useNavigate, useLocation } from 'react-router-dom';
+import { Info, X, LogOut } from 'lucide-react';
+import { clearIntent } from './intake';
+import type { User } from '../shared/types';
 import { Agreement, SocialSignIn } from './pages/WaitlistAuth';
 import { policyVersion } from '../shared/access';
 
 import { api, post } from './api';
-import { readIntent, saveIntent, clearIntent } from './intake';
-import { HistoryProvider, HistoryChat, ProjectSummary } from './design/HistoryMenu';
-import type { User, Project, ProjectChat } from '../shared/types';
 import { Loading, ErrorNotice, PasswordField } from './components';
 import {
   clearTelemetryIdentity,
@@ -61,53 +29,24 @@ import './workspace-shell.css';
 import './pages/projects.css';
 import './design/interaction.css';
 import './design/studio.css';
-import { Atmosphere, savedTheme, useSurfaceMotion } from './design/Atmosphere';
-import { PhoneBar } from './design/PhoneWorkspace';
-import { ProjectIcon } from './pages/ProjectIcon';
+import { savedTheme } from './design/Atmosphere';
 import { useOption } from './pages/WaitlistSettings';
-import { knownPage, workspacePaths, pageTitles } from './pages/guideRoutes';
+import { knownPage, pageTitles } from './pages/guideRoutes';
 import Waitlist from './pages/Waitlist';
 import './design/continuity.css';
 import './design/finish.css';
 import './design/refinement.css';
 import './design/controls.css';
 import './design/workspace-tools.css';
-import './design/studio-refresh.css';
+import './design/desktop.css';
+import './design/windows.css';
+import './design/notice.css';
 import type { Queue } from './pages/WaitlistRoster';
-const primaryApps = [
-  ['New chat', SquarePen, '/workspace'],
-  ['Library', LibraryBig, '/assets'],
-  ['Plugins', Puzzle, '/plugins'],
-] as const;
-const moreApps = [
-  ['Chats', MessageCircle, '/chats'],
-  ['Images', Image, '/studio'],
-  ['Video editor', Clapperboard, '/editor?view=projects'],
-  ['Video templates', Layers, '/editor?view=templates'],
-  ['Connectors', Link2, '/connect'],
-  ['Automations', Workflow, '/automations'],
-  ['Settings', Settings2, '/settings'],
-] as const;
-const Assets = lazy(() => import('./pages/Assets'));
-
 const isGuest = !!document.querySelector('meta[name="runly-entry"][content="guest"]');
-const ProjectForm = lazy(() =>
-  import('./pages/Projects').then((m) => ({ default: m.ProjectForm })),
-);
-const Workspace = lazy(() => import('./pages/Workspace').then((m) => ({ default: m.Workspace })));
-const Hub = lazy(() => import('./pages/Hub'));
-const ChatSettings = lazy(() =>
-  import('./pages/Projects').then((m) => ({ default: m.ChatSettings })),
-);
-const Projects = lazy(() => import('./pages/Projects'));
-const Feedback = lazy(() => import('./pages/Feedback'));
-const Settings = lazy(() => import('./pages/Account').then((m) => ({ default: m.Settings })));
 const Usage = lazy(() => import('./pages/Account').then((m) => ({ default: m.Usage })));
 const Admin = lazy(() => import('./pages/Operations'));
-const FilmEditor = lazy(() => import('./pages/FilmEditor'));
-const Studio = lazy(() => import('./pages/Library').then((m) => ({ default: m.Studio })));
-const Templates = lazy(() => import('./pages/Library').then((m) => ({ default: m.Templates })));
 type Context = {
+  deviceLinked?: boolean;
   user: User;
   localMode: boolean;
   config: any;
@@ -128,15 +67,6 @@ const AppearanceContext = createContext<{
 }>(null!);
 export const useAppearance = () => useContext(AppearanceContext);
 
-function workspaceReturn(state: unknown) {
-  const from = (state as { from?: unknown } | null)?.from;
-  return typeof from === 'string' &&
-    from.startsWith('/') &&
-    !from.startsWith('//') &&
-    !from.includes('\\')
-    ? from
-    : '/workspace';
-}
 export function App() {
   const [waitlist, setWaitlist] = useState<boolean | null>(isGuest ? true : null);
   const [waiting, setWaiting] = useState(false);
@@ -149,7 +79,7 @@ export function App() {
     [loading, setLoading] = useState(!isGuest),
     [error, setError] = useState(''),
     [toast, setToast] = useState(''),
-    [busy, setBusy] = useState(false),
+    [busy] = useState(false),
     [entering, setEntering] = useState(false),
     [revision, setRevision] = useState(0);
   useLayoutEffect(() => {
@@ -160,7 +90,7 @@ export function App() {
   const missing = !knownPage(location.pathname);
   const title = missing ? 'Page not found' : pageTitles.get(location.pathname);
   const authRoute = ['/login', '/signup'].includes(location.pathname);
-  const publicRoute = location.pathname === '/' || !!title;
+  const publicRoute = location.pathname === '/' || location.pathname === '/discover' || !!title;
   const refresh = useCallback(async () => {
     let s = await api('/session');
     const url = new URL(window.location.href);
@@ -234,8 +164,8 @@ export function App() {
         (waitlist && (!session || waiting)
           ? 'Beta waitlist'
           : location.pathname === '/'
-            ? 'Build from a conversation'
-            : 'Your workspace'));
+            ? 'Runly for Windows'
+            : 'Your account'));
   }, [title, location.pathname, waitlist, session, waiting]);
   useEffect(() => {
     if (toast) {
@@ -243,7 +173,6 @@ export function App() {
       return () => clearTimeout(t);
     }
   }, [toast]);
-  const [handoff, setHandoff] = useState<{ entry: string; path: string; state?: object }>();
   async function enter() {
     setEntering(true);
     try {
@@ -251,43 +180,14 @@ export function App() {
       if (!current.user)
         throw new Error('Your session could not be verified. Please sign in again.');
       if (current.waiting) return;
-      const intent = readIntent(sessionStorage);
-      if (!intent) {
-        if (waiting) setHandoff({ entry: location.key, path: '/workspace' });
-        return;
-      }
-      try {
-        const result = await post('/projects/start', intent);
-        clearIntent(sessionStorage);
-        setHandoff({
-          entry: location.key,
-          path: '/chat/' + result.chat.id,
-          state: {
-            startError: result.runError,
-            startMode: 'agent',
-            draft: result.runError ? intent.prompt : '',
-          },
-        });
-      } catch (error) {
-        setToast((error as Error).message);
-      }
+      if (waiting) navigate('/account', { replace: true });
+      clearIntent(sessionStorage);
     } finally {
       setEntering(false);
     }
   }
-  async function start(prompt = '', kind: 'app' | 'automation' = 'app') {
-    setBusy(true);
-    setError('');
-    try {
-      if (prompt.trim())
-        saveIntent(sessionStorage, { requestId: crypto.randomUUID(), prompt: prompt.trim(), kind });
-      if (session) await enter();
-      else navigate('/signup');
-    } catch (e) {
-      setError((e as Error).message);
-    } finally {
-      setBusy(false);
-    }
+  async function start() {
+    navigate('/');
   }
   useEffect(() => {
     if (!session) return;
@@ -307,6 +207,16 @@ export function App() {
       window.removeEventListener('runly:expired', out);
     };
   }, [session]);
+  useEffect(() => {
+    if (!session?.user || waiting) return;
+    const events = new EventSource('/api/plan-events');
+    events.onmessage = (event) => {
+      const next = JSON.parse(event.data);
+      if (next.id === session.user.id && next.plan !== session.user.plan)
+        void refresh().catch(() => setToast('Could not refresh your plan.'));
+    };
+    return () => events.close();
+  }, [session?.user.id, session?.user.plan, waiting, refresh]);
   if (loading || (entering && session && !waiting)) return <Loading />;
   if (waitlist === null)
     return (
@@ -317,9 +227,36 @@ export function App() {
         </button>
       </div>
     );
-  if (session && !waiting && handoff?.entry === location.key && location.pathname !== handoff.path)
-    return <Navigate replace to={handoff.path} state={handoff.state} />;
+  const webAccount = ['/account', '/usage', '/admin', '/pricing'].includes(location.pathname);
+  if (
+    !missing &&
+    !webAccount &&
+    !authRoute &&
+    ![
+      '/',
+      '/discover',
+      '/announcement',
+      '/updates',
+      '/terms',
+      '/privacy',
+      '/refund',
+      '/cookies',
+      '/preferences',
+      '/help',
+      '/docs',
+    ].includes(location.pathname)
+  )
+    return <Navigate to="/" replace />;
+
   if (!session || waiting) {
+    if (webAccount)
+      return (
+        <Navigate
+          to={session ? '/' : '/login'}
+          replace
+          state={{ from: location.pathname + location.search }}
+        />
+      );
     if (!publicRoute && waitlist && (!authRoute || session)) return <Navigate to="/" replace />;
     if (!waitlist && !publicRoute && !authRoute)
       return <Navigate to="/login" replace state={{ from: location.pathname + location.search }} />;
@@ -329,7 +266,6 @@ export function App() {
         initial={session?.queue}
         onEnter={enter}
         launch={{ start, busy, error }}
-        gated={waitlist}
       >
         {!session && authRoute && (
           <Auth
@@ -343,9 +279,19 @@ export function App() {
       </Waitlist>
     );
   }
-  if (location.pathname === '/' || location.pathname === '/discover')
-    return <Navigate to="/workspace" replace />;
-  if (authRoute) return <Navigate to={workspaceReturn(location.state)} replace />;
+  if (authRoute) {
+    const from = (location.state as { from?: string } | null)?.from;
+    return (
+      <Navigate
+        to={
+          typeof from === 'string' && /^\/(pricing|usage|admin|account)(\?|$)/.test(from)
+            ? from
+            : '/account'
+        }
+        replace
+      />
+    );
+  }
   if (!config)
     return error ? (
       <div className="page">
@@ -368,7 +314,21 @@ export function App() {
         invalidateHistory: () => setRevision((n) => n + 1),
       }}
     >
-      {publicRoute ? (
+      {['/account', '/admin', '/usage'].includes(location.pathname) ? (
+        <Suspense fallback={<Loading />}>
+          <AccountSite>
+            {location.pathname === '/admin' ? (
+              session.user.role === 'admin' ? (
+                <Admin />
+              ) : (
+                <Navigate to="/account" replace />
+              )
+            ) : location.pathname === '/usage' ? (
+              <Usage />
+            ) : undefined}
+          </AccountSite>
+        </Suspense>
+      ) : publicRoute ? (
         <Waitlist
           key={location.pathname}
           access
@@ -379,49 +339,12 @@ export function App() {
           {null}
         </Waitlist>
       ) : (
-        <Shell>
-          <Suspense fallback={<Loading />}>
-            <Routes>
-              <Route path={workspacePaths.home} element={<Hub section="new" />} />
-              <Route path={workspacePaths.chats} element={<Hub section="chats" />} />
-              <Route path={workspacePaths.chatSettings} element={<ChatSettings />} />
-              <Route path={workspacePaths.projects} element={<Projects />} />
-              <Route path={workspacePaths.project} element={<Projects />} />
-              <Route path={workspacePaths.chat} element={<Workspace />} />
-              <Route path={workspacePaths.plugins} element={<Hub section="plugins" />} />
-              <Route path={workspacePaths.connect} element={<Hub section="connect" />} />
-              <Route path={workspacePaths.schedule} element={<Navigate to="/connect" replace />} />
-              <Route
-                path={workspacePaths.automations}
-                element={
-                  <div className="page studio-coming">
-                    <div className="coming-icon">
-                      <Workflow />
-                    </div>
-                    <span className="coming-label">Coming soon</span>
-                    <h1>Automations</h1>
-                    <p>Build workflows that handle recurring tasks across your connected tools.</p>
-                    <Link to="/connect" className="button primary">
-                      Explore connectors <ChevronRight />
-                    </Link>
-                  </div>
-                }
-              />
-              <Route path={workspacePaths.feedback} element={<Feedback />} />
-              <Route path={workspacePaths.assets} element={<Assets />} />
-              <Route path={workspacePaths.editor} element={<FilmEditor />} />
-              <Route path={workspacePaths.studio} element={<Studio />} />
-              <Route path={workspacePaths.templates} element={<Templates />} />
-              <Route path={workspacePaths.settings} element={<Settings />} />
-              <Route path={workspacePaths.usage} element={<Usage />} />
-              <Route path={workspacePaths.admin} element={<Admin />} />
-            </Routes>
-          </Suspense>
-        </Shell>
+        <Navigate to="/account" replace />
       )}
       {toast && (
-        <div role="status" className="toast">
-          {toast}
+        <div role="status" key={toast} className="toast runly-notice">
+          <Info aria-hidden="true" />
+          <span>{toast}</span>
           <button
             className="icon-button"
             aria-label="Dismiss notification"
@@ -432,536 +355,6 @@ export function App() {
         </div>
       )}
     </AppContext.Provider>
-  );
-}
-function Shell({ children }: { children: ReactNode }) {
-  const { user, revision, config, notify } = useApp(),
-    location = useLocation(),
-    navigate = useNavigate();
-  const [balance, showBalance] = useState<{
-    tokens: { input: number; output: number };
-    remaining: number;
-    periodAllowance: number;
-    resetAt: number | null;
-  }>();
-  const profileName =
-    user.id === 'local' && user.name === 'Personal workspace' ? 'Account' : user.name;
-  const [collapsed, setCollapsed] = useState(
-      () => localStorage.getItem('runly-sidebar') === 'collapsed',
-    ),
-    [mobile, setMobile] = useState(false),
-    [chats, setChats] = useState<ProjectChat[]>([]),
-    [projects, setProjects] = useState<Project[]>([]),
-    [historyReady, setHistoryReady] = useState(false),
-    [moreOpen, setMoreOpen] = useState(false),
-    [theme, setTheme] = useState(() => savedTheme());
-  const reduceMotion = useOption('runly-reduce-motion', false);
-  const plainBackground = useOption('runly-plain', false);
-  const skyMotion = useOption('runly-sky-motion', true);
-  const surface = useSurfaceMotion(location.pathname, reduceMotion[0]);
-
-  const [creating, setCreating] = useState(false),
-    [adding, setAdding] = useState(''),
-    [created, setCreated] = useState('');
-  const { refresh } = useApp();
-  const phoneMain = ['/workspace', '/projects', '/chats'].includes(location.pathname);
-  const isChat = location.pathname.startsWith('/chat/');
-  const isProject = location.pathname === '/projects' || location.pathname.startsWith('/project/');
-  const [narrow, setNarrow] = useState(() => matchMedia('(max-width:760px)').matches);
-  const sidebarAction = narrow ? 'Close navigation' : 'Collapse navigation';
-  const expandToggle = useRef<HTMLButtonElement>(null);
-  const movingFocus = useRef(false);
-  useLayoutEffect(() => {
-    if (!location.hash) window.scrollTo({ top: 0, behavior: 'instant' });
-  }, [location.pathname, location.hash]);
-  const mobileTrigger = useRef<HTMLElement>(null);
-  const drawerToggle = useRef<HTMLButtonElement>(null);
-  const moreToggle = useRef<HTMLButtonElement>(null);
-  const activeApp =
-    location.pathname +
-    (location.pathname === '/editor' ? location.search || '?view=projects' : '');
-  const moreActive = moreApps.some(([, , to]) => to === activeApp) || activeApp === '/admin';
-  const openNavigation = useCallback((trigger = document.activeElement) => {
-    mobileTrigger.current = trigger instanceof HTMLElement ? trigger : null;
-    setMobile(true);
-  }, []);
-  useLayoutEffect(() => {
-    if (mobile) drawerToggle.current?.focus({ preventScroll: true });
-    else {
-      mobileTrigger.current?.focus({ preventScroll: true });
-      mobileTrigger.current = null;
-    }
-  }, [mobile]);
-  useEffect(() => {
-    const media = matchMedia('(max-width:760px)'),
-      change = () => {
-        setNarrow(media.matches);
-        if (!media.matches) setMobile(false);
-      };
-    media.addEventListener('change', change);
-    return () => media.removeEventListener('change', change);
-  }, []);
-  useEffect(() => {
-    const controller = new AbortController();
-    const { signal } = controller;
-    Promise.all([api<ProjectChat[]>('/chats', { signal }), api<Project[]>('/projects', { signal })])
-      .then(([c, p]) => {
-        if (signal.aborted) return;
-        setChats(c);
-        setProjects(p);
-      })
-      .catch(() => {})
-      .finally(() => {
-        if (!signal.aborted) setHistoryReady(true);
-      });
-    return () => controller.abort();
-  }, [revision, location.pathname]);
-  useEffect(() => {
-    function dismiss(event: Event) {
-      document
-        .querySelectorAll<HTMLDetailsElement>(
-          '.profile-menu[open],.workspace-menu[open],.project-menu[open]',
-        )
-        .forEach((menu) => {
-          if (
-            event instanceof KeyboardEvent
-              ? event.key === 'Escape'
-              : !menu.contains(event.target as Node) ||
-                (event.target as Element).closest('a,button')
-          ) {
-            const restoreFocus =
-              event instanceof KeyboardEvent && menu.contains(document.activeElement);
-            menu.open = false;
-            if (restoreFocus) menu.querySelector('summary')?.focus({ preventScroll: true });
-          }
-        });
-    }
-    document.addEventListener('click', dismiss);
-    document.addEventListener('keydown', dismiss);
-    return () => {
-      document.removeEventListener('click', dismiss);
-      document.removeEventListener('keydown', dismiss);
-    };
-  }, []);
-  useLayoutEffect(() => {
-    document.documentElement.dataset.theme = theme;
-    localStorage.setItem('runly-theme', theme);
-    localStorage.setItem('runly-sky', theme === 'light' ? 'day' : 'night');
-  }, [theme]);
-  useEffect(() => {
-    mobileTrigger.current = null;
-    setMobile(false);
-    setMoreOpen(false);
-    document
-      .querySelectorAll<HTMLDetailsElement>('.profile-menu[open]')
-      .forEach((d) => (d.open = false));
-  }, [location.key]);
-  useEffect(() => {
-    const nav = () => openNavigation();
-    const key = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'j') {
-        e.preventDefault();
-        navigate('/workspace');
-      }
-      if (e.key === 'Escape') {
-        setMobile(false);
-      }
-    };
-    if (narrow) window.addEventListener('runly:nav', nav);
-    window.addEventListener('keydown', key);
-    return () => {
-      window.removeEventListener('runly:nav', nav);
-      window.removeEventListener('keydown', key);
-    };
-  }, [navigate, narrow, openNavigation]);
-  useLayoutEffect(() => {
-    if (narrow || !movingFocus.current) return;
-    movingFocus.current = false;
-    if (collapsed) expandToggle.current?.focus({ preventScroll: true });
-    else drawerToggle.current?.focus({ preventScroll: true });
-  }, [collapsed, narrow]);
-  function collapse() {
-    movingFocus.current = true;
-    localStorage.setItem('runly-sidebar', collapsed ? 'open' : 'collapsed');
-    setCollapsed(!collapsed);
-  }
-  return (
-    <div
-      ref={surface}
-      data-theme={theme}
-      data-reduce={reduceMotion[0]}
-      data-plain={plainBackground[0]}
-      data-phone={phoneMain ? location.pathname.slice(1) : undefined}
-      data-home={location.pathname === '/workspace'}
-      className={
-        'runly-app' +
-        (collapsed && !narrow ? ' tucked' : '') +
-        (mobile ? ' nav-open' : '') +
-        (isChat ? ' conversation-route' : '') +
-        (isProject ? ' project-route' : '')
-      }
-    >
-      {(isChat ||
-        ['/workspace', '/connect', '/plugins', '/schedule', '/automations'].includes(
-          location.pathname,
-        )) && (
-        <Atmosphere
-          theme={theme}
-          plain={plainBackground[0]}
-          paused={!skyMotion[0] || reduceMotion[0]}
-        />
-      )}
-      {creating && (
-        <Suspense fallback={null}>
-          <ProjectForm
-            close={() => setCreating(false)}
-            save={async (values) => {
-              const project = await post('/projects', { ...values, kind: 'app' });
-              setCreated(project.id);
-              setCreating(false);
-              await refresh();
-            }}
-          />
-        </Suspense>
-      )}
-      {collapsed && !narrow && (
-        <>
-          <button
-            className="open-drawer icon-button"
-            aria-label="Expand navigation"
-            ref={expandToggle}
-            aria-controls="workspace-navigation"
-            aria-expanded={false}
-            onClick={collapse}
-          >
-            <PanelLeft />
-          </button>
-        </>
-      )}
-      {narrow && (
-        <button
-          className="app-scrim"
-          aria-label="Dismiss navigation"
-          tabIndex={-1}
-          inert={!mobile}
-          onClick={() => setMobile(false)}
-        />
-      )}
-      <HistoryProvider projects={projects}>
-        <aside
-          className="app-sidebar"
-          id="workspace-navigation"
-          aria-label="Workspace navigation"
-          inert={narrow ? !mobile : collapsed}
-        >
-          <div className="side-brand">
-            <span className="sidebar-wordmark">Runly</span>
-            <div>
-              <Link
-                className="icon-button"
-                to="/chats?search=1"
-                title="Search chats"
-                aria-label="Search chats"
-              >
-                <Search />
-              </Link>
-              <button
-                ref={drawerToggle}
-                className="icon-button"
-                onClick={narrow ? () => setMobile(false) : collapse}
-                aria-label={sidebarAction}
-                aria-controls="workspace-navigation"
-                aria-expanded
-                title={narrow ? undefined : sidebarAction}
-              >
-                <PanelLeft />
-              </button>
-            </div>
-          </div>
-          <div className="side-history">
-            <nav className="side-nav" aria-label="Studio apps">
-              {primaryApps.map(([label, Icon, to]) => (
-                <Link key={to} to={to} aria-current={activeApp === to ? 'page' : undefined}>
-                  <Icon aria-hidden="true" />
-                  {label}
-                </Link>
-              ))}
-              <div
-                className="side-more"
-                onKeyDown={(event) => {
-                  if (event.key === 'Escape' && moreOpen) {
-                    event.stopPropagation();
-                    setMoreOpen(false);
-                    moreToggle.current?.focus();
-                  }
-                }}
-              >
-                <button
-                  type="button"
-                  className="side-more-toggle"
-                  ref={moreToggle}
-                  aria-expanded={moreOpen}
-                  aria-controls="workspace-more-apps"
-                  data-current={moreActive}
-                  onClick={() => setMoreOpen((open) => !open)}
-                >
-                  <LayoutGrid aria-hidden="true" />
-                  <span>More</span>
-                  <ChevronRight className="more-chevron" aria-hidden="true" />
-                </button>
-                <div className="side-more-links" id="workspace-more-apps" hidden={!moreOpen}>
-                  {moreApps.map(([label, Icon, to]) => (
-                    <Link key={to} to={to} aria-current={activeApp === to ? 'page' : undefined}>
-                      <Icon aria-hidden="true" />
-                      {label}
-                    </Link>
-                  ))}
-                  {user.role === 'admin' && (
-                    <NavLink className="side-admin" to="/admin" title="Admin dashboard">
-                      <ShieldCheck aria-hidden="true" />
-                      <span>Admin dashboard</span>
-                    </NavLink>
-                  )}
-                  <button
-                    type="button"
-                    className="side-feedback"
-                    onClick={async () => {
-                      const url = window.location.origin + '/';
-                      try {
-                        if (navigator.share) await navigator.share({ title: 'Runly', url });
-                        else {
-                          await navigator.clipboard.writeText(url);
-                          notify('Waitlist link copied');
-                        }
-                      } catch (e) {
-                        if ((e as Error).name !== 'AbortError')
-                          window.prompt('Copy this waitlist link', url);
-                      }
-                    }}
-                  >
-                    <Send aria-hidden="true" />
-                    <span>Share Runly</span>
-                  </button>
-                </div>
-              </div>
-            </nav>
-            <div className="side-label folder-heading">
-              <Link to="/projects" aria-label="Manage projects">
-                Projects
-              </Link>
-              <button aria-label="New project" onClick={() => setCreating(true)}>
-                <Plus />
-              </button>
-            </div>
-            {!historyReady ? (
-              <div className="side-history-loading" aria-hidden="true">
-                <span />
-              </div>
-            ) : (
-              !projects.length && (
-                <button className="side-empty" onClick={() => setCreating(true)}>
-                  Create a project
-                </button>
-              )
-            )}
-            {projects.map((p) => (
-              <details
-                className="history-project"
-                key={p.id}
-                open={
-                  created === p.id ||
-                  location.pathname === '/project/' + p.id ||
-                  chats.some(
-                    (c) => c.project_id === p.id && location.pathname === '/chat/' + c.id,
-                  ) ||
-                  undefined
-                }
-              >
-                <ProjectSummary project={p} current={location.pathname === '/project/' + p.id}>
-                  <ChevronRight className="folder-chevron" aria-hidden="true" />
-                  <ProjectIcon name={p.icon} />
-                  <span className="folder-name" title={p.name}>
-                    {p.name}
-                  </span>
-                  {p.role !== 'viewer' && (
-                    <button
-                      disabled={!!adding}
-                      aria-label={'New chat in ' + p.name}
-                      onClick={async (e) => {
-                        e.preventDefault();
-                        setAdding(p.id);
-                        try {
-                          const c = await post('/chats', { projectId: p.id });
-                          navigate('/chat/' + c.id);
-                        } catch (e) {
-                          notify((e as Error).message);
-                        } finally {
-                          setAdding('');
-                        }
-                      }}
-                    >
-                      <Plus />
-                    </button>
-                  )}
-                </ProjectSummary>
-                <div className="folder-chats">
-                  {chats
-                    .filter((c) => c.project_id === p.id)
-                    .slice(0, 8)
-                    .map((c) => (
-                      <HistoryChat key={c.id} chat={c} />
-                    ))}
-                </div>
-              </details>
-            ))}
-            <div className="side-label recents-label">Recents</div>
-            {!historyReady ? (
-              <div className="side-history-loading" role="status" aria-label="Loading recent chats">
-                <span />
-                <span />
-                <span />
-                <span />
-              </div>
-            ) : (
-              !chats.some((c) => c.is_workspace) && <p className="side-empty">No recent chats</p>
-            )}
-            {chats
-              .filter((c) => c.is_workspace)
-              .slice(0, 30)
-              .map((c) => (
-                <HistoryChat key={c.id} chat={c} />
-              ))}
-          </div>
-          <div className="side-footer">
-            <details
-              className="profile-menu"
-              onToggle={(e) => {
-                if (e.currentTarget.open)
-                  void api('/usage')
-                    .then(showBalance)
-                    .catch(() => showBalance(undefined));
-              }}
-            >
-              <summary aria-label={`Account menu for ${profileName}`}>
-                <div className="avatar" aria-hidden="true">
-                  {user.avatar ? (
-                    <SkyAvatar avatar={user.avatar} />
-                  ) : (
-                    profileName.charAt(0).toUpperCase()
-                  )}
-                </div>
-                <div>
-                  <strong>{profileName}</strong>
-                  <small>{config.plan?.name ?? 'Personal workspace'}</small>
-                </div>
-                <MoreHorizontal />
-              </summary>
-              <div className="profile-popover">
-                <div className="profile-email">
-                  <strong>{profileName}</strong>
-                  <span>{user.email}</span>
-                </div>
-                {balance && (
-                  <Link className="account-balance" to="/usage">
-                    <strong>
-                      {(
-                        Number(balance.tokens.input) + Number(balance.tokens.output)
-                      ).toLocaleString()}{' '}
-                      tokens used
-                    </strong>
-                    {balance.periodAllowance > 0 && (
-                      <progress
-                        value={Math.max(0, balance.periodAllowance / 100 - balance.remaining)}
-                        max={balance.periodAllowance / 100}
-                        aria-label="Monthly allowance used or reserved"
-                      />
-                    )}
-                    <small>
-                      {balance.resetAt
-                        ? 'Resets ' +
-                          new Date(balance.resetAt).toLocaleDateString(undefined, {
-                            month: 'short',
-                            day: 'numeric',
-                          })
-                        : 'View spending'}
-                    </small>
-                  </Link>
-                )}
-                <Link to="/settings">
-                  <Settings2 />
-                  Account settings
-                </Link>
-                <Link to="/usage">
-                  <ChartNoAxesColumn />
-                  Plan & token usage
-                </Link>
-                <Link to="/pricing">
-                  <CreditCard />
-                  Pricing
-                </Link>
-                <hr />
-                <Link to="/docs">
-                  <BookOpen />
-                  Documentation
-                </Link>
-                <Link to="/help">
-                  <CircleHelp />
-                  Help center
-                </Link>
-                <Link to="/feedback">
-                  <MessagesSquare />
-                  Feedback
-                </Link>
-                <hr />
-                <button onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}>
-                  {theme === 'dark' ? <Sun /> : <Moon />}
-                  {theme === 'dark' ? 'Light appearance' : 'Dark appearance'}
-                </button>
-                <SignOut />
-              </div>
-            </details>
-          </div>
-        </aside>
-        <div className="app-main" inert={narrow && mobile}>
-          {narrow && phoneMain && <PhoneBar name={profileName} theme={theme} change={setTheme} />}
-          {!isChat && narrow && !phoneMain && (
-            <header className="app-topbar">
-              <div>
-                <button
-                  className="icon-button mobile-menu"
-                  aria-label="Open navigation"
-                  aria-controls="workspace-navigation"
-                  aria-expanded={mobile}
-                  onClick={(e) => openNavigation(e.currentTarget)}
-                >
-                  <Menu />
-                </button>
-              </div>
-            </header>
-          )}
-          {config.announcement && (
-            <div role="status" className="announcement">
-              {config.announcement}
-            </div>
-          )}
-          <main key={location.pathname} className="app-content">
-            {config.maintenance && user.role !== 'admin' ? (
-              <div className="hub-page">
-                <h1>Maintenance in progress</h1>
-                <p>Your work is saved. Refresh to check availability.</p>
-                <SignOut />
-              </div>
-            ) : (
-              <AppearanceContext.Provider
-                value={{ theme, setTheme, reduceMotion, plainBackground, skyMotion }}
-              >
-                {children}
-              </AppearanceContext.Provider>
-            )}
-          </main>
-        </div>
-      </HistoryProvider>
-    </div>
   );
 }
 function Auth({
@@ -1054,7 +447,7 @@ function Auth({
         ) : register ? (
           'Create your Runly account and start a conversation.'
         ) : (
-          'Sign in to your Runly workspace.'
+          'Sign in to your Runly account.'
         )}
       </p>
       {verification && (
@@ -1112,7 +505,7 @@ function Auth({
                 }
               }}
             >
-              Open local workspace
+              Use local test account
             </button>
           )}
           {register && (

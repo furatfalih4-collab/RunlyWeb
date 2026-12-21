@@ -1,6 +1,12 @@
 # Runly
 
-A new full-stack creation workspace. Build software, edit durable project files, write documents, and generate images or video through configured providers.
+The website handles the Windows download, account access, subscriptions and administration. Open projects, chat and edit video in [Runly Desktop](https://github.com/furatfalih4-collab/runly-desktop). Workspace API calls require a paired desktop session.
+
+## Preview with the Windows app
+
+Build the site with `npm run build`. Copy the separately built Windows installer to `dist/downloads/RunlySetup.exe` on the server. This file is excluded from Git. The download dialog checks for it before offering a download.
+
+The preview app uses `http://127.0.0.1:5182` for sign-in and billing. For a local pairing test, set `HOST=127.0.0.1`, `PORT=5182` and `APP_ORIGIN=http://127.0.0.1:5182`, then run `npm start` with the local development settings below. Sign in at `/account`, choose **Get code** and enter it within two minutes in the app under **Link account**. Browser sign-out revokes the linked session.
 
 ## Run locally
 
@@ -15,7 +21,7 @@ Open **http://127.0.0.1:5173**. The API runs on port 3001. The waitlist is on by
 
 Copy `.env.example` to `.env` to configure providers. Restart the API after changing credentials. The app does not need an AI key for project creation, templates, editing, previews, ZIP export, or account management.
 
-## Working features
+## Platform and desktop features
 
 - Responsive React workspace with supplied Runly branding, dark/light themes, project search, templates, and keyboard shortcuts.
 - Projects, conversations, source files, archiving, deletion, profile editing, sharing with registered accounts, and viewer/editor/owner authorization.

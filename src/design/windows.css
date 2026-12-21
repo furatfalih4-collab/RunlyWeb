@@ -1,0 +1,450 @@
+/* The native host sets a minimum logical viewport. Keep the rail independent
+   of the content grid so its children never reflow during a close. */
+html[data-desktop] {
+  scrollbar-gutter: auto;
+  --flow: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+html[data-desktop] .runly-app {
+  --rail: clamp(234px, 27vw, 350px);
+  grid-template-columns: var(--rail) minmax(0, 1fr);
+  transition: none;
+  overflow: hidden;
+}
+html[data-desktop] .runly-app.tucked {
+  grid-template-columns: 0 minmax(0, 1fr);
+}
+html[data-desktop] .runly-app[data-theme] .app-sidebar {
+  width: var(--rail);
+  padding: 10px 10px 12px;
+  transition:
+    transform 0.3s var(--flow),
+    visibility 0s;
+  transform: translate3d(0, 0, 0);
+  visibility: visible;
+  background: var(--sidebar);
+  box-shadow: inset -1px 0 var(--soft-line);
+  border: 0;
+  z-index: 41;
+}
+html[data-desktop] .runly-app.tucked[data-theme] .app-sidebar {
+  transform: translate3d(-100%, 0, 0);
+  visibility: hidden;
+  transition:
+    transform 0.3s var(--flow),
+    visibility 0s 0.3s;
+  pointer-events: none;
+}
+html[data-desktop] .runly-app .app-sidebar :is(.side-brand, .side-history) {
+  animation: none;
+}
+html[data-desktop] .runly-app .app-sidebar .side-brand {
+  margin: 0 0 16px;
+  min-height: 46px;
+}
+html[data-desktop] .runly-app[data-theme] .app-sidebar .side-new {
+  padding: 0 8px;
+  background: none;
+  box-shadow: none;
+}
+html[data-desktop] .app-sidebar .release-wordmark,
+.account-site .release-wordmark {
+  display: flex;
+  align-items: center;
+  font-size: 18px;
+  letter-spacing: -0.8px;
+  font-weight: 630;
+  gap: 5px;
+}
+html[data-desktop] .app-sidebar .release-wordmark .mark,
+.account-site .mark {
+  width: 26px;
+  height: 26px;
+  display: block;
+}
+html[data-theme='dark'][data-desktop] .app-sidebar .mark,
+.account-site .mark {
+  filter: brightness(0) invert(1);
+  mix-blend-mode: normal;
+}
+html[data-desktop] .runly-app .app-sidebar .side-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 0 0 16px;
+  margin: 0 0 10px;
+}
+html[data-desktop]
+  .runly-app[data-theme]
+  .app-sidebar
+  :is(.side-nav a, .side-nav button, .side-nav summary, .desktop-link, .side-empty) {
+  border: 0;
+  box-shadow: none;
+  width: 100%;
+  padding: 0 11px;
+  display: flex;
+  justify-content: flex-start;
+  align-items: center;
+  min-height: 37px;
+  gap: 12px;
+  border-radius: 10px;
+  letter-spacing: -0.2px;
+  font-size: 14px;
+  font-weight: 450;
+  color: var(--text);
+  cursor: pointer;
+  text-decoration: none;
+  transition:
+    background-color 0.16s ease,
+    color 0.16s ease;
+}
+html[data-desktop]
+  .runly-app[data-theme]
+  .app-sidebar
+  :is(.side-nav a, .side-nav button, .side-nav summary, .desktop-link, .side-empty):is(
+    :hover,
+    .active
+  ) {
+  background: var(--hover);
+}
+html[data-desktop] .runly-app .app-sidebar :is(.side-nav, .desktop-link, .side-empty) svg {
+  height: 18px;
+  width: 18px;
+  stroke-width: 1.65;
+  color: var(--secondary);
+}
+html[data-desktop] .runly-app[data-theme] .app-sidebar .side-nav .studio-app-icon {
+  height: 18px;
+  width: 18px;
+  box-shadow: none;
+  background: transparent !important;
+}
+html[data-desktop] .runly-app .app-sidebar .side-nav kbd {
+  margin-left: auto;
+  font:
+    500 11px 'Geist Variable',
+    sans-serif;
+  color: var(--muted);
+}
+html[data-desktop] .runly-app .app-sidebar .studio-more summary {
+  list-style: none;
+}
+.studio-more > div {
+  padding-left: 14px;
+}
+html[data-desktop] .runly-app .app-sidebar .side-label {
+  font-size: 12px;
+  color: var(--muted);
+  font-weight: 520;
+}
+html[data-desktop] .runly-app .app-sidebar .profile-menu summary {
+  box-shadow: none;
+  border-radius: 12px;
+  background: none;
+  min-height: 54px;
+}
+html[data-desktop] .runly-app .app-sidebar .profile-menu summary:hover {
+  background: var(--hover);
+}
+html[data-desktop] .runly-app .app-sidebar .profile-menu summary strong {
+  font-size: 14px;
+  font-weight: 500;
+}
+html[data-desktop] .runly-app .app-sidebar .profile-menu summary small {
+  font-size: 12px;
+}
+html[data-desktop] .runly-app .app-sidebar .desktop-link {
+  margin: 3px 0;
+}
+html[data-desktop] .runly-app .app-sidebar .profile-popover {
+  bottom: 60px;
+  width: calc(var(--rail) - 20px);
+  max-height: calc(100dvh - 96px);
+  overflow: auto;
+}
+html[data-desktop] .runly-app .welcome-composer-tools :is(.icon-button, .choice-button) {
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+html[data-desktop] .runly-app .welcome-composer-tools :is(.icon-button, .choice-button):hover {
+  background: var(--hover);
+}
+html[data-desktop] .runly-app .welcome-composer-tools .composer-send:not(:disabled) {
+  background: var(--text);
+  color: var(--bg);
+}
+.selected-project,
+.selected-project button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--secondary);
+  font-size: 14px;
+  margin: 0 auto 14px;
+  width: fit-content;
+}
+.selected-project button {
+  margin: 0;
+}
+.source-picker {
+  display: grid;
+  gap: 10px;
+}
+.source-picker > div,
+.plugin-tabs {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.source-picker > div button {
+  flex: 1;
+  min-width: 130px;
+  overflow-wrap: anywhere;
+}
+.source-picker small,
+.edit-permission small {
+  color: var(--muted);
+  line-height: 1.5;
+}
+.source-picker ul {
+  list-style: none;
+  margin: 0;
+  padding: 5px 10px;
+  background: var(--bg);
+  border-radius: 12px;
+  max-height: 130px;
+  overflow: auto;
+}
+.source-picker li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 13px;
+  padding-block: 4px;
+  gap: 10px;
+  overflow-wrap: anywhere;
+}
+.source-picker input[hidden] {
+  display: none;
+}
+.source-picker [role='alert'] {
+  font-size: 13px;
+  color: #ea8888;
+}
+.edit-permission {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 10px;
+  margin: 18px 0;
+}
+.edit-permission small {
+  grid-column: 1/-1;
+}
+.plugin-tabs {
+  padding: 4px;
+  background: var(--surface);
+  border-radius: 14px;
+  width: fit-content;
+  margin: 14px 0 20px;
+}
+.plugin-tabs a {
+  padding: 8px 16px;
+  border-radius: 10px;
+  color: var(--muted);
+  font-size: 14px;
+  text-decoration: none;
+}
+.plugin-tabs a[aria-current] {
+  background: var(--raised);
+  color: var(--text);
+}
+.skill-glyph {
+  color: var(--secondary);
+  padding: 12px 0;
+}
+.account-site {
+  min-height: 100dvh;
+  color: var(--text);
+  background: var(--bg);
+  padding: 0 5vw 48px;
+  overflow: auto;
+}
+.account-site > header {
+  height: 74px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--soft-line);
+  gap: 16px;
+}
+.account-site a {
+  text-decoration: none;
+  color: inherit;
+}
+.account-site nav {
+  display: flex;
+  gap: 24px;
+  color: var(--muted);
+  font-size: 14px;
+}
+.account-site nav :is(.active, :hover) {
+  color: var(--text);
+}
+.account-overview {
+  margin: clamp(40px, 9vh, 110px) auto;
+  width: min(100%, 730px);
+}
+.account-overview h1 {
+  font-size: 42px;
+  font-weight: 540;
+  letter-spacing: -0.05em;
+  margin: 0;
+}
+.account-overview h2 {
+  font-size: 17px;
+  font-weight: 540;
+  letter-spacing: -0.025em;
+  margin: 0;
+}
+.account-overview p,
+.pair-form p {
+  margin: 6px 0 0;
+  line-height: 1.56;
+  color: var(--muted);
+  font-size: 14px;
+}
+.account-overview section {
+  border-top: 1px solid var(--soft-line);
+  display: grid;
+  grid-template-columns: 28px 1fr auto;
+  gap: 18px;
+  align-items: start;
+  padding: 28px 0;
+}
+.account-overview section:first-of-type {
+  margin-top: 44px;
+}
+.account-overview section > svg {
+  width: 21px;
+  color: var(--secondary);
+}
+.pair-form,
+.pair-form label,
+.local-start {
+  display: grid;
+  gap: 18px;
+}
+.pair-form label {
+  gap: 9px;
+  font-size: 14px;
+}
+.local-start {
+  place-content: center;
+  text-align: center;
+  height: 100dvh;
+}
+.link-code,
+.pair-form input {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--raised);
+  font: 16px monospace;
+  user-select: text;
+  color: var(--text);
+}
+.link-code {
+  margin-top: 16px;
+}
+.link-code svg {
+  width: 16px;
+}
+.night.desktop-site .night-bar nav[aria-label='Main navigation'] {
+  display: flex;
+  justify-content: flex-end;
+  margin-left: auto;
+}
+@media (max-width: 620px) {
+  .account-site > header {
+    height: auto;
+    flex-wrap: wrap;
+    padding: 14px 0;
+  }
+  .account-site nav {
+    order: 3;
+    width: 100%;
+  }
+  .account-overview section {
+    grid-template-columns: 24px 1fr;
+  }
+  .account-overview section > .button {
+    grid-column: 2;
+    justify-self: start;
+  }
+  .night.desktop-site .night-bar .release-actions {
+    gap: 2px;
+  }
+  .night.desktop-site .night-bar .release-actions > :is(a, button) {
+    font-size: 13px;
+    padding: 0 6px;
+  }
+  .night.desktop-site .night-bar .release-actions > a[href='/admin'] {
+    display: none;
+  }
+}
+@keyframes runly-arrive {
+  from {
+    opacity: 0.35;
+    transform: translate3d(0, 5px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  html[data-desktop]
+    .runly-app[data-reduce='false']
+    .app-content
+    > :is(.hub-page:not(.plugin-library), .page, .projects-page, .workspace),
+  .account-overview {
+    animation: runly-arrive 0.255s var(--flow, ease-out);
+  }
+  html[data-desktop]
+    .runly-app[data-reduce='false']
+    :is(dialog[open], .profile-popover, .home-tools aside, .studio-more[open] > div),
+  html[data-desktop] .choice-list:popover-open {
+    animation: runly-arrive 0.19s var(--flow);
+  }
+  @supports selector(::details-content) {
+    html[data-desktop]
+      .runly-app[data-reduce='false']
+      :is(.studio-more, .history-project)::details-content {
+      interpolate-size: allow-keywords;
+      overflow: clip;
+      block-size: 0;
+      opacity: 0;
+      transition:
+        block-size 0.24s var(--flow),
+        opacity 0.17s ease,
+        content-visibility 0.24s allow-discrete;
+    }
+    html[data-desktop]
+      .runly-app[data-reduce='false']
+      :is(.studio-more, .history-project)[open]::details-content {
+      block-size: auto;
+      opacity: 1;
+    }
+  }
+}
+html[data-desktop] .runly-app[data-reduce='true'] .app-sidebar {
+  transition: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  html[data-desktop] .runly-app[data-theme] .app-sidebar {
+    transition: none;
+  }
+}

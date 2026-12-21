@@ -1,3 +1,4 @@
+import { isDesktop } from './DesktopSite';
 import { SkyAvatar } from './SkyAvatar';
 import type { AvatarId } from '../../shared/avatars';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
@@ -23,6 +24,7 @@ export function usePhoneMenu() {
 }
 
 type Props = {
+  download: () => void;
   avatar?: AvatarId | null;
   access: boolean;
   show: (panel: Guide) => void;
@@ -40,7 +42,16 @@ function Lines() {
   );
 }
 
-export function PhoneMenu({ avatar, access, show, signedIn, busy, reduced, logout }: Props) {
+export function PhoneMenu({
+  download,
+  avatar,
+  access,
+  show,
+  signedIn,
+  busy,
+  reduced,
+  logout,
+}: Props) {
   const [open, setOpen] = useState(false);
   const [section, expand] = useState<string>();
   const dialog = useRef<HTMLDialogElement>(null);
@@ -133,7 +144,9 @@ export function PhoneMenu({ avatar, access, show, signedIn, busy, reduced, logou
   return (
     <>
       <div className="phone-actions" role="navigation" aria-label="Waitlist navigation">
-        {actions()}
+        <button className="phone-primary" onClick={download}>
+          {isDesktop ? 'Workspace' : 'Download'}
+        </button>
         <button
           className="phone-toggle"
           aria-label="Open menu"
@@ -155,7 +168,7 @@ export function PhoneMenu({ avatar, access, show, signedIn, busy, reduced, logou
           }}
         >
           <div className="phone-top">
-            <Link to="/" className="night-logo" onClick={() => close()}>
+            <Link to={access ? '/discover' : '/'} className="night-logo" onClick={() => close()}>
               <Mark />
               Runly
             </Link>

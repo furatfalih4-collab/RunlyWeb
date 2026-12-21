@@ -10,21 +10,21 @@ import {
 import { GuideArt } from './GuideArt';
 import { FeatureGuide, Directory } from './FeatureGuide';
 import { gsap } from 'gsap';
-import { HolidayBar, HolidayGift, ChristmasSnow } from './Holiday';
+import { HolidayBar, HolidayGift } from './Holiday';
 import { Blog, Tour, Security } from './WaitlistGuide';
-import { Sky, SkyMenu, CookieNotice, CookieChoice } from './WaitlistSky';
+import { CookieNotice, CookieChoice } from './WaitlistSky';
 
 import { useLayoutEffect, useRef, useEffect, useState, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { LockKeyhole, ChartNoAxesCombined } from 'lucide-react';
-import { ErrorNotice, Mark, Modal } from '../components';
+import { ErrorNotice, Modal } from '../components';
 import { post } from '../api';
 import { clearTelemetryIdentity } from '../telemetry';
 import type { User } from '../../shared/types';
 import { Preferences, useOption } from './WaitlistSettings';
 import type { Queue } from './WaitlistRoster';
 import { Activity, Roster, useQueue } from './WaitlistRoster';
-import { PhoneMenu, usePhoneMenu } from './PhoneMenu';
+
 import { SocialLinks, Help, Policies, PolicyLayout, policyTitles } from './Policies';
 import './waitlist.css';
 import './waitlist-guide.css';
@@ -33,13 +33,13 @@ import { Pricing } from './Pricing';
 import { clearIntent } from '../intake';
 import { Landing, Documentation, type Launch } from './Landing';
 
-type Overlay = 'Waitlist activity' | 'A holiday avatar for your spot';
+import { Announcement, DownloadDialog, Wordmark, isDesktop } from './DesktopSite';
+type Overlay = 'Download Runly' | 'Waitlist activity' | 'A holiday avatar for your spot';
 export default function Waitlist({
   user,
   initial,
   access = false,
   launch,
-  gated = false,
   children,
   onEnter,
 }: {
@@ -47,15 +47,14 @@ export default function Waitlist({
   initial?: Queue;
   access?: boolean;
   launch: Launch;
-  gated?: boolean;
   children: ReactNode;
   onEnter: () => Promise<void>;
 }) {
-  const phone = usePhoneMenu();
-  const [day, setDay] = useState(() => localStorage.getItem('runly-sky') !== 'night');
+
+  const [day, setDay] = useState(() => localStorage.getItem('runly-sky') === 'day');
   useEffect(() => {
-    document.documentElement.dataset.theme = day ? 'light' : 'dark';
-  }, [day]);
+    document.documentElement.dataset.theme = 'dark';
+  }, []);
   const motion = useOption('runly-sky-motion', true);
   const snow = useOption('runly-snow', true);
   const plain = useOption('runly-plain', false);
@@ -118,18 +117,22 @@ export default function Waitlist({
     window.scrollTo({ top: 0, behavior: 'instant' });
   }, [pathname]);
   const data = queue.data;
-  const scene = !knownPage(pathname)
-    ? 'missing'
-    : pathname === '/pricing'
-      ? 'pricing'
-      : pageTitles.has(pathname)
-        ? 'guide'
-        : children
-          ? 'auth'
-          : user
-            ? 'member'
-            : 'home';
+  const scene =
+    pathname === '/announcement'
+      ? 'announcement'
+      : !knownPage(pathname)
+        ? 'missing'
+        : pathname === '/pricing'
+          ? 'pricing'
+          : pageTitles.has(pathname)
+            ? 'guide'
+            : children
+              ? 'auth'
+              : user && !access
+                ? 'member'
+                : 'home';
   const discover = scene === 'home';
+  const download = () => (isDesktop ? navigate('/workspace') : setPanel('Download Runly'));
   useLayoutEffect(() => {
     const bar = frame.current?.querySelector<HTMLElement>('.night-bar');
     if (!bar) return;
@@ -171,65 +174,29 @@ export default function Waitlist({
       data-still={!motion[0] || limitMotion}
       data-plain={plain[0]}
       data-compact={compact[0]}
-      className={'night scene-' + scene + (discover ? ' discovery' : '')}
-      data-theme={day ? 'light' : 'dark'}
+      className={'night desktop-site scene-' + scene + (discover ? ' discovery' : '')}
+      data-theme="dark"
     >
-      {scene === 'pricing' || scene === 'guide' ? null : plain[0] ? (
-        <div className="sky" aria-hidden />
-      ) : (
-        <>
-          <Sky day={day} paused={!motion[0] || limitMotion} />
-          {snow[0] && motion[0] && !limitMotion && <ChristmasSnow />}
-        </>
-      )}
-      {(scene === 'home' || scene === 'member') && (
-        <HolidayBar open={() => setPanel('A holiday avatar for your spot')} />
-      )}
+      {scene === 'member' && <HolidayBar open={() => setPanel('A holiday avatar for your spot')} />}
       <header className="night-bar">
-        <Link
-          className="night-logo"
-          to={access ? '/workspace' : '/'}
-          aria-label={access ? 'Back to chats' : 'Runly home'}
-        >
-          <Mark />
-          Runly
+        <Link className="night-logo" to={'/'} aria-label="Runly home">
+          <Wordmark />
         </Link>
-        {phone ? (
-          <PhoneMenu
-            avatar={user?.avatar}
-            access={access}
-            key={pathname}
-            show={show}
-            signedIn={!!user}
-            busy={busy}
-            reduced={limitMotion}
-            logout={() => void action('/auth/logout')}
-          />
-        ) : (
-          <nav aria-label="Waitlist navigation">
-            <SkyMenu show={show} key={pathname} />
-            {access ? null : user ? (
-              <button
-                className="night-pill"
-                disabled={busy}
-                onClick={() => void action('/auth/logout')}
-              >
-                Sign out
-              </button>
-            ) : pathname === '/login' ? (
-              <Link className="night-pill" to="/signup">
-                {gated ? 'Join waitlist' : 'Sign up'}
-              </Link>
-            ) : (
-              <Link className="night-pill" to="/login">
-                Sign in
-              </Link>
-            )}
-          </nav>
-        )}
+        <nav aria-label="Main navigation">
+          <div className="release-actions">
+            {access && <Link to="/pricing">Plans</Link>}
+            {access && user?.role==='admin' && <Link to="/admin">Admin</Link>}
+            {access ? <Link to="/account">Account</Link> : user ?
+             <button disabled={busy} onClick={()=>void action('/auth/logout')}>Sign out</button> :
+             <Link to={pathname==='/login'?'/signup':'/login'}>{pathname==='/login'?'Sign up':'Sign in'}</Link>}
+            <button className="release-download" onClick={download}>Download</button>
+          </div>
+        </nav>
       </header>
       <main>
-        {scene === 'missing' ? (
+        {scene === 'announcement' ? (
+          <Announcement download={download} />
+        ) : scene === 'missing' ? (
           <section className="lost-route">
             <div aria-hidden className="lost-art">
               4
@@ -247,8 +214,8 @@ export default function Waitlist({
               <span className="sr-only">404 </span>Page not found
             </h1>
             <p>The link may be out of date. Check the address or head back to Runly.</p>
-            <Link className="night-pill" to={access ? '/workspace' : '/'}>
-              {access ? 'Open workspace' : 'Back home'}
+            <Link className="night-pill" to={access ? '/account' : '/'}>
+              {access ? 'Account' : 'Back home'}
             </Link>
           </section>
         ) : scene === 'guide' ? (
@@ -279,6 +246,11 @@ export default function Waitlist({
               </div>
             ) : guide === 'What’s new' ? (
               <div className="policy-copy release-notes">
+                <h3>Runly for Windows</h3>
+                <p>
+                  Open your projects in a dedicated window.{' '}
+                  <Link to="/announcement">Read the announcement</Link>
+                </p>
                 <h3>Beta waitlist</h3>
                 <p>
                   Choose a public name or hide it on the roster. You can change your avatar and
@@ -357,7 +329,7 @@ export default function Waitlist({
             )}
           </article>
         ) : discover ? (
-          <Landing launch={launch} gated={gated} show={show} paused={limitMotion || !!panel} />
+          <Landing download={download} />
         ) : scene === 'pricing' ? (
           <Pricing waiting={!!user && !access} />
         ) : (
@@ -400,7 +372,7 @@ export default function Waitlist({
                         <Roster reduced={limitMotion} queue={queue} dates={dates[0]} />
                         <p className="night-message">
                           {data.open
-                            ? 'Your workspace is ready.'
+                            ? 'Your account is ready.'
                             : 'Your spot is saved. You can enter Runly once your account is approved.'}
                         </p>
                         <button
@@ -425,6 +397,7 @@ export default function Waitlist({
       <footer>
         <CookieNotice policy={() => show('Cookies')} />
         <div className="sky-links">
+          <button onClick={() => show('Settings')}>Preferences</button>
           <button onClick={() => show('Cookies')}>Cookies</button>
           {(Object.keys(policyTitles) as (keyof typeof policyTitles)[]).map((key) => (
             <button key={key} onClick={() => show(key)}>
@@ -444,7 +417,9 @@ export default function Waitlist({
             setError('');
           }}
         >
-          {panel === 'A holiday avatar for your spot' ? (
+          {panel === 'Download Runly' ? (
+            <DownloadDialog />
+          ) : panel === 'A holiday avatar for your spot' ? (
             <HolidayGift
               member={!!user}
               settings={() => (access ? navigate('/settings') : show('Settings'))}

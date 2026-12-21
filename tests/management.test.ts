@@ -1,6 +1,7 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import request from 'supertest';
+import { linkDesktop } from './linkDesktop.js';
 import { randomBytes } from 'node:crypto';
 process.env.WAITLIST_ENABLED = 'false';
 Object.assign(process.env, {
@@ -33,6 +34,8 @@ before(async () => {
   ).body;
   run("UPDATE users SET role='admin' WHERE id=?", a.id);
   uid = (await member.post('/api/auth/register').send(identity).expect(201)).body.id;
+  await linkDesktop(admin);
+  await linkDesktop(member);
   projectId = (await member.post('/api/projects').send({ name: 'Design', kind: 'app' })).body.id;
   chatId = (await member.post('/api/chats').send({ projectId })).body.id;
 });

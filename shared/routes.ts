@@ -117,6 +117,7 @@ export const pageTitles = new Map<string, string>([
   ...features.map(([name]): [string, string] => [featurePath(name), name]),
   ['/help', 'Help center'],
   ['/pricing', 'Pricing'],
+  ['/announcement', 'Introducing Runly for Windows'],
   ['/product', 'Product'],
   ['/solutions', 'Solutions'],
   ['/resources', 'Resources'],
@@ -147,7 +148,7 @@ const workspacePatterns = Object.values(workspacePaths).map(
 );
 export function knownPage(path: string) {
   return (
-    ['/', '/signup', '/login', '/discover'].includes(path) ||
+    ['/', '/account', '/signup', '/login', '/discover'].includes(path) ||
     pageTitles.has(path) ||
     workspacePatterns.some((pattern) => pattern.test(path))
   );

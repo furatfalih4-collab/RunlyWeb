@@ -1,6 +1,7 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import request from 'supertest';
+import { linkDesktop } from './linkDesktop.js';
 import { randomBytes } from 'node:crypto';
 process.env.WAITLIST_ENABLED = 'false';
 process.env.DATABASE_PATH = ':memory:';
@@ -36,6 +37,8 @@ before(async () => {
       password: 'other workspace password',
     })
     .expect(201);
+  await linkDesktop(a);
+  await linkDesktop(b);
   userId = one('SELECT id FROM users WHERE email=?', 'workspace-owner@example.test')!.id;
   projectId = (
     await a

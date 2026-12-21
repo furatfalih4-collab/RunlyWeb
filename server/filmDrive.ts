@@ -29,7 +29,9 @@ function account(uid: string, connection: string) {
   return row;
 }
 filmDrive.use(['/film-drive', '/editor'], (req, res, next) => {
-  if (localEditor(req.user.id) && req.baseUrl.endsWith('/editor')) return next();
+  // Linked desktop sessions need templates and AI planning without a Drive grant.
+  // Access to the separate Drive endpoints still requires the user's OAuth scope.
+  if (req.baseUrl.endsWith('/editor') && (localEditor(req.user.id) || req.desktopSession)) return next();
   const key =
     req.get('X-Runly-Drive') ||
     (req.baseUrl.endsWith('/editor')

@@ -1,3 +1,4 @@
+import { attachDevice, enforceSurface, linkCode, redeem, desktopProxy } from './devices.js';
 import { filmDrive, localEditor } from './filmDrive.js';
 import { editorRouter } from './editor.js';
 import { transferRouter } from './transfers.js';
@@ -75,6 +76,20 @@ const telemetryOrigins = () =>
       }
     });
 export const app = express();
+if (localMode && process.env.RUNLY_DESKTOP_KEY) {
+  const desktopKey = process.env.RUNLY_DESKTOP_KEY;
+  app.use((req, res, next) => {
+    if (
+      req.get('X-Runly-Desktop') !== desktopKey ||
+      req.get('host') !== '127.0.0.1:' + process.env.PORT
+    ) {
+      res.sendStatus(403);
+      return;
+    }
+    delete req.headers['x-runly-desktop'];
+    next();
+  });
+}
 app.use((req, res, next) => {
   res.set('X-Request-ID', id());
   next();
@@ -99,6 +114,7 @@ app.use(
   }),
 );
 app.get('/api/health', (_req, res) => res.json({ status: 'ok', service: 'runly' }));
+if (localMode && process.env.RUNLY_DESKTOP_KEY) app.use('/api', desktopProxy());
 app.post('/api/billing/webhook', express.raw({ type: 'application/json', limit: '1mb' }), webhook);
 app.use(express.json({ limit: '3mb' }));
 app.use(cookieParser());
@@ -153,6 +169,14 @@ app.use('/api', (req, res, next) => {
   }
   next();
 });
+// Pairing is independently throttled so it cannot exhaust the browser sign-in allowance.
+const pairingLimit = rateLimit({
+  windowMs: 15 * 60000,
+  limit: 20,
+  standardHeaders: 'draft-8',
+  legacyHeaders: false,
+  message: { error: 'Too many pairing attempts. Try again in 15 minutes.' },
+});
 const authLimit = rateLimit({
   windowMs: 15 * 60000,
   limit: 20,
@@ -166,6 +190,8 @@ const email = z
   .max(254)
   .pipe(z.email())
   .transform((v) => v.toLowerCase().trim());
+app.post('/api/desktop/redeem', pairingLimit, redeem);
+app.use('/api', attachDevice);
 app.post('/api/auth/social', authLimit);
 app.get('/api/auth/social/callback', authLimit);
 app.use('/api/auth/social', socialAuth);
@@ -279,7 +305,7 @@ app.get('/api/session', async (req, res) => {
     return;
   }
   const user = sessionUser(req);
-  if (user && waitingRoom() && user.role !== 'admin') enroll(user.id);
+  if (user && waitingRoom() && user.role !== 'admin' && !user.desktopAccess) enroll(user.id);
   if (user)
     user.avatar =
       one(
@@ -293,7 +319,8 @@ app.get('/api/session', async (req, res) => {
     waiting,
     queue:
       user && waiting ? { ...queueSnapshot(user), adminAccess: eligibleOwner(user) } : undefined,
-    localMode: localMode && (!user || user.id === 'local'),
+    deviceLinked: !!req.desktopSession,
+    localMode: localMode && !req.desktopSession && (!user || user.id === 'local'),
   });
 });
 app.get('/api/public/help', (_req, res) =>
@@ -362,6 +389,32 @@ app.use('/api', (req, res, next) => {
   }
   next();
 });
+app.post('/api/desktop/link', pairingLimit, linkCode);
+app.get('/api/plan-events', (req, res) => {
+  res.set({
+    'Content-Type': 'text/event-stream',
+    'Cache-Control': 'private, no-store',
+    'X-Accel-Buffering': 'no',
+  });
+  res.flushHeaders();
+  let last = '',
+    ticks = 0;
+  const check = () => {
+    const user = sessionUser(req);
+    if (!user || ++ticks > 100) {
+      res.end();
+      return;
+    }
+    if (user.plan !== last) {
+      last = user.plan;
+      res.write('data: ' + JSON.stringify({ id: user.id, plan: last }) + '\n\n');
+    } else if (ticks % 5 === 0) res.write(': heartbeat\n\n');
+  };
+  const timer = setInterval(check, 3000);
+  res.on('close', () => clearInterval(timer));
+  check();
+});
+app.use('/api', enforceSurface);
 app.use('/api', (req, res, next) => {
   if (req.method !== 'GET')
     track('workspace_action', req.user.id, {
@@ -520,9 +573,29 @@ const projectSchema = z.object({
   icon: z.enum(projectIcons).default('folder'),
   instructions: z.string().max(8000).default(''),
   templateId: z.string().optional(),
+  files: z
+    .array(z.object({ path: z.string().max(200), content: z.string().max(200000) }))
+    .max(80)
+    .optional(),
 });
 app.post('/api/projects', (req, res) => {
   const b = projectSchema.parse(req.body);
+  if (b.files?.length) {
+    if (b.templateId || b.files.reduce((n, f) => n + Buffer.byteLength(f.content), 0) > 1000000)
+      fail('Choose up to 1 MB of files without a template.');
+    const names = new Set<string>();
+    for (const { path, content } of b.files) {
+      const key = safePath(path).toLowerCase();
+      if (
+        names.has(key) ||
+        key.split('/').some((part) => part.startsWith('.')) ||
+        content.includes('\0') ||
+        Buffer.byteLength(content) > 200000
+      )
+        fail('Check for duplicate names, hidden files, binary files or files over 200 KB.');
+      names.add(key);
+    }
+  }
   if (one('SELECT COUNT(*) n FROM projects WHERE owner_id=?', req.user.id)!.n >= 200)
     throw Object.assign(new Error('Your workspace has reached its 200-project limit'), {
       status: 409,
@@ -546,6 +619,8 @@ app.post('/api/projects', (req, res) => {
       b.icon,
       b.instructions,
     );
+    for (const f of b.files || [])
+      run('INSERT INTO files VALUES(?,?,?,?)', projectId, f.path, f.content, now);
     if (template)
       for (const [path, content] of Object.entries(template.files))
         run('INSERT INTO files VALUES(?,?,?,?)', projectId, path, content, now);
@@ -1072,6 +1147,12 @@ app.post('/api/admin/credits', (req, res) => {
   res.json({ ok: true });
 });
 app.use('/api', (_req, res) => res.status(404).json({ error: 'Endpoint not found' }));
+const installer = resolve('dist/downloads/RunlySetup.exe');
+app.get('/downloads/RunlySetup.exe', (_req, res) => {
+  res.set('Cache-Control', 'no-store');
+  if (!existsSync(installer)) return void res.sendStatus(404);
+  res.download(installer);
+});
 const clientPath = resolve('dist/client');
 if (existsSync(clientPath)) {
   app.use(express.static(clientPath, { index: false }));

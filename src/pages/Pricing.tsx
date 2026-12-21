@@ -57,6 +57,17 @@ export function Pricing({ waiting }: { waiting: boolean }) {
     });
     return () => mm.revert();
   }, []);
+  const target = new URLSearchParams(location.search).get('account');
+  if (target && target !== 'local' && app && app.user.id !== target)
+    return (
+      <section className="plan-page">
+        <h1>Different account</h1>
+        <p>Sign in with the account linked to your Runly app before upgrading.</p>
+        <Link className="button" to="/account">
+          Review account
+        </Link>
+      </section>
+    );
   async function checkout(plan: Tier) {
     setBusy(plan);
     setError('');

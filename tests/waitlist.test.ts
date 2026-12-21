@@ -1,6 +1,7 @@
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import request from 'supertest';
+import { linkDesktop } from './linkDesktop.js';
 import { randomBytes } from 'node:crypto';
 Object.assign(process.env, {
   NODE_ENV: 'test',
@@ -110,6 +111,7 @@ test('stable positions, private roster, restricted workspace, audited beta trans
   const owner = (await admin.post('/api/auth/register').send(account('Owner')).expect(201)).body;
   run("UPDATE users SET role='admin' WHERE id=?", owner.id);
   assert.equal((await admin.get('/api/session')).body.waiting, false);
+  await linkDesktop(admin);
   await admin.get('/api/projects').expect(200);
   assert.equal((await admin.get('/api/waitlist')).body.members[0].name, 'Nora');
   const inbox = (await admin.get('/api/admin/waitlist/requests').expect(200)).body;
@@ -128,6 +130,8 @@ test('stable positions, private roster, restricted workspace, audited beta trans
   assert.equal((await first.get('/api/waitlist')).body.open, true);
   assert.equal((await roster()).members[0].email, undefined);
   await first.post('/api/waitlist/enter').send({}).expect(200);
+  await first.get('/api/projects').expect(403);
+  await linkDesktop(first);
   await first.get('/api/projects').expect(200);
   await first.post('/api/auth/logout').send({}).expect(200);
   await first.post('/api/auth/login').send({ email: 'nora@example.test', password }).expect(200);
@@ -135,6 +139,7 @@ test('stable positions, private roster, restricted workspace, audited beta trans
   assert.equal(returning.user.avatar, 'luna');
   assert.equal(returning.user.id, firstSession.user.id);
   assert.equal(returning.waiting, false);
+  await linkDesktop(first);
   await first.get('/api/config').expect(200);
   await first.post('/api/admin/waitlist/access').send({ position: 2, approved: true }).expect(403);
   await second.get('/api/projects').expect(403);

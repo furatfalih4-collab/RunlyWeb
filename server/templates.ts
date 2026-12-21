@@ -5,7 +5,57 @@ export const templates = [
     kind: 'app',
     description: 'A considered home for selected work',
     files: {
-      'index.html': `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Form — Independent design</title><style>*{box-sizing:border-box}body{margin:0;background:#e7e6e1;color:#262624;font:16px Arial,sans-serif}nav{padding:32px 6%;display:flex;justify-content:space-between;border-bottom:1px solid #bbb}nav a{color:inherit}main{padding:60px 6%}h1{font:500 clamp(48px,8vw,120px)/.98 Georgia,serif;letter-spacing:-.05em;margin:24px 0 48px;max-width:900px}.work{display:grid;grid-template-columns:1.4fr 1fr;gap:24px}.piece{background:#b5b8ac;min-height:280px;padding:32px;display:flex;flex-direction:column;justify-content:space-between}.piece:last-child{background:#c7b5a3}.piece h2{font:48px Georgia;font-weight:400}.meta{display:flex;justify-content:space-between}footer{padding:40px 6%}@media(max-width:600px){.work{grid-template-columns:1fr}}</style></head><body><nav><b>form.</b><a href="mailto:hello@example.com">Get in touch</a></nav><main><p>Independent design & art direction</p><h1>A little less.<br>A little better.</h1><div class="work"><article class="piece"><span>Selected work / 01</span><h2>Objects with intention</h2><div class="meta"><span>Brand & digital</span><span>2026</span></div></article><article class="piece"><span>Selected work / 02</span><h2>Room to think</h2><div class="meta"><span>Editorial</span><span>2026</span></div></article></div></main><footer>Replace this sample work with your own projects</footer></body></html>`,
+      'index.html': `<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>Form — Independent design</title>
+    <style>
+      *{box-sizing:border-box}
+      body{margin:0;background:#e7e6e1;color:#262624;font:16px Arial,sans-serif}
+      nav{padding:32px 6%;display:flex;justify-content:space-between;border-bottom:1px solid #bbb}
+      nav a{color:inherit}
+      main{padding:60px 6%}
+      h1{font:500 clamp(48px,8vw,120px)/.98 Georgia,serif;letter-spacing:-.05em;margin:24px 0 48px;max-width:900px}
+      .work{display:grid;grid-template-columns:1.4fr 1fr;gap:24px}
+      .piece{background:#b5b8ac;min-height:280px;padding:32px;display:flex;flex-direction:column;justify-content:space-between}
+      .piece:last-child{background:#c7b5a3}
+      .piece h2{font:48px Georgia;font-weight:400}
+      .meta{display:flex;justify-content:space-between}
+      footer{padding:40px 6%}@media(max-width:600px){.work{grid-template-columns:1fr}}
+    </style>
+  </head>
+  <body>
+    <nav>
+      <b>form.</b>
+      <a href="mailto:hello@example.com">Get in touch</a>
+    </nav>
+    <main>
+      <p>Independent design & art direction</p>
+      <h1>A little less.<br>A little better.</h1>
+      <div class="work">
+        <article class="piece">
+          <span>Selected work / 01</span>
+          <h2>Objects with intention</h2>
+          <div class="meta">
+            <span>Brand & digital</span>
+            <span>2026</span>
+          </div>
+        </article>
+        <article class="piece">
+          <span>Selected work / 02</span>
+          <h2>Room to think</h2>
+          <div class="meta">
+            <span>Editorial</span>
+            <span>2026</span>
+          </div>
+        </article>
+      </div>
+    </main>
+    <footer>Replace this sample work with your own projects</footer>
+  </body>
+</html>`,
     },
   },
   {
