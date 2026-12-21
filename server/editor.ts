@@ -27,10 +27,10 @@ import {
   fadeFrames,
   type Timeline,
 } from '../shared/edit.js';
-import { generateText } from './providers.js';
-import { availableModels, selectModel } from './registry.js';
-import { tokenCost } from './costs.js';
-import { reserve, recordCost, settle } from './budget.js';
+import { meteredText } from './meteredText.js';
+import { selectModel } from './registry.js';
+import { tokenMaximum } from './costs.js';
+import { reserve, settle } from './budget.js';
 
 import { fail, policy } from './policy.js';
 
@@ -58,12 +58,7 @@ editorRouter.post('/editor/plan', async (req, res) => {
       library: librarySchema.default([]),
     })
     .parse(req.body);
-  const options = availableModels().map((m) => m.id);
-  const selected = (
-    prompt.length > 300 ? ['thoughtful', 'haiku', 'opencode'] : ['haiku', 'thoughtful', 'opencode']
-  ).find((id) => options.includes(id));
-  if (!selected) fail('Claude is not connected.', 503);
-  const model = selectModel(selected, 'chat', req.user.plan);
+  const model = selectModel('auto','chat',req.user.plan,prompt,req.user.credits);
   const content = JSON.stringify({
     request: prompt,
     duration: timeline ? lengthOf(timeline) / fps : 0,
@@ -77,26 +72,17 @@ editorRouter.post('/editor/plan', async (req, res) => {
       req.user.id,
       ref,
       'video-edit',
-      tokenCost(model, Buffer.byteLength(system + content) + 1024, 4096),
+      tokenMaximum(model, 1, 1), true,
     ),
   );
   try {
-    const result = await generateText(
-      model,
+    const result = await meteredText(
+      ref, model,
       [{ role: 'user', content }],
       system,
       [],
       () => {},
       AbortSignal.timeout(60000),
-    );
-    recordCost(
-      ref,
-      model.provider,
-      model.model,
-      result.input + result.output ? tokenCost(model, result.input, result.output) : null,
-      'edit instructions',
-      result.input,
-      result.output,
     );
     let json;
     try {

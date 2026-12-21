@@ -1,3 +1,4 @@
+import { SignInScene } from './SignInScene';
 import {
   guidePaths,
   knownPage,
@@ -167,6 +168,7 @@ export default function Waitlist({
     });
     return () => mm.revert();
   }, [pathname, scene, limitMotion]);
+  if (scene === 'auth') return <SignInScene home>{children}</SignInScene>;
   return (
     <div
       ref={frame}

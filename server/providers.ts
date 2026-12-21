@@ -1,6 +1,7 @@
 import { credential } from './policy.js';
 import OpenAI from 'openai';
 import Anthropic from '@anthropic-ai/sdk';
+import { freeTokenMaximum, tokenMaximum, type TokenDetails } from './costs.js';
 import type { ModelSpec } from './registry.js';
 export type ToolDefinition = {
   name: string;
@@ -12,6 +13,7 @@ export type Turn = {
   calls: { id: string; name: string; arguments: string }[];
   input: number;
   output: number;
+  details?: TokenDetails;
 };
 export type ConversationItem = {
   role: 'user' | 'assistant' | 'tool';
@@ -27,11 +29,16 @@ export async function generateText(
   onDelta: (text: string) => void,
   signal?: AbortSignal,
   maxTokens = 4096,
+  meter?: {
+    reserve: (maximum: number) => void;
+    usage: (input: number, output: number, details: TokenDetails) => void;
+  },
 ): Promise<Turn> {
   let text = '',
     input = 0,
     output = 0;
   const calls: Turn['calls'] = [];
+  let details: TokenDetails = {};
   if (model.provider === 'anthropic' || model.provider === 'opencode') {
     const client = new Anthropic({
       ...(model.provider === 'opencode'
@@ -105,21 +112,31 @@ export async function generateText(
               })),
             ],
     );
+    const request = {
+      model: model.model,
+      instructions: system,
+      input: inputItems,
+      tools: tools.map((t) => ({
+        type: 'function' as const,
+        name: t.name,
+        description: t.description,
+        parameters: t.parameters,
+        strict: false,
+      })),
+    };
+    if (meter) {
+      const count = await client.responses.inputTokens.count(request, { signal });
+      meter.reserve(tokenMaximum(model, count.input_tokens, maxTokens));
+    }
     const stream = await client.responses.create(
       {
-        model: model.model,
-        instructions: system,
-        input: inputItems,
-        max_output_tokens: 4096,
+        ...request,
+        max_output_tokens: maxTokens,
         stream: true,
         store: false,
-        tools: tools.map((t) => ({
-          type: 'function' as const,
-          name: t.name,
-          description: t.description,
-          parameters: t.parameters,
-          strict: false,
-        })),
+        service_tier: 'default',
+        // All implicit cache writes use the verified 30-minute tariff.
+        prompt_cache_options: { ttl: '30m' },
       },
       { signal },
     );
@@ -134,15 +151,33 @@ export async function generateText(
           name: chunk.item.name,
           arguments: chunk.item.arguments,
         });
-      if (chunk.type === 'response.completed') {
-        input = chunk.response.usage?.input_tokens || 0;
-        output = chunk.response.usage?.output_tokens || 0;
+      if (
+        chunk.type === 'response.completed' ||
+        chunk.type === 'response.failed' ||
+        chunk.type === 'response.incomplete'
+      ) {
+        const usage = chunk.response.usage;
+        if (usage) {
+          input = usage.input_tokens;
+          output = usage.output_tokens;
+          const cached = usage.input_tokens_details;
+          details = {
+            cachedInput: cached?.cached_tokens ?? 0,
+            reasoning: usage.output_tokens_details?.reasoning_tokens ?? 0,
+            cacheWrite30m:
+              cached?.cache_write_tokens_details?.ttl_30m_tokens ?? cached?.cache_write_tokens ?? 0,
+            cacheWrite12h: cached?.cache_write_tokens_details?.ttl_12h_tokens ?? 0,
+            requestId: chunk.response.id,
+          };
+          meter?.usage(input, output, details);
+        }
+        if (chunk.type !== 'response.completed')
+          throw new Error('The model did not finish. Try a smaller request');
       }
-      if (chunk.type === 'response.failed' || chunk.type === 'response.incomplete')
-        throw new Error('The model did not finish. Try a smaller request');
     }
   } else {
-    const baseURLs: Record<string, string> = {
+    const baseURLs: Record<string, string | undefined> = {
+      inference: process.env.RUNLY_FREE_BASE_URL,
       google: 'https://generativelanguage.googleapis.com/v1beta/openai/',
       xai: 'https://api.x.ai/v1',
       moonshot: 'https://api.moonshot.ai/v1',
@@ -150,6 +185,7 @@ export async function generateText(
     const client = new OpenAI({
       apiKey: credential(model.key),
       baseURL: baseURLs[model.provider],
+      fetchOptions: { redirect: 'error' as const },
       maxRetries: 0,
       timeout: 180000,
     });
@@ -169,11 +205,12 @@ export async function generateText(
               }
             : { role: 'user', content: m.content },
     );
+    if (meter) meter.reserve(freeTokenMaximum(model, maxTokens));
     const stream = await client.chat.completions.create(
       {
         model: model.model,
         messages: [{ role: 'system', content: system }, ...nativeMessages],
-        max_tokens: 4096,
+        max_tokens: maxTokens,
         stream: true,
         stream_options: { include_usage: true },
         ...(tools.length
@@ -199,11 +236,17 @@ export async function generateText(
       if (chunk.usage) {
         input = chunk.usage.prompt_tokens;
         output = chunk.usage.completion_tokens;
+        details = {
+          cachedInput: chunk.usage.prompt_tokens_details?.cached_tokens ?? 0,
+          reasoning: chunk.usage.completion_tokens_details?.reasoning_tokens ?? 0,
+          requestId: chunk.id,
+        };
+        meter?.usage(input, output, details);
       }
     }
     calls.push(...partial.values());
   }
-  return { text, calls, input, output };
+  return { text, calls, input, output, details };
 }
 export function providerError(error: unknown) {
   const status = (error as any)?.status;

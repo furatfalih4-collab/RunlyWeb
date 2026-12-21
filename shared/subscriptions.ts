@@ -1,17 +1,17 @@
-export const monthlyBudget = { starter: 25, studio: 50, pro: 85 } as const;
+export const monthlyBudget = { free: 0, starter: 17, studio: 70, pro: 108 } as const;
 export const subscriptions = [
   {
     id: 'starter',
-    name: 'Plus',
-    dollars: 30,
-    detail: 'Standard models for conversations and builds.',
+    name: 'Pro',
+    dollars: 20,
+    detail: 'All AI models with unlimited local execution.',
   },
-  { id: 'studio', name: 'Pro', dollars: 60, detail: 'Premium models and more room for builds.' },
+  { id: 'studio', name: 'Max', dollars: 80, detail: 'All AI models with a larger monthly allowance.' },
   {
     id: 'pro',
-    name: 'Max',
-    dollars: 100,
-    detail: 'Premium models with the highest monthly allowance.',
+    name: 'Ultra',
+    dollars: 120,
+    detail: 'All AI models with the highest monthly allowance.',
   },
 ] as const;
 export type Tier = (typeof subscriptions)[number]['id'];

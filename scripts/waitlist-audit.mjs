@@ -211,20 +211,29 @@ try {
   await page.setViewportSize({ width: 1280, height: 940 });
   await go('/pricing', '.plan-page');
   await shot('sky-pricing');
-  for (const [name, values] of [
-    ['Annual', [288, 576, 960]],
-    ['Monthly', [30, 60, 100]],
-    ['Quarterly', [81, 162, 270]],
+  assert.deepEqual(await page.locator('.plan-amount strong').allTextContents(), [
+    '$0',
+    '$20',
+    '$80',
+    '$120',
+  ]);
+  for (const [name, allowance] of [
+    ['Free', 0],
+    ['Pro', 17],
+    ['Max', 70],
+    ['Ultra', 108],
   ]) {
-    await button(name).click();
-    assert.deepEqual(
-      await page
-        .locator('.plan-amount p')
-        .allTextContents()
-        .then((lines) => lines.map((line) => Number(line.match(/[0-9]+/)[0]))),
-      values,
-    );
+    const card = page
+      .locator('.plan-lineup article')
+      .filter({ has: page.locator('h2', { hasText: name }) });
+    assert.equal(await card.count(), 1);
+    assert.match(await card.locator('.rate').innerText(), /month/);
+    const benefits = await card.locator('.benefits').innerText();
+    if (allowance) assert.ok(benefits.includes('$' + allowance + ' monthly shared AI usage'));
+    else assert.ok(benefits.includes('Credits that never expire'));
   }
+  assert.equal(await button('Annual').count(), 0);
+  assert.equal(await button('Quarterly').count(), 0);
   await admin
     .locator('.queue-list li')
     .filter({ hasText: 'nora@example.test' })

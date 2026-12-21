@@ -43,11 +43,12 @@ import {
   grantCredits,
   sessionUser,
 } from './auth.js';
-import { providerStatuses, availableModels, plans, operationCredits } from './registry.js';
+import { providerStatuses, modelCatalog, verifiedModelBilling, plans, operationCredits } from './registry.js';
 import { enqueue, cancelJob, mediaPath } from './jobs.js';
 import { templates } from './templates.js';
 import { approvedSkills, toolRegistry } from './agent.js';
 import { subscriptions, intervals, rate } from '../shared/subscriptions.js';
+import { adRewardWebhook, sponsorAvailable, sponsorOrigins, sponsorPlacement } from './adRewards.js';
 import { webhook, stripeClient, stripePrice } from './billing.js';
 import { publications } from './publications.js';
 import { chatAccess, chatRouter, defaultChat } from './chats.js';
@@ -105,7 +106,7 @@ app.use(
         fontSrc: ["'self'"],
         imgSrc: ["'self'", 'data:', 'blob:', 'https://images.pexels.com'],
         mediaSrc: ["'self'", 'blob:'],
-        frameSrc: ["'self'", 'blob:'],
+        frameSrc: ["'self'", 'blob:', ...sponsorOrigins()],
         connectSrc: ["'self'", ...telemetryOrigins()],
         upgradeInsecureRequests: process.env.NODE_ENV === 'production' ? [] : null,
       },
@@ -116,6 +117,7 @@ app.use(
 app.get('/api/health', (_req, res) => res.json({ status: 'ok', service: 'runly' }));
 if (localMode && process.env.RUNLY_DESKTOP_KEY) app.use('/api', desktopProxy());
 app.post('/api/billing/webhook', express.raw({ type: 'application/json', limit: '1mb' }), webhook);
+app.post('/api/rewards/ad', express.raw({ type:'application/json',limit:'8kb'}), adRewardWebhook);
 app.use(express.json({ limit: '3mb' }));
 app.use(cookieParser());
 app.use('/api', (req, _res, next) =>
@@ -191,6 +193,7 @@ const email = z
   .pipe(z.email())
   .transform((v) => v.toLowerCase().trim());
 app.post('/api/desktop/redeem', pairingLimit, redeem);
+app.post('/api/desktop/claim', rateLimit({windowMs:60000,limit:120,legacyHeaders:false}),redeem);
 app.use('/api', attachDevice);
 app.post('/api/auth/social', authLimit);
 app.get('/api/auth/social/callback', authLimit);
@@ -520,12 +523,8 @@ app.get('/api/config', (req, res) => {
     localEditor: localEditor(req.user.id),
     announcement: policy().announcement,
     maintenance: policy().maintenance,
-    models: availableModels()
-      .filter((m) => m.tier !== 'premium' || plans[req.user.plan as keyof typeof plans]?.premium)
-      .map((m) => ({
-        id: m.id,
-        tier: m.tier,
-      })),
+    models: modelCatalog(req.user.plan).filter(model => model.available),
+    modelCatalog: modelCatalog(req.user.plan),
     managedAuth: supabaseEnabled(),
     waitlistVisible:
       one('SELECT visible FROM waitlist WHERE user_id=?', req.user.id)?.visible ?? null,
@@ -535,7 +534,7 @@ app.get('/api/config', (req, res) => {
       "SELECT id FROM connections WHERE user_id=? AND provider='higgsfield' AND status='connected'",
       req.user.id,
     ),
-    executionAvailable: !!process.env.E2B_API_KEY,
+    executionAvailable: false,
     plans,
     operationCredits,
     skills: approvedSkills,
@@ -1033,16 +1032,21 @@ app.delete('/api/projects/:id/members/:userId', (req, res) => {
   run('DELETE FROM members WHERE project_id=? AND user_id=?', p.id, String(req.params.userId));
   res.json({ ok: true });
 });
+app.post('/api/usage/sponsor', sponsorPlacement);
 app.get('/api/usage', (req, res) =>
   res.json({
     ...statement(req.user.id),
+    sponsorAvailable: req.user.plan === 'free' && sponsorAvailable(),
     plan: req.user.plan,
     tokens: one(
       'SELECT COALESCE(SUM(input_tokens),0) AS input,COALESCE(SUM(output_tokens),0) AS output FROM usage WHERE user_id=?',
       req.user.id,
     ),
     ledger: all(
-      "SELECT amount,reason,created_at FROM ledger WHERE user_id=? AND reason NOT IN ('Budget reservation','Budget settlement') ORDER BY created_at DESC LIMIT 100",
+      `SELECT l.amount,l.reason,l.created_at,a.reward_nanos FROM ledger l
+       LEFT JOIN ad_rewards a ON l.reference=('ad:' || a.event_id) AND a.user_id=l.user_id
+       WHERE l.user_id=? AND l.reason NOT IN ('Budget reservation','Budget settlement')
+       ORDER BY l.created_at DESC LIMIT 100`,
       req.user.id,
     ),
     usage: all(
@@ -1055,6 +1059,8 @@ app.post('/api/billing/checkout', async (req, res) => {
   const tier = subscriptions.find((p) => p.id === req.body?.plan);
   if (!tier) fail('Choose a subscription plan.');
   const interval = z.enum(intervals).default('monthly').parse(req.body?.interval);
+  if(interval!=='monthly')fail('Choose a monthly subscription.',400);
+  if(process.env.NODE_ENV==='production' && !verifiedModelBilling())fail('Verified AI billing is unavailable.',503);
   const amount = rate(tier.dollars, interval);
   const priceId = stripePrice(tier.id, interval);
   if (!priceId || !process.env.STRIPE_WEBHOOK_SECRET)
@@ -1071,8 +1077,8 @@ app.post('/api/billing/checkout', async (req, res) => {
     !price.active ||
     price.currency !== 'usd' ||
     price.unit_amount !== amount.total ||
-    price.recurring?.interval !== (interval === 'annual' ? 'year' : 'month') ||
-    price.recurring.interval_count !== (interval === 'quarterly' ? 3 : 1) ||
+    price.recurring?.interval !== 'month' ||
+    price.recurring.interval_count !== 1 ||
     price.recurring.usage_type !== 'licensed'
   )
     fail('This billing period is unavailable for the selected plan.', 503);
@@ -1104,6 +1110,7 @@ app.post('/api/billing/portal', async (req, res) => {
   const session = await stripeClient().billingPortal.sessions.create({
     customer: user.stripe_customer,
     return_url: process.env.APP_ORIGIN + '/usage',
+    ...(process.env.STRIPE_PORTAL_CONFIGURATION_ID?{configuration:process.env.STRIPE_PORTAL_CONFIGURATION_ID}:{}),
   });
   res.json({ url: session.url });
 });

@@ -1,0 +1,386 @@
+.sign-scene {
+  --ice: #e8f3ff;
+  --muted: #bccce4;
+  color-scheme: dark;
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  height: 100dvh;
+  overflow: auto;
+  padding: 64px 16px;
+  background:
+    radial-gradient(ellipse 100% 80% at 50% 110%, #accfff 0%, #4373ae 33%, transparent 77%),
+    linear-gradient(#070e1c, #142f56 68%, #274a7a);
+  color: #fbfcff;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI Variable', 'Geist Variable', sans-serif;
+  font-size: 15px;
+  line-height: 1.45;
+  letter-spacing: -0.012em;
+}
+.sign-scene.desktop-signin {
+  padding-block: 28px;
+}
+.sign-horizon {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  z-index: -1;
+  pointer-events: none;
+  background: url('/landing/starlight.svg') center top / max(1100px, 100%) auto;
+  opacity: 0.76;
+}
+.sign-horizon::before,
+.sign-horizon::after {
+  content: '';
+  position: absolute;
+  width: max(62vw, 580px);
+  height: 62vh;
+  bottom: -9vh;
+  left: -18%;
+  background: url('/landing/cirrus-0.webp') center bottom / contain no-repeat;
+  opacity: 0.54;
+}
+.sign-horizon::after {
+  left: auto;
+  right: -14%;
+  bottom: -7vh;
+  background-image: url('/landing/cirrus-2.webp');
+  opacity: 0.7;
+}
+.sign-scene .sign-home {
+  position: absolute;
+  top: 18px;
+  left: 20px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--ice);
+  text-decoration: none;
+  font-weight: 540;
+  padding: 6px 10px;
+  border-radius: 14px;
+}
+.sign-sheet {
+  width: min(100%, 420px);
+  margin: auto;
+  padding: clamp(23px, 5vw, 36px);
+  background: linear-gradient(160deg, #afceff22, transparent 47%), #0c192fcc;
+  backdrop-filter: blur(22px) saturate(135%);
+  border-radius: 34px;
+  box-shadow:
+    inset 0 1px 1px #ffffff47,
+    inset 0 0 0 1px #cfe5ff21,
+    0 28px 70px -18px #02071785;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.sign-emblem {
+  display: grid;
+  place-items: center;
+  margin: 0 auto 22px;
+  width: 68px;
+  aspect-ratio: 1;
+  border-radius: 23%;
+  background:
+    radial-gradient(ellipse 100% 60% at 50% 109%, #92e7ff, transparent),
+    linear-gradient(155deg, #85caff, #277af3 48%, #164ebd);
+  box-shadow:
+    inset 0 1.5px 1.5px #ffffffb0,
+    inset 0 0 0 1px #cceaff47,
+    0 8px 25px #085dd048;
+}
+.sign-sheet .sign-emblem svg {
+  width: 87%;
+  height: 87%;
+  stroke-width: 9.5;
+  filter: drop-shadow(0 2px 2px #175bb450);
+}
+.sign-sheet > form,
+.sign-flow {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.sign-sheet > form {
+  text-align: left;
+}
+.sign-sheet h1 {
+  margin: 0;
+  font-size: clamp(25px, 5vw, 30px);
+  font-weight: 590;
+  line-height: 1.15;
+  letter-spacing: -0.045em;
+  text-align: center;
+  color: inherit;
+}
+.sign-sheet p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.5;
+  text-align: center;
+}
+.sign-sheet h1 + p {
+  margin: -7px 0 6px;
+}
+.sign-sheet :is(button, a) {
+  transition:
+    color 0.16s,
+    background-color 0.2s,
+    transform 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.sign-sheet form > label,
+.sign-sheet .password-field {
+  display: grid;
+  gap: 7px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--ice);
+}
+.sign-sheet .password-field label {
+  font-size: inherit;
+  color: inherit;
+}
+.sign-sheet .password-control {
+  position: relative;
+}
+.sign-sheet .password-control button {
+  color: var(--muted);
+}
+.sign-sheet .password-field small {
+  color: var(--muted);
+  font-weight: 400;
+  font-size: 12px;
+}
+.sign-sheet input:not([type='checkbox']) {
+  width: 100%;
+  min-width: 0;
+  height: 46px;
+  padding: 0 14px;
+  background: #05112569;
+  border: 1px solid #c1dfff32;
+  border-radius: 14px;
+  color: #fff;
+  font-size: 16px;
+  font-weight: 400;
+  transition:
+    background-color 0.18s,
+    box-shadow 0.18s;
+}
+.sign-sheet .password-control input {
+  padding-right: 46px;
+}
+.sign-sheet input:not([type='checkbox']):focus {
+  background: #06162e99;
+  box-shadow: 0 0 0 3px #84c5ff44;
+  border-color: #91c9ff;
+  outline: none;
+}
+.sign-sheet .signin-action,
+.sign-sheet .auth-submit.daisy-btn,
+.sign-sheet .provider,
+.sign-sheet button.button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 48px;
+  gap: 9px;
+  padding: 9px 14px;
+  border: 0;
+  border-radius: 16px;
+  color: #10213c;
+  background: #f5f9ff;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  text-decoration: none;
+  box-shadow:
+    inset 0 1px 1px #fff8,
+    0 4px 12px #04162b26;
+}
+.sign-sheet .provider svg {
+  width: 18px;
+  height: 18px;
+}
+.sign-sheet .social-options {
+  display: grid;
+  gap: 10px;
+  text-align: center;
+}
+.sign-sheet button.button,
+.sign-sheet .provider,
+.sign-sheet .sign-secondary {
+  color: var(--ice);
+  background: #cee5ff12;
+  box-shadow: inset 0 0 0 1px #c2e3ff1f;
+}
+.sign-sheet .sign-secondary,
+.sign-sheet .resend-confirmation {
+  padding: 10px;
+  min-height: 42px;
+  border-radius: 15px;
+  font-size: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+.sign-sheet .resend-confirmation,
+.sign-sheet a:not(.auth-submit, .signin-action),
+.sign-sheet .consent-line button {
+  color: #c3e1ff;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.sign-sheet :is(.signin-action, .auth-submit):hover {
+  background: #dcebff;
+  transform: translateY(-1px);
+}
+.sign-sheet :is(.sign-secondary, button.button, .provider):hover,
+.sign-home:hover {
+  background: #c3e4ff20;
+}
+.sign-sheet :is(button, a):active {
+  transform: scale(0.98);
+}
+.sign-sheet :is(button, a):focus-visible,
+.sign-scene .sign-home:focus-visible {
+  outline: 2px solid #a0d8ff;
+  outline-offset: 3px;
+}
+.sign-sheet .auth-email-choice,
+.sign-sheet .consent-line {
+  display: flex;
+  gap: 9px;
+  align-items: flex-start;
+  color: var(--muted);
+  font-size: 13px;
+}
+.sign-sheet input[type='checkbox'] {
+  flex: none;
+  margin-top: 3px;
+}
+.sign-sheet .consent-line label {
+  display: block;
+  font-size: inherit;
+  color: inherit;
+}
+.sign-sheet .sign-code {
+  letter-spacing: 0.18em;
+  font:
+    600 20px/1.6 'Geist Mono Variable',
+    monospace;
+  color: var(--ice);
+  background: #06112152;
+  border-radius: 12px;
+  padding: 6px;
+}
+.sign-sheet .sign-code small {
+  display: block;
+  letter-spacing: 0;
+  font:
+    400 12px/1.45 'Segoe UI',
+    sans-serif;
+  color: var(--muted);
+}
+.sign-sheet .sign-links {
+  display: flex;
+  gap: 10px;
+  justify-content: center;
+  flex-wrap: wrap;
+}
+.sign-sheet .sign-links button {
+  color: #d9e9ff;
+  min-height: 36px;
+  padding: 4px 8px;
+  border-radius: 12px;
+}
+.sign-sheet .sign-links button:hover {
+  background: #ffffff15;
+}
+.sign-sheet [role='alert'] {
+  color: #ffcdca;
+  background: #601b2944;
+  padding: 10px;
+  border-radius: 12px;
+  font-size: 14px;
+}
+.sign-sheet .sign-person {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  color: var(--ice);
+}
+.sign-person svg {
+  flex: none;
+}
+.sign-sheet .signin-wait {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+}
+.signin-wait span {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #85caff;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .sign-sheet {
+    animation: sign-arrive 0.48s cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+  .sign-sheet > form,
+  .sign-flow {
+    animation: sign-arrive 0.32s cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+  .sign-horizon::before {
+    animation: sign-drift 54s ease-in-out infinite alternate;
+  }
+  .sign-horizon::after {
+    animation: sign-drift 65s ease-in-out infinite alternate-reverse;
+  }
+  .signin-wait span {
+    animation: sign-pulse 1.3s ease-in-out alternate infinite;
+  }
+}
+@keyframes sign-arrive {
+  from {
+    opacity: 0;
+    transform: translateY(9px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes sign-drift {
+  to {
+    transform: translate(6%, -3%);
+  }
+}
+@keyframes sign-pulse {
+  to {
+    opacity: 0.45;
+    box-shadow: 0 0 0 5px #89cfff26;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sign-scene * {
+    transition: none !important;
+  }
+}
+@media (max-height: 640px) {
+  .sign-emblem {
+    width: 50px;
+    margin-bottom: 16px;
+  }
+  .sign-sheet {
+    padding-block: 24px;
+  }
+}

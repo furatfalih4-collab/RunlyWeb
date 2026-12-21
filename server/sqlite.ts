@@ -1,4 +1,4 @@
-import { desktopSchema, routineSchema, filmSchema, studioSchema, budgetSchema } from './postgres-schema.js';
+import { desktopSchema, routineSchema, filmSchema, studioSchema, budgetSchema, impressionSchema, rewardsSchema } from './postgres-schema.js';
 import { DatabaseSync } from 'node:sqlite';
 import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
@@ -51,6 +51,20 @@ export function openSqlite() {
     if (!(db.prepare(`PRAGMA table_info(${table})`).all() as any[]).some((c) => c.name === name))
       db.exec(`ALTER TABLE ${table} ADD COLUMN ${name} ${definition}`);
   }
+  column('budget_wallets','ad_remaining','INTEGER NOT NULL DEFAULT 0');
+  column('budget_runs','ad_held','INTEGER NOT NULL DEFAULT 0');
+  column('usage','cost_nanos','INTEGER');
+  column('usage','cached_input_tokens','INTEGER NOT NULL DEFAULT 0');
+  column('usage','reasoning_tokens','INTEGER NOT NULL DEFAULT 0');
+  column('usage','cache_write_30m','INTEGER NOT NULL DEFAULT 0');
+  column('usage','cache_write_12h','INTEGER NOT NULL DEFAULT 0');
+  column('usage','request_id','TEXT');
+  column('budget_terms','allowance','INTEGER');
+  db.exec(`CREATE UNIQUE INDEX IF NOT EXISTS usage_request ON usage(job_id,provider,request_id) WHERE request_id IS NOT NULL;
+     UPDATE usage SET cost_nanos=CAST(ROUND(cost_usd*1000000000) AS BIGINT) WHERE cost_nanos IS NULL AND cost_usd IS NOT NULL;
+     UPDATE budget_terms SET allowance=CASE tier WHEN 'starter' THEN 25000000000 WHEN 'studio' THEN 50000000000 WHEN 'pro' THEN 85000000000 ELSE 0 END WHERE allowance IS NULL;`);
+  db.exec(rewardsSchema);
+  db.exec(impressionSchema);
   column('users', 'verified_admin', 'INTEGER NOT NULL DEFAULT 0');
   column('users', 'profile_avatar', 'TEXT');
   column('waitlist', 'approved_at', 'INTEGER');

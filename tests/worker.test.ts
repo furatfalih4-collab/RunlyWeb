@@ -4,6 +4,7 @@ process.env.WAITLIST_ENABLED = 'false';
 process.env.DATABASE_PATH = ':memory:';
 process.env.MEDIA_PATH = 'test-results/worker-media';
 process.env.LOCAL_MODE = 'false';
+process.env.RUNLY_OPENAI_BILLING_VERIFIED='true';
 const { run, one, all, db } = await import('../server/db.js');
 const { enqueue, processNext, startWorker } = await import('../server/jobs.js');
 const originalFetch = globalThis.fetch;
@@ -35,6 +36,7 @@ test('worker performs a real tool loop with durable source and conversation outp
   let turn = 0;
   globalThis.fetch = (async (_url: any, init: any) => {
     const body = JSON.parse(init.body);
+    if(String(_url).includes('/input_tokens')) return Response.json({input_tokens:50,object:'response.input_tokens'});
     turn++;
     let events;
     if (turn === 1) {
@@ -151,6 +153,7 @@ test('project chats share instructions and read-only knowledge while keeping his
   let turns = 0;
   globalThis.fetch = async (_input, options) => {
     const body = JSON.parse(String(options?.body));
+    if(String(_input).includes('/input_tokens')) return Response.json({input_tokens:30,object:'response.input_tokens'});
     assert.match(body.instructions, /Explain in two short paragraphs/);
     assert.match(body.instructions, /reference.md/);
     assert.doesNotMatch(JSON.stringify(body.input), /Saved by the worker test/);

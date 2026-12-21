@@ -464,3 +464,100 @@ article:not(:first-child) > .plan-amount strong {
     margin-bottom: 6px;
   }
 }
+
+.plan-monthly .plan-intro h1 {
+  font-size: clamp(35px, 4vw, 48px);
+  letter-spacing: -0.045em;
+}
+.plan-monthly .plan-intro p {
+  margin: 15px auto 32px;
+  font-size: 16px;
+}
+.plan-monthly .plan-lineup {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+}
+.plan-monthly .plan-lineup article {
+  color: var(--text);
+  background: var(--sheet);
+  min-height: 390px;
+  --sub: var(--secondary);
+  --rule: #8d94a733;
+  --check: #9ea7c424;
+  padding: clamp(16px, 1.6vw, 23px);
+  border-radius: 22px;
+  box-shadow: inset 0 0 0 1px #8c92aa42;
+}
+.plan-monthly .plan-lineup article[data-plan='studio'] {
+  background: #242d42;
+  color: #f4f7ff;
+  --sub: #c0ccdf;
+  --rule: #ffffff25;
+  --check: #ffffff17;
+}
+.plan-monthly .plan-lineup article[data-plan='pro'] {
+  background: #1c222f;
+  color: #f4f7ff;
+  --sub: #c0ccdf;
+  --rule: #ffffff25;
+  --check: #ffffff17;
+}
+.plan-monthly .plan-lineup article .rate strong {
+  color: inherit;
+  font-size: clamp(28px, 3vw, 38px);
+}
+.plan-monthly .plan-lineup article h2 {
+  color: inherit;
+  font-size: 16px;
+  font-weight: 600;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.plan-monthly .plan-lineup article h2 small {
+  font-size: 11px;
+}
+.plan-monthly .plan-amount p {
+  font-size: 13px;
+  min-height: 38px;
+}
+.plan-monthly .plan-lineup li {
+  font-size: 14px;
+  gap: 8px;
+}
+.plan-monthly .plan-lineup li span {
+  width: 22px;
+  height: 22px;
+  background: var(--check);
+  box-shadow: none;
+}
+.night .plan-monthly .plan-cta {
+  font-size: 13px;
+  display: flex;
+  gap: 5px;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
+  border-radius: 11px;
+}
+.night .plan-monthly .plan-cta:disabled {
+  opacity: 0.5;
+  cursor: default;
+  transform: none;
+  box-shadow: none;
+}
+@media (max-width: 980px) {
+  .plan-monthly .plan-lineup {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 520px) {
+  .plan-monthly .plan-lineup {
+    grid-template-columns: 1fr;
+  }
+  .plan-monthly .plan-lineup article {
+    min-height: 0;
+  }
+  .plan-monthly .plan-amount p {
+    min-height: 0;
+  }
+}

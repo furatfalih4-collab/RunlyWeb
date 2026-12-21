@@ -332,6 +332,8 @@ test('viewer permissions prevent writes; editors can save; revocation takes effe
 });
 test('credit reservations are atomic and queued refunds are idempotent', () => {
   process.env.OPENAI_API_KEY = 'test-only-not-a-real-key';
+  process.env.RUNLY_OPENAI_BILLING_VERIFIED='true';
+  run("UPDATE users SET plan='starter' WHERE email='owner@example.test'");
   const user = one('SELECT * FROM users WHERE email=?', 'owner@example.test')!;
   const before = user.credits;
   const job = enqueue(user, projectId, 'chat', 'test', { model: 'balanced' });
@@ -440,6 +442,8 @@ test('PNG reference upload is private and rejects other file formats', async () 
 });
 test('daily generation cap prevents reservations without taking credits', () => {
   process.env.OPENAI_API_KEY = 'test-only';
+  process.env.RUNLY_OPENAI_BILLING_VERIFIED='true';
+  run("UPDATE users SET plan='starter' WHERE email='owner@example.test'");
   process.env.DAILY_CREDIT_LIMIT = '1';
   const user = one('SELECT * FROM users WHERE email=?', 'owner@example.test')!;
   assert.throws(
@@ -454,9 +458,9 @@ test('monthly, quarterly and annual USD totals are exact', async () => {
   assert.deepEqual(
     subscriptions.map((p) => intervals.map((i) => rate(p.dollars, i).total)),
     [
-      [3000, 8100, 28800],
-      [6000, 16200, 57600],
-      [10000, 27000, 96000],
+      [2000, 5400, 19200],
+      [8000, 21600, 76800],
+      [12000, 32400, 115200],
     ],
   );
   await owner
@@ -623,7 +627,7 @@ test('landing prompt handoff requires authentication and preserves the exact bri
   const before = await owner.get('/api/usage');
   const first = await owner.post('/api/projects/start').send(body).expect(201);
   assert.equal(first.body.project.description, body.prompt);
-  assert.match(first.body.runError, /AI service is temporarily unavailable/);
+  assert.match(first.body.runError, /AI model is unavailable/);
   assert.equal(first.body.jobId, null);
   const retry = await owner.post('/api/projects/start').send(body).expect(200);
   assert.equal(retry.body.project.id, first.body.project.id);
@@ -641,6 +645,8 @@ test('landing prompt handoff requires authentication and preserves the exact bri
 });
 test('authenticated landing handoff queues one real run and charges once across retries', async () => {
   process.env.OPENAI_API_KEY = 'test-only';
+  process.env.RUNLY_OPENAI_BILLING_VERIFIED='true';
+  run("UPDATE users SET plan='starter' WHERE email='owner@example.test'");
   try {
     const body = {
       requestId: randomUUID(),
