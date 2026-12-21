@@ -498,7 +498,7 @@ function Auth({
       {!verification && (
         <>
           <SocialSignIn register={register} />
-          {localLogin && !register && (
+          {localLogin && !register && !sessionStorage.getItem('runly:desktop-signin') && (
             <button
               type="button"
               className="button primary"
