@@ -113,6 +113,7 @@ chatRouter.post('/chats', (req, res) => {
       now,
     );
     run('UPDATE chats SET kind=? WHERE id=?', b.kind === 'app' ? 'chat' : b.kind, chatId);
+    if(b.projectId) run('INSERT INTO chat_files SELECT ?,path,content,updated_at FROM files WHERE project_id=?',chatId,projectId);
     audit(req.user.id, 'chat.create', chatId);
     return chatAccess(chatId, req.user.id);
   });

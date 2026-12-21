@@ -13,6 +13,7 @@ if (process.env.NODE_ENV === 'production' && localMode)
 declare module 'express-serve-static-core' {
   interface Request {
     user: User;
+    desktopSession?: string;
   }
 }
 export function publicUser(user: any): User {
@@ -81,10 +82,11 @@ export function sessionUser(req: Request): User | null {
   )
     return null;
   const token = req.cookies.runly_session;
-  const user = token
+  const digest = req.desktopSession || (token && sessionDigest(token));
+  const user = digest
     ? one(
         'SELECT u.* FROM users u JOIN sessions s ON s.user_id=u.id WHERE s.token=? AND s.expires_at>?',
-        sessionDigest(token),
+        digest,
         Date.now(),
       )
     : undefined;
@@ -108,11 +110,15 @@ export function sessionUser(req: Request): User | null {
     eligibleOwner(result) &&
     one(
       'SELECT 1 FROM owner_access WHERE session_token=? AND key_version=?',
-      sessionDigest(token),
+      digest,
       sessionDigest(process.env.RUNLY_ADMIN_KEY_HASH!),
     )
   )
     result.role = 'admin';
+  if(req.desktopSession){
+    if(result.role==='admin') result.desktopAccess=true;
+    result.role='member';
+  }
   return result;
 }
 export function openLocal(req: Request, res: Response) {

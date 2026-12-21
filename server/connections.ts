@@ -491,9 +491,9 @@ connectionRouter.get('/connections/:provider/callback', async (req, res) => {
       z.string().parse(req.query.state),
       z.string().parse(req.query.code),
     );
-    res.redirect('/connect?connection=complete');
+    res.redirect('/account?connection=complete');
   } catch {
-    res.redirect('/connect?connection=failed');
+    res.redirect('/account?connection=failed');
   }
 });
 connectionRouter.delete('/connections/:id', async (req, res) => {

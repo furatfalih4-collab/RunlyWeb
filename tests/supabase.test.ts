@@ -1,6 +1,7 @@
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import request from 'supertest';
+import { linkDesktop } from './linkDesktop.js';
 import { randomBytes } from 'node:crypto';
 process.env.WAITLIST_ENABLED = 'false';
 process.env.DATABASE_PATH = ':memory:';
@@ -118,6 +119,7 @@ test('Supabase identity is verified server-side, preserves existing data and nev
     remote.id,
   );
   assert.ok(verificationCalls > 0);
+  await linkDesktop(agent);
   assert.equal((await agent.get('/api/projects').expect(200)).body[0].id, 'existing-project');
   const stored = one('SELECT encrypted_tokens FROM auth_tokens')!;
   assert.ok(!stored.encrypted_tokens.includes('private-refresh-token'));

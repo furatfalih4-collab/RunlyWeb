@@ -269,8 +269,8 @@ export async function revokeSupabaseSession(encrypted: string) {
 }
 export async function verifySupabaseSession(req: Request) {
   const token = req.cookies.runly_session;
-  if (!token) return false;
-  const digest = sessionDigest(token),
+  if (!token && !req.desktopSession) return false;
+  const digest = req.desktopSession || sessionDigest(token),
     stored = one(
       'SELECT t.encrypted_tokens,u.auth_subject,u.id,u.email,u.verified_admin,u.role FROM auth_tokens t JOIN sessions s ON s.token=t.session_token JOIN users u ON u.id=s.user_id WHERE t.session_token=?',
       digest,

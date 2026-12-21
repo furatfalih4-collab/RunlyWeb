@@ -1,6 +1,7 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import request from 'supertest';
+import { linkDesktop } from './linkDesktop.js';
 import { rate, subscriptions, intervals } from '../shared/subscriptions.js';
 import Stripe from 'stripe';
 import { mkdtemp, rm } from 'node:fs/promises';
@@ -38,6 +39,8 @@ before(async () => {
     .post('/api/auth/register')
     .send({ name: 'Other', email: 'other@example.test', password: 'a different secure password' })
     .expect(201);
+  await linkDesktop(owner);
+  await linkDesktop(other);
   const account = one('SELECT role FROM users WHERE email=?', 'owner@example.test')!;
   assert.equal(
     account.role,
@@ -379,6 +382,7 @@ test('password changes revoke previous sessions', async () => {
     .expect(200);
   await old.get('/api/me').expect(401);
   await other.get('/api/me').expect(200);
+  await linkDesktop(other);
 });
 test('archive and restore preserve project files', async () => {
   await owner

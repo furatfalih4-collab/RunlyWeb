@@ -3,6 +3,7 @@ import pg from 'pg';
 import {
   studioSchema,
   filmSchema,
+  desktopSchema,
   routineSchema,
   budgetSchema,
   postgresSchema,
@@ -56,7 +57,7 @@ async function open() {
         version !== 6 &&
         version !== 7 &&
         version !== 8 &&
-        version !== 9)
+        version !== 9 && version !== 10)
     )
       throw new Error('Unsupported Runly PostgreSQL schema version');
     if (version === 1) await client.query(waitlistAliasesMigration);
@@ -96,6 +97,9 @@ async function open() {
           routineSchema +
           'UPDATE schema_version SET version=9 WHERE version=8',
       );
+    if (version < 10)
+      await client.query('SET LOCAL search_path TO runly_app;' + desktopSchema +
+        'UPDATE schema_version SET version=10 WHERE version=9');
     await client.query('COMMIT');
   } catch (error) {
     await client.query('ROLLBACK').catch(() => undefined);

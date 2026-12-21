@@ -1,4 +1,4 @@
-import { routineSchema, filmSchema, studioSchema, budgetSchema } from './postgres-schema.js';
+import { desktopSchema, routineSchema, filmSchema, studioSchema, budgetSchema } from './postgres-schema.js';
 import { DatabaseSync } from 'node:sqlite';
 import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
@@ -45,6 +45,7 @@ export function openSqlite() {
   db.exec(studioSchema);
   db.exec(filmSchema);
   db.exec(routineSchema);
+  db.exec(desktopSchema);
   // Additive, idempotent migrations preserve every existing project, message, and run.
   function column(table: string, name: string, definition: string) {
     if (!(db.prepare(`PRAGMA table_info(${table})`).all() as any[]).some((c) => c.name === name))

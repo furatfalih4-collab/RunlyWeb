@@ -1,3 +1,4 @@
+import { studioSkills } from './skills.js';
 import { filesFor } from './files.js';
 import { Router } from 'express';
 import { z } from 'zod';
@@ -21,6 +22,7 @@ const schema = (properties: Record<string, unknown>, required: string[] = []) =>
 // Server-owned registry. New modules supply a manifest, JSON schema, and an authorized handler.
 // User-supplied scripts and remote manifests are never evaluated.
 export const plugins: Plugin[] = [
+  ...studioSkills.map(([id,name,description])=>({id:'skill-'+id,name,description,category:'Skill',permission:'Guidance only · no additional access',tools:[]})),
   {
     id: 'project-search',
     name: 'Project search',
@@ -157,6 +159,10 @@ function enabled(userId: string, selected?: string[]) {
         p.id,
       ),
   );
+}
+export function pluginInstructions(userId:string,selected?:string[]){
+  const ids=new Set(enabled(userId,selected).map(p=>p.id));
+  return studioSkills.filter(([id])=>ids.has('skill-'+id)).map(s=>s[3]).join('\n');
 }
 export function pluginTools(userId: string, selected?: string[]) {
   return enabled(userId, selected).flatMap((p) => p.tools.map(({ execute: _execute, ...t }) => t));

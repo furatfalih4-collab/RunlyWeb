@@ -19,7 +19,7 @@ export function recordAcceptance(id: string, method: string, acceptedAt = Date.n
 export const waitingRoom = () =>
   process.env.NODE_ENV === 'production' || process.env.WAITLIST_ENABLED !== 'false';
 export function needsAccess(user: User) {
-  if (user.role === 'admin' || !waitingRoom()) return false;
+  if (user.desktopAccess || user.role === 'admin' || !waitingRoom()) return false;
   return !one('SELECT 1 FROM waitlist WHERE user_id=? AND approved_at IS NOT NULL', user.id);
 }
 // Signal changes without sending roster data. Each reader fetches a fresh, permission-filtered page.

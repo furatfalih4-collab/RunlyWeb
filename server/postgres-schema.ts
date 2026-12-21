@@ -179,6 +179,14 @@ CREATE TABLE IF NOT EXISTS film_reactions(
  kind TEXT NOT NULL,PRIMARY KEY(template,member,kind)
 );`;
 
+export const desktopSchema = `
+CREATE TABLE IF NOT EXISTS desktop_links (
+  digest TEXT PRIMARY KEY, parent TEXT NOT NULL REFERENCES sessions(token) ON DELETE CASCADE,
+  expires_at BIGINT NOT NULL, pending INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS desktop_parent ON desktop_links(parent);
+`;
+
 export const routineSchema = `
 CREATE TABLE IF NOT EXISTS draft_routines (
   id TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
