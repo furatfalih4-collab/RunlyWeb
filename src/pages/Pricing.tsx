@@ -48,7 +48,7 @@ export function Pricing({ waiting }: { waiting: boolean }) {
       name: 'Free',
       dollars: 0,
       available: [] as Interval[],
-      detail: 'Get started with Free credits.',
+      detail: 'No credit card required.',
     },
     ...plans,
   ];
@@ -69,9 +69,10 @@ export function Pricing({ waiting }: { waiting: boolean }) {
             (subscribed || (!free && plan.available.includes('monthly')));
           const benefits = free
             ? [
-                'Free AI model',
+                'Runly-hosted open-source AI',
+                'Unlimited local sandbox execution',
                 'Credits that never expire',
-                'Earn additional credits when sponsored offers are available',
+                'Earn credits from verified sponsor impressions',
               ]
             : [
                 '$' + monthlyBudget[plan.id] + ' monthly shared AI usage',
