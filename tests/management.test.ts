@@ -83,6 +83,8 @@ test('deployment settings alone control credentials, selection and routing', asy
   const { selectModel } = await import('../server/registry.js');
   try {
     process.env.OPENAI_API_KEY = secret;
+    process.env.RUNLY_OPENAI_BILLING_VERIFIED = 'true';
+    run("UPDATE users SET plan='starter' WHERE id=?", uid);
     process.env.RUNLY_CHAT_MODEL = 'balanced';
     for (const action of [
       { action: 'credential', provider: 'openai', secret },
@@ -92,7 +94,7 @@ test('deployment settings alone control credentials, selection and routing', asy
     ])
       await change(action).expect(400);
     assert.equal(credential('OPENAI_API_KEY'), secret);
-    assert.equal(selectModel().id, 'balanced');
+    assert.equal(selectModel('auto', 'chat', 'starter').id, 'sol');
     const settings = await admin.get(route).expect(200);
     for (const field of ['preferred', 'vault', 'models', 'providers'])
       assert.equal(settings.body[field], undefined);
@@ -102,9 +104,9 @@ test('deployment settings alone control credentials, selection and routing', asy
       await admin.get('/api/admin'),
     ])
       assert.ok(!response.text.includes(secret));
-    process.env.RUNLY_DISABLED_MODELS = 'balanced';
-    assert.equal(selectModel().id, 'quick');
-    assert.throws(() => selectModel('balanced'), { status: 503 });
+    process.env.RUNLY_DISABLED_MODELS = 'sol';
+    assert.equal(selectModel('auto', 'chat', 'starter').id, 'luna');
+    assert.throws(() => selectModel('sol', 'chat', 'starter'), { status: 503 });
     await change({ action: 'account', id: uid, suspended: false, limit: 0 }).expect(200);
     await member
       .post('/api/chats/' + chatId + '/jobs')
@@ -157,11 +159,12 @@ test('suspension and revocation void old sessions, restoration requires a fresh 
   assert.equal((await member.get('/api/session')).body.user, null);
 });
 
-test('Stripe renewal controls scope changes to the linked Studio subscription and record confirmations', async (t) => {
+test('Stripe renewal controls cover both Max and legacy Studio prices and record confirmations', async (t) => {
   const { stripeClient } = await import('../server/billing.js');
   process.env.STRIPE_SECRET_KEY = 'sk_test_placeholder';
-  process.env.STRIPE_STUDIO_PRICE_ID = 'price_test';
-  run("UPDATE users SET stripe_customer='cus_test' WHERE id=?", uid);
+  process.env.STRIPE_RUNLY_MAX_PRICE_ID = 'price_test';
+  process.env.STRIPE_STUDIO_PRICE_ID = 'price_legacy';
+  run("UPDATE users SET stripe_customer='cus_test', plan='studio' WHERE id=?", uid);
   const prototype = Object.getPrototypeOf(stripeClient().subscriptions);
   let cancelled = false;
   t.mock.method(
@@ -169,7 +172,8 @@ test('Stripe renewal controls scope changes to the linked Studio subscription an
     'list',
     async ({ customer, price }: { customer: string; price: string }) => {
       assert.equal(customer, 'cus_test');
-      assert.equal(price, 'price_test');
+      if (price === (cancelled ? 'price_test' : 'price_legacy')) return { data: [] };
+      assert.equal(price, cancelled ? 'price_legacy' : 'price_test');
       return { data: [{ id: 'sub_test', cancel_at_period_end: cancelled, status: 'active' }] };
     },
   );

@@ -87,6 +87,12 @@ export function App() {
   }, []);
   const navigate = useNavigate(),
     location = useLocation();
+  const desktopChallenge =
+    location.pathname === '/account' ? new URLSearchParams(location.search).get('desktop') : null;
+  useEffect(() => {
+    if (desktopChallenge && /^[a-f0-9]{64}$/.test(desktopChallenge))
+      sessionStorage.setItem('runly:desktop-signin', desktopChallenge);
+  }, [desktopChallenge]);
   const missing = !knownPage(location.pathname);
   const title = missing ? 'Page not found' : pageTitles.get(location.pathname);
   const authRoute = ['/login', '/signup'].includes(location.pathname);
@@ -292,6 +298,8 @@ export function App() {
       />
     );
   }
+  if (sessionStorage.getItem('runly:desktop-signin') && location.pathname !== '/account')
+    return <Navigate replace to="/account" />;
   if (!config)
     return error ? (
       <div className="page">
@@ -445,9 +453,11 @@ function Auth({
             'Sign in with the account you used to join the waitlist.'
           )
         ) : register ? (
-          'Create your Runly account and start a conversation.'
+          'Start free. No credit card required.'
+        ) : sessionStorage.getItem('runly:desktop-signin') ? (
+          'Continue to Runly for Windows.'
         ) : (
-          'Sign in to your Runly account.'
+          'Use your Runly account to continue.'
         )}
       </p>
       {verification && (

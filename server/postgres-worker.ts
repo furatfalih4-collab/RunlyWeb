@@ -6,6 +6,10 @@ import {
   desktopSchema,
   routineSchema,
   budgetSchema,
+  precisionMigration,
+  adBalanceMigration,
+  rewardsSchema,
+  impressionSchema,
   postgresSchema,
   waitlistAliasesMigration,
 } from './postgres-schema.js';
@@ -57,7 +61,7 @@ async function open() {
         version !== 6 &&
         version !== 7 &&
         version !== 8 &&
-        version !== 9 && version !== 10)
+        version !== 9 && version !== 10 && version !== 11 && version !== 12 && version !== 13)
     )
       throw new Error('Unsupported Runly PostgreSQL schema version');
     if (version === 1) await client.query(waitlistAliasesMigration);
@@ -100,6 +104,11 @@ async function open() {
     if (version < 10)
       await client.query('SET LOCAL search_path TO runly_app;' + desktopSchema +
         'UPDATE schema_version SET version=10 WHERE version=9');
+    if(version < 11) await client.query('SET LOCAL search_path TO runly_app;' + precisionMigration + rewardsSchema);
+    if(version < 12) await client.query('SET LOCAL search_path TO runly_app;'+adBalanceMigration);
+    if (version < 13)
+      await client.query('SET LOCAL search_path TO runly_app;' + impressionSchema +
+        'UPDATE schema_version SET version=13 WHERE version=12');
     await client.query('COMMIT');
   } catch (error) {
     await client.query('ROLLBACK').catch(() => undefined);

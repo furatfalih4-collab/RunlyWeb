@@ -2,8 +2,8 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { all, one, run, transaction, audit } from './db.js';
 import { policy, put, policySchema, fail } from './policy.js';
-import { subscriptions, intervals } from '../shared/subscriptions.js';
-import { stripePrice, stripeClient } from './billing.js';
+import { subscriptions } from '../shared/subscriptions.js';
+import { priceTerms, stripeClient } from './billing.js';
 
 export const management = Router();
 management.get('/management', (_req, res) => {
@@ -105,8 +105,15 @@ management.post('/management', (req, res) => {
 async function subscription(id: string) {
   const user = one('SELECT stripe_customer,plan FROM users WHERE id=?', id);
   const customer = user?.stripe_customer;
-  const plan = subscriptions.find((p) => p.id === user?.plan)?.id ?? 'studio';
-  const prices = intervals.map((i) => stripePrice(plan, i)).filter((v): v is string => !!v);
+  const plan = subscriptions.find((p) => p.id === user?.plan)?.id;
+  const prices = [
+    ...new Set(
+      priceTerms()
+        .filter((term) => term.plan.id === plan)
+        .map((term) => term.price)
+        .filter((v): v is string => !!v),
+    ),
+  ];
   if (!customer || !prices.length) fail('No linked subscription', 409);
   const stripe = stripeClient();
   const lists = await Promise.all(

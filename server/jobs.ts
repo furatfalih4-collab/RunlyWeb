@@ -8,7 +8,7 @@ import {
   generationOutput,
   imageFormat,
 } from './generation.js';
-import { authorize, CENT, recordCost, reserve, settle } from './budget.js';
+import { authorize, CENT, recordCost, reserve, settle, syncBudget } from './budget.js';
 import { imageCost, tokenCost, videoCost, videoMaximum } from './costs.js';
 import { policy, credential, fail as reject } from './policy.js';
 import OpenAI, { toFile } from 'openai';
@@ -16,8 +16,9 @@ import RunwayML from '@runwayml/sdk';
 import { mkdir, writeFile, readFile } from 'node:fs/promises';
 import { resolve, join } from 'node:path';
 import { all, one, run, id, transaction, event } from './db.js';
-import { selectModel, operationCredits } from './registry.js';
+import { selectModel, operationCredits, isSubscriber } from './registry.js';
 import { runAgent } from './agent.js';
+import { userCancellation } from './meteredText.js';
 import { providerError } from './providers.js';
 import type { User } from '../shared/types.js';
 import { analyticsContext, observe, track } from './telemetry.js';
@@ -66,6 +67,8 @@ function enqueueRun(
   config: JobConfig,
 ) {
   const rules = policy();
+  if (!isSubscriber(user.plan) && ['image', 'video'].includes(kind))
+    reject('Media generation requires a Runly subscription', 403);
   if (rules.maintenance && user.role !== 'admin') reject('Maintenance in progress', 503);
   if (kind === 'agent' && !rules.builds) reject('Builds are paused', 403);
   if (['image', 'video'].includes(kind) && !rules.media) reject('Media generation is paused', 403);
@@ -98,8 +101,8 @@ function enqueueRun(
     kind === 'chat' || kind === 'agent'
       ? selectModel(config.model, kind, user.plan, prompt, user.credits)
       : undefined;
-  if (config.allowExecution && !process.env.E2B_API_KEY)
-    throw Object.assign(new Error('Command execution is temporarily unavailable'), {
+  if (config.allowExecution)
+    throw Object.assign(new Error('Use Runly desktop sandbox to execute local commands'), {
       status: 503,
     });
   if (kind === 'video' && prompt.length > 1000)
@@ -280,7 +283,7 @@ export function cancelJob(job: any) {
       new Error('Generation has already been submitted. It will finish in the background'),
       { status: 409 },
     );
-  controllers.get(job.id)?.abort();
+  controllers.get(job.id)?.abort(userCancellation);
 }
 async function saveMedia(jobId: string, data: Buffer, ext: string) {
   await mkdir(mediaPath, { recursive: true });
@@ -519,8 +522,11 @@ export async function processNext() {
   controllers.set(job.id, controller);
   event(job.id, 'status', { status: 'running' });
   try {
-    if (one('SELECT suspended FROM users WHERE id=?', job.user_id)?.suspended)
-      reject('Account suspended', 403);
+    syncBudget(job.user_id);
+    const user = one('SELECT plan,suspended FROM users WHERE id=?', job.user_id);
+    if (!user || user.suspended) reject('Account suspended', 403);
+    if (!isSubscriber(user.plan) && ['image', 'video'].includes(job.kind))
+      reject('Media generation requires a Runly subscription', 403);
     access(job.project_id, job.user_id, true);
     await analyticsContext.run(!!job.analytics_opt_in, () =>
       observe(job, async () => {

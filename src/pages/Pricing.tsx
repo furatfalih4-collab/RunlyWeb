@@ -1,62 +1,20 @@
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Check, Gift } from 'lucide-react';
-import { gsap } from 'gsap';
-import {
-  monthlyBudget,
-  intervals,
-  rate,
-  type Tier,
-  type Interval,
-  subscriptions,
-} from '../../shared/subscriptions';
+import { Check, ArrowUpRight } from 'lucide-react';
+import { monthlyBudget, subscriptions, type Tier, type Interval } from '../../shared/subscriptions';
 import { post } from '../api';
 import { useApp } from '../App';
 import './pricing.css';
 
 type Offer = (typeof subscriptions)[number] & { available: Interval[] };
-const benefits = {
-  starter: [
-    'Standard AI models',
-    'Build websites and apps',
-    'Shared project files and instructions',
-    'Live previews and source export',
-  ],
-  studio: ['Premium models', 'More room for longer builds', 'All Plus tools and previews'],
-  pro: ['Track model tokens and media usage across projects'],
-};
-const labels = { monthly: 'Monthly', quarterly: 'Quarterly', annual: 'Annual' };
-const money = (cents: number) => '$' + (cents / 100).toFixed(cents % 100 ? 2 : 0);
+
 export function Pricing({ waiting }: { waiting: boolean }) {
   const app = useApp();
   const plans: Offer[] =
     app?.config.checkoutPlans ?? subscriptions.map((plan) => ({ ...plan, available: [] }));
   const subscribed = plans.some((p) => p.id === app?.user.plan);
-  const [interval, choose] = useState<Interval>('annual');
-  const [busy, setBusy] = useState<Tier>();
+  const [busy, setBusy] = useState<Tier | 'free'>();
   const [error, setError] = useState('');
-  const root = useRef<HTMLElement>(null);
-  useLayoutEffect(() => {
-    const el = root.current!;
-    if (el.closest('[data-reduce=true]')) return;
-    const mm = gsap.matchMedia();
-    mm.add('(prefers-reduced-motion:no-preference)', () => {
-      const tl = gsap.timeline({
-        defaults: { ease: 'power3.out', clearProps: 'transform,opacity' },
-      });
-      tl.from(el.querySelectorAll('.plan-intro>*'), {
-        y: 10,
-        opacity: 0,
-        duration: 0.45,
-        stagger: 0.045,
-      }).from(
-        el.querySelectorAll('article'),
-        { y: 18, opacity: 0, duration: 0.5, stagger: 0.065 },
-        0.12,
-      );
-    });
-    return () => mm.revert();
-  }, []);
   const target = new URLSearchParams(location.search).get('account');
   if (target && target !== 'local' && app && app.user.id !== target)
     return (
@@ -68,13 +26,14 @@ export function Pricing({ waiting }: { waiting: boolean }) {
         </Link>
       </section>
     );
-  async function checkout(plan: Tier) {
+
+  async function checkout(plan: Tier | 'free') {
     setBusy(plan);
     setError('');
     try {
       const result = await post(
         subscribed ? '/billing/portal' : '/billing/checkout',
-        subscribed ? {} : { plan, interval },
+        subscribed ? {} : { plan, interval: 'monthly' },
       );
       window.location.assign(result.url);
     } catch (e) {
@@ -82,86 +41,65 @@ export function Pricing({ waiting }: { waiting: boolean }) {
       setBusy(undefined);
     }
   }
+
+  const tiers = [
+    {
+      id: 'free' as const,
+      name: 'Free',
+      dollars: 0,
+      available: [] as Interval[],
+      detail: 'Get started with Free credits.',
+    },
+    ...plans,
+  ];
   return (
-    <section ref={root} className="plan-page" aria-labelledby="rates">
+    <section className="plan-page plan-monthly" aria-labelledby="rates">
       <header className="plan-intro">
-        <div className="savings">
-          <span>
-            <Gift />
-            Annual savings
-          </span>
-          Up to 20% off
-        </div>
-        <h1 id="rates">Choose your plan.</h1>
-        <p>
-          Build a site, launch an app or bring several projects together. Choose how often you want
-          to pay.
-        </p>
-        <div
-          className="period"
-          role="group"
-          aria-label="Billing period"
-          style={{ '--position': intervals.indexOf(interval) } as React.CSSProperties}
-        >
-          {intervals.map((i) => (
-            <button
-              key={i}
-              disabled={!!busy}
-              onClick={() => {
-                choose(i);
-                setError('');
-              }}
-              aria-pressed={interval === i}
-              aria-label={labels[i]}
-            >
-              {labels[i]}
-              {i !== 'monthly' && <small>−{rate(0, i).discount}%</small>}
-            </button>
-          ))}
-        </div>
+        <h1 id="rates">Make room for your ideas.</h1>
+        <p>One allowance for AI across every project. Choose the plan that fits your work.</p>
       </header>
       <div className="plan-lineup" aria-live="polite">
-        {plans.map((plan) => {
-          const { total, perMonth, months, discount } = rate(plan.dollars, interval);
-          const ready =
-            app &&
+        {tiers.map((plan) => {
+          const free = plan.id === 'free';
+          const current = app?.user.plan === plan.id;
+          const canBill =
+            !!app &&
             !app.localMode &&
             app.config.billing &&
-            (subscribed || plan.available.includes(interval));
+            (subscribed || (!free && plan.available.includes('monthly')));
+          const benefits = free
+            ? [
+                'Free AI model',
+                'Credits that never expire',
+                'Earn additional credits when sponsored offers are available',
+              ]
+            : [
+                '$' + monthlyBudget[plan.id] + ' monthly shared AI usage',
+                'Access to Luna, Sol and Astra when available',
+                'Unlimited local sandbox execution',
+                'No automatic overage charges',
+              ];
           return (
             <article key={plan.id} data-plan={plan.id}>
               <h2>
                 {plan.name}
-                {app?.user.plan === plan.id ? (
-                  <small>Current plan</small>
-                ) : plan.id === 'pro' ? (
-                  <small>Highest usage</small>
-                ) : null}
+                {current && <small>Current plan</small>}
               </h2>
-              <div className="plan-amount" key={interval}>
+              <div className="plan-amount">
                 <div className="rate">
-                  {discount > 0 && <s>{money(plan.dollars * 100)}</s>}
-                  <strong>{money(perMonth)}</strong> / month
+                  <strong>${plan.dollars}</strong>
+                  <span> / month</span>
                 </div>
-                <p>
-                  Billed {money(total)}{' '}
-                  {months === 1 ? 'monthly' : months === 3 ? 'quarterly' : 'yearly'}
-                </p>
+                <p>{plan.detail}</p>
               </div>
               <div className="benefits">
-                {plan.id !== 'starter' && (
-                  <p>Everything in {plan.id === 'studio' ? 'Plus' : 'Pro'}, plus</p>
-                )}
                 <ul>
-                  {[
-                    '$' + monthlyBudget[plan.id] + ' monthly AI usage allowance',
-                    ...benefits[plan.id],
-                  ].map((f) => (
-                    <li key={f}>
+                  {benefits.map((benefit) => (
+                    <li key={benefit}>
                       <span>
-                        <Check />
+                        <Check size={15} />
                       </span>
-                      {f}
+                      {benefit}
                     </li>
                   ))}
                 </ul>
@@ -172,9 +110,13 @@ export function Pricing({ waiting }: { waiting: boolean }) {
                 </Link>
               ) : !app ? (
                 <Link className="plan-cta" to="/login" state={{ from: '/pricing' }}>
-                  Sign in to choose
+                  {free ? 'Get started' : 'Sign in to choose'} <ArrowUpRight size={15} />
                 </Link>
-              ) : ready ? (
+              ) : free && !subscribed ? (
+                <Link className="plan-cta" to="/usage">
+                  View usage
+                </Link>
+              ) : canBill ? (
                 <button
                   className="plan-cta"
                   onClick={() => void checkout(plan.id)}
@@ -182,14 +124,16 @@ export function Pricing({ waiting }: { waiting: boolean }) {
                 >
                   {busy === plan.id
                     ? 'Opening billing…'
-                    : subscribed
+                    : current
                       ? 'Manage subscription'
-                      : 'Subscribe'}
+                      : subscribed
+                        ? 'Change plan'
+                        : 'Subscribe'}
                 </button>
               ) : (
-                <Link className="plan-cta" to="/usage">
-                  View usage &amp; billing
-                </Link>
+                <button className="plan-cta" disabled>
+                  Unavailable
+                </button>
               )}
             </article>
           );
@@ -197,13 +141,8 @@ export function Pricing({ waiting }: { waiting: boolean }) {
       </div>
       {error && <p role="alert">{error}</p>}
       <p className="plan-caption">
-        {!app
-          ? 'Prices in USD. Plan availability depends on account access.'
-          : app.localMode || !app.config.billing
-            ? 'Plan preview only. Checkout is unavailable in this workspace.'
-            : !subscribed && !plans.every((p) => p.available.includes(interval))
-              ? 'Checkout is available only for plans marked Subscribe.'
-              : 'Prices in USD. Subscriptions renew automatically until canceled.'}
+        Prices in USD. Paid plans renew monthly until canceled. AI models may be unavailable until
+        their providers are connected.
       </p>
     </section>
   );

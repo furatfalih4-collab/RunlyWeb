@@ -42,26 +42,49 @@ export function Prompt({ ref: external, ...props }: ComponentProps<'textarea'>) 
   );
 }
 export function ModelChoice({ value, change }: { value: string; change: (s: string) => void }) {
-  const { config } = useApp();
+  const { config, user } = useApp();
+  const enabled = new Set<string>(config.models.map((model: { id: string }) => model.id));
+  const isFree = !['starter', 'studio', 'pro'].includes(user.plan);
+  const catalog = (config.modelCatalog ?? []) as { id: string; name: string; available: boolean }[];
+  const defaults = [
+    { id: 'luna', name: 'GPT-6 Luna', hint: 'Fast, efficient everyday work' },
+    { id: 'sol', name: 'GPT-6.2 Sol', hint: 'Balanced reasoning and coding' },
+    { id: 'astra', name: 'GPT-6.3 Astra', hint: 'Complex reasoning and demanding tasks' },
+  ];
+  const selected = isFree ? 'free' : defaults.some((item) => item.id === value) ? value : 'auto';
+  useEffect(() => {
+    if (selected !== value) change(selected);
+  }, [selected, value, change]);
+
+  const options: [string, string, string?, boolean?][] = isFree
+    ? [
+        [
+          'free',
+          'Free',
+          enabled.has('free') ? 'Included with your Free plan' : 'Currently unavailable',
+          !enabled.has('free'),
+        ],
+      ]
+    : [
+        ['auto', 'Auto', 'Choose the model for your request', enabled.size === 0],
+        ...defaults.map((item): [string, string, string, boolean] => {
+          const model = catalog.find((entry) => entry.id === item.id);
+          const available = model?.available ?? enabled.has(item.id);
+          return [
+            item.id,
+            model?.name || item.name,
+            available ? item.hint : 'Currently unavailable',
+            !available,
+          ];
+        }),
+      ];
   return (
     <Choice
       label="Model"
-      value={value}
+      value={selected}
       change={change}
-      options={[
-        ['auto', 'Auto'],
-        ...config.models.map((m: { id: string }): [string, string] => [
-          m.id,
-          (
-            {
-              thoughtful: 'Claude Sonnet 5.5',
-              deep: 'Claude Opus 5.5',
-              opencode: 'OpenCode · Haiku 5.5',
-              haiku: 'Claude Haiku 5.5',
-            } as Record<string, string>
-          )[m.id] || m.id.charAt(0).toUpperCase() + m.id.slice(1),
-        ]),
-      ]}
+      options={options}
+      menuClass="model-choice-list"
     />
   );
 }

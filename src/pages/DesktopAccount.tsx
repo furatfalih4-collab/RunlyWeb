@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
 import { Link, NavLink, useLocation } from 'react-router-dom';
-import { ArrowUpRight, Check, Copy, Laptop, Link2, Monitor, CreditCard } from 'lucide-react';
+import { ArrowUpRight, Check, Copy, Laptop, Monitor, CreditCard } from 'lucide-react';
 import { SignOut, useApp } from '../App';
+import { SignInScene } from './SignInScene';
 import { post } from '../api';
-import { ErrorNotice, Modal } from '../components';
+import { ErrorNotice } from '../components';
 import { Wordmark } from './DesktopSite';
 
 export const site = 'http://127.0.0.1:5182';
@@ -15,6 +16,23 @@ export function AccountSite({ children }: { children?: React.ReactNode }) {
     [error, setError] = useState(''),
     [busy, setBusy] = useState(false);
   const query = new URLSearchParams(useLocation().search);
+  const pending = query.get('desktop') || sessionStorage.getItem('runly:desktop-signin');
+  const challenge = pending && /^[a-f0-9]{64}$/.test(pending) ? pending : undefined;
+  const [approved, setApproved] = useState(false);
+  async function approve() {
+    setBusy(true);
+    setError('');
+    try {
+      await post('/desktop/link', { challenge });
+      sessionStorage.removeItem('runly:desktop-signin');
+      window.history.replaceState(window.history.state, '', '/account');
+      setApproved(true);
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
   useEffect(() => {
     if (!code) return;
     const t = setTimeout(() => setCode(''), 120000);
@@ -31,6 +49,47 @@ export function AccountSite({ children }: { children?: React.ReactNode }) {
     } finally {
       setBusy(false);
     }
+  }
+  if (challenge || approved) {
+    function leave() {
+      sessionStorage.removeItem('runly:desktop-signin');
+      window.location.replace('/account');
+    }
+    return (
+      <SignInScene>
+        {approved ? (
+          <div className="sign-flow" role="status" key="done">
+            <h1>Sign-in approved</h1>
+            <p>Return to Runly on your PC. You can close this tab.</p>
+            <button className="sign-secondary" onClick={leave}>
+              View account
+            </button>
+          </div>
+        ) : (
+          <div className="sign-flow" key="check">
+            <h1>Sign in to Runly for Windows?</h1>
+            <p className="sign-person">
+              <Laptop size={16} />
+              {user.email}
+            </p>
+            <p className="sign-code">
+              <small>Pairing code</small>
+              {challenge?.slice(-6).toUpperCase()}
+            </p>
+            <p>
+              Only approve if you started this sign-in and the code matches the one in your app.
+            </p>
+            {error && <ErrorNotice message={error} />}
+            <button className="signin-action" disabled={busy} onClick={approve}>
+              {busy ? 'Connecting…' : 'Approve sign-in'}
+            </button>
+            <button className="sign-secondary" disabled={busy} onClick={leave}>
+              Cancel
+            </button>
+          </div>
+        )}
+      </SignInScene>
+    );
   }
   return (
     <div className="account-site">
@@ -71,8 +130,8 @@ export function AccountSite({ children }: { children?: React.ReactNode }) {
             <div>
               <h2>Link this PC</h2>
               <p>
-                In Runly, choose Link account and enter your one-time code. The code expires in two
-                minutes. Keep it private.
+                Choose Use a one-time code in Runly. Enter the code within two minutes and keep it
+                private.
               </p>
               {code && (
                 <button
@@ -108,56 +167,5 @@ export function AccountSite({ children }: { children?: React.ReactNode }) {
         </main>
       )}
     </div>
-  );
-}
-export function DesktopLink({ close }: { close: () => void }) {
-  const [value, set] = useState(''),
-    [busy, working] = useState(false),
-    [error, report] = useState('');
-  return (
-    <Modal title="Link your account" close={close}>
-      <form
-        className="pair-form"
-        onSubmit={async (e) => {
-          e.preventDefault();
-          working(true);
-          report('');
-          try {
-            await post('/desktop/connect', { code: value.replace(/\s/g, '').toUpperCase() });
-            window.location.replace('/workspace');
-          } catch (e) {
-            report((e as Error).message);
-            working(false);
-          }
-        }}
-      >
-        <p>
-          Sign in on the website and choose Get code. Your account projects will open here. Local
-          drafts stay on this PC and reappear when you sign out.
-        </p>
-        <a className="button" href={site + '/account'} target="_blank" rel="noreferrer">
-          Open account <ArrowUpRight />
-        </a>
-        <label>
-          One-time code
-          <input
-            autoFocus
-            autoComplete="one-time-code"
-            placeholder="0000 0000 0000 0000"
-            maxLength={19}
-            value={value}
-            onChange={(e) => set(e.target.value)}
-          />
-        </label>
-        {error && <ErrorNotice message={error} />}
-        <button
-          className="button primary"
-          disabled={busy || !/^[a-f0-9]{16}$/i.test(value.replace(/\s/g, ''))}
-        >
-          <Link2 />
-          {busy ? 'Linking…' : 'Link account'}
-        </button>
-      </form>
-    </Modal>
   );
 }

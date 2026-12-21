@@ -1,3 +1,4 @@
+import { createHash, randomBytes } from 'node:crypto';
 import { all, id, one, run, transaction } from './db.js';
 import { fail, policy } from './policy.js';
 import { monthlyBudget, type Tier } from '../shared/subscriptions.js';
@@ -28,13 +29,24 @@ type Wallet = {
   user_id: string;
   balance: number;
   fraction: number;
+  ad_remaining: number;
   cycle: string | null;
   remaining: number;
   resets: number | null;
   daily_limit: number | null;
   suspended: number;
   plan: string;
+  allowance: number;
+  periodStart: number | null;
+  billingPeriodEnd: number | null;
 };
+
+export const spendable = (w: Wallet) =>
+  w.plan === 'free' ? Math.min(w.balance, w.ad_remaining) : w.balance;
+
+function adHold(w: Wallet, amount: number) {
+  return w.plan === 'free' ? amount : Math.max(0, amount - (w.balance - w.ad_remaining));
+}
 
 function update(w: Wallet, amount: number, reason: string, ref: string) {
   const before = Math.floor(w.balance / CENT);
@@ -48,11 +60,12 @@ function update(w: Wallet, amount: number, reason: string, ref: string) {
   w.fraction = w.balance % CENT;
   run('UPDATE users SET credits=?,plan=? WHERE id=?', cents, w.plan, w.user_id);
   run(
-    'UPDATE budget_wallets SET fraction=?,cycle=?,remaining=?,resets=? WHERE user_id=?',
+    'UPDATE budget_wallets SET fraction=?,cycle=?,remaining=?,resets=?,ad_remaining=? WHERE user_id=?',
     w.fraction,
     w.cycle,
     w.remaining,
     w.resets,
+    w.ad_remaining,
     w.user_id,
   );
   run(
@@ -71,12 +84,13 @@ function update(w: Wallet, amount: number, reason: string, ref: string) {
 function wallet(uid: string, now = Date.now()) {
   run('INSERT INTO budget_wallets(user_id) VALUES(?) ON CONFLICT DO NOTHING', uid);
   const w = one<Wallet>(
-    'SELECT b.*,u.credits*10000000.0+b.fraction AS balance,u.plan,u.daily_limit,u.suspended FROM budget_wallets b JOIN users u ON u.id=b.user_id WHERE b.user_id=?',
+    'SELECT b.*,CAST(u.credits AS BIGINT)*10000000+b.fraction AS balance,u.plan,u.daily_limit,u.suspended FROM budget_wallets b JOIN users u ON u.id=b.user_id WHERE b.user_id=?',
     uid,
   )!;
   const term = one(
     `SELECT t.* FROM budget_terms t LEFT JOIN budget_cancellations c ON c.subscription=t.subscription
  WHERE t.user_id=? AND t.starts<=? AND t.ends>? AND (c.ended IS NULL OR c.ended>?)
+ AND NOT EXISTS(SELECT 1 FROM budget_refunds r JOIN revenue v ON v.invoice_id=r.invoice WHERE r.invoice=t.invoice AND r.refunded>=v.amount_minor)
  ORDER BY t.starts DESC,t.issued DESC,t.invoice DESC LIMIT 1`,
     uid,
     now,
@@ -85,10 +99,16 @@ function wallet(uid: string, now = Date.now()) {
   );
   let cycle = null,
     next = null;
+  w.allowance = 0;
+  w.periodStart = null;
+  w.billingPeriodEnd = null;
   if (term) {
     let month = 1;
     while (month < term.months && monthFrom(term.starts, month) <= now) month++;
     cycle = term.invoice + ':' + month;
+    w.allowance = term.allowance ?? monthlyBudget[term.tier as Tier] * USD;
+    w.periodStart = monthFrom(term.starts, month - 1);
+    w.billingPeriodEnd = term.ends;
     next = Math.min(term.ends, month === term.months ? term.ends : monthFrom(term.starts, month));
   }
   if (w.cycle !== cycle) {
@@ -105,9 +125,14 @@ function wallet(uid: string, now = Date.now()) {
       w.cycle = cycle;
       w.resets = next;
       w.plan = term.tier;
-      w.remaining = monthlyBudget[term.tier as Tier] * USD;
+      w.remaining = w.allowance;
       update(w, w.remaining, 'Monthly plan budget', 'budget:' + cycle);
     }
+  }
+  if (!w.cycle) {
+    w.allowance = 0;
+    w.periodStart = null;
+    w.billingPeriodEnd = null;
   }
   return w;
 }
@@ -138,9 +163,10 @@ export function activateTerm(
   starts: number,
   ends: number,
   issued: number,
+  allowance = monthlyBudget[tier] * USD,
 ) {
   run(
-    'INSERT INTO budget_terms VALUES(?,?,?,?,?,?,?,?) ON CONFLICT DO NOTHING',
+    'INSERT INTO budget_terms(invoice,user_id,subscription,tier,starts,ends,months,issued,allowance) VALUES(?,?,?,?,?,?,?,?,?) ON CONFLICT DO NOTHING',
     invoice,
     uid,
     subscription,
@@ -149,6 +175,7 @@ export function activateTerm(
     ends,
     months,
     issued,
+    allowance,
   );
   wallet(uid);
 }
@@ -163,7 +190,7 @@ export function cancelTerm(uid: string, subscription: string | undefined, ended:
 function check(w: Wallet, amount: number) {
   if (w.suspended) fail('Account suspended', 403);
   if (!Number.isSafeInteger(amount) || amount < 0) fail('Service cost unavailable', 503);
-  if (w.balance <= 0 || amount > w.balance)
+  if (spendable(w) <= 0 || amount > spendable(w))
     fail(
       'This run exceeds your available allowance. Wait for your reset or upgrade your plan.',
       402,
@@ -184,12 +211,14 @@ function check(w: Wallet, amount: number) {
 // Caller claims the job/post and its funds in one transaction.
 export function reserve(uid: string, ref: string, kind: string, amount: number, flexible = false) {
   const w = wallet(uid);
-  if (flexible) amount = Math.min(amount, w.balance);
+  if (flexible) amount = Math.min(amount, spendable(w));
   check(w, amount);
   const included = Math.min(w.remaining, amount);
   w.remaining -= included;
+  const ads = adHold(w, amount);
+  w.ad_remaining -= ads;
   run(
-    'INSERT INTO budget_runs(ref,user_id,kind,cycle,held,included,created_at) VALUES(?,?,?,?,?,?,?)',
+    'INSERT INTO budget_runs(ref,user_id,kind,cycle,held,included,created_at,ad_held) VALUES(?,?,?,?,?,?,?,?)',
     ref,
     uid,
     kind,
@@ -197,13 +226,14 @@ export function reserve(uid: string, ref: string, kind: string, amount: number, 
     amount,
     included,
     Date.now(),
+    ads,
   );
   update(w, -amount, 'Budget reservation', ref);
   return Math.ceil(amount / CENT);
 }
 
 function measured(ref: string) {
-  return nanos(one('SELECT COALESCE(SUM(cost_usd),0) cost FROM usage WHERE job_id=?', ref)!.cost);
+  return one('SELECT COALESCE(SUM(cost_nanos),0) cost FROM usage WHERE job_id=?', ref)!.cost;
 }
 
 // Recheck each billable turn, including fallbacks, with all completed turns
@@ -215,14 +245,22 @@ export function authorize(ref: string, maximum: number) {
     const w = wallet(hold.user_id);
     if (w.suspended) fail('Account suspended', 403);
     const needed = measured(ref) + maximum;
-    if (needed <= hold.held) return;
     if (w.cycle !== hold.cycle) fail('Your budget has reset. Start another run to continue.', 402);
+    if (needed <= hold.held) return;
     const extra = needed - hold.held;
     check(w, extra);
     const included = Math.min(extra, w.remaining);
     w.remaining -= included;
+    const ads = adHold(w, extra);
+    w.ad_remaining -= ads;
     update(w, -extra, 'Budget reservation', ref + ':extend:' + needed);
-    run('UPDATE budget_runs SET held=?,included=included+? WHERE ref=?', needed, included, ref);
+    run(
+      'UPDATE budget_runs SET held=?,included=included+?,ad_held=ad_held+? WHERE ref=?',
+      needed,
+      included,
+      ads,
+      ref,
+    );
     run('UPDATE jobs SET reserved=? WHERE id=?', Math.ceil(needed / CENT), ref);
   });
 }
@@ -235,11 +273,43 @@ export function recordCost(
   basis: string,
   input = 0,
   output = 0,
+  details: {
+    cachedInput?: number;
+    reasoning?: number;
+    requestId?: string;
+    cacheWrite30m?: number;
+    cacheWrite12h?: number;
+  } = {},
 ) {
+  const cached = details.cachedInput ?? 0;
+  const reasoning = details.reasoning ?? 0;
+  const shortWrite = details.cacheWrite30m ?? 0;
+  const longWrite = details.cacheWrite12h ?? 0;
+  if (
+    ![input, output, cached, reasoning, shortWrite, longWrite].every(
+      (n) => Number.isSafeInteger(n) && n >= 0,
+    ) ||
+    cached + shortWrite + longWrite > input ||
+    reasoning > output ||
+    (amount !== null && (!Number.isSafeInteger(amount) || amount < 0))
+  )
+    fail('Invalid provider usage', 503);
+  if (
+    details.requestId &&
+    one(
+      'SELECT 1 FROM usage WHERE job_id=? AND provider=? AND request_id=?',
+      ref,
+      provider,
+      details.requestId,
+    )
+  )
+    return;
   const hold = one('SELECT user_id FROM budget_runs WHERE ref=? AND charged IS NULL', ref);
   if (!hold) fail('No active budget reservation', 409);
   run(
-    'INSERT INTO usage VALUES(?,?,?,?,?,?,?,?,?,?,?)',
+    `INSERT INTO usage(id,user_id,job_id,provider,model,input_tokens,output_tokens,credits,cost_usd,cost_basis,created_at,cost_nanos,cached_input_tokens,reasoning_tokens,cache_write_30m,cache_write_12h,request_id)
+     VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+     ON CONFLICT DO NOTHING`,
     id(),
     hold.user_id,
     ref,
@@ -251,6 +321,12 @@ export function recordCost(
     amount === null ? null : amount / USD,
     basis,
     Date.now(),
+    amount,
+    cached,
+    reasoning,
+    shortWrite,
+    longWrite,
+    details.requestId ?? null,
   );
 }
 
@@ -278,6 +354,8 @@ export function settle(ref: string) {
   const unused = Math.max(0, h.included - cost);
   const expired = w.cycle === h.cycle ? 0 : unused;
   w.remaining += unused - expired;
+  const usedAds = Math.max(0, cost - (h.held - h.ad_held));
+  w.ad_remaining += h.ad_held - usedAds;
   update(
     w,
     h.held - cost - expired,
@@ -294,12 +372,44 @@ export function statement(uid: string) {
     'SELECT COALESCE(SUM(held),0) amount FROM budget_runs WHERE user_id=? AND charged IS NULL',
     uid,
   )!.amount;
+  const usagePercent = w.allowance
+    ? Math.max(
+        0,
+        Math.min(100, Math.round(((w.allowance - w.remaining) * 10000) / w.allowance) / 100),
+      )
+    : 0;
   return {
-    balance: w.balance / CENT,
-    available: w.balance / USD,
-    bonus: (w.balance - w.remaining) / USD,
+    balance: spendable(w) / CENT,
+    available: spendable(w) / USD,
+    bonus: (spendable(w) - w.remaining) / USD,
+    adRemaining: w.ad_remaining / USD,
+    legacyBonus: Math.max(0, w.balance - w.remaining - w.ad_remaining) / USD,
     remaining: w.remaining / USD,
-    periodAllowance: (monthlyBudget[w.plan as Tier] || 0) * 100,
+    periodAllowance: w.allowance / CENT,
+    usagePercent,
+    remainingPercent: w.allowance ? 100 - usagePercent : 0,
+    warning: usagePercent >= 100 ? 100 : usagePercent >= 90 ? 90 : usagePercent >= 80 ? 80 : null,
+    periodStart: w.periodStart,
+    billingPeriodEnd: w.billingPeriodEnd,
+    status: w.cycle
+      ? 'active'
+      : one('SELECT invoice FROM budget_terms WHERE user_id=? LIMIT 1', uid)
+        ? 'canceled'
+        : 'none',
+    adEarned:
+      one('SELECT COALESCE(SUM(reward_nanos),0) earned FROM ad_rewards WHERE user_id=?', uid)!
+        .earned / USD,
+    breakdown: all(
+      `SELECT u.model,SUM(u.input_tokens) input_tokens,SUM(u.cached_input_tokens) cached_input_tokens,
+      SUM(u.output_tokens) output_tokens,SUM(u.reasoning_tokens) reasoning_tokens,
+      SUM(COALESCE(u.cost_nanos,0)) cost_nanos,COUNT(*) requests
+      FROM usage u JOIN budget_runs b ON b.ref=u.job_id
+      WHERE u.user_id=? AND ((CAST(? AS TEXT) IS NULL AND b.cycle IS NULL) OR b.cycle=?)
+      GROUP BY u.model ORDER BY cost_nanos DESC`,
+      uid,
+      w.cycle,
+      w.cycle,
+    ),
     resetAt: w.resets,
     held: pending / USD,
     history: all(
@@ -315,4 +425,88 @@ export function statement(uid: string) {
       amount: (r.charged ?? r.held) / USD,
     })),
   };
+}
+
+// Limit both attempts and successful grants. A refresh, failed fill or second
+// device cannot bypass the cooldown. Only a digest of the opaque token is stored.
+const impressionTTL = 10 * 60_000;
+const day = 86_400_000;
+const dailyImpressions = 24;
+export const maxImpressionNanos = 50_000_000;
+const digestToken = (token: string) => createHash('sha256').update(token).digest('hex');
+
+export function issueImpression(uid: string) {
+  return transaction(() => {
+    const now = Date.now();
+    const w = wallet(uid, now);
+    if (w.suspended || w.plan !== 'free') return null;
+    const recent = one(
+      'SELECT COUNT(*) AS attempts, MAX(issued_at) AS latest FROM ad_impressions WHERE user_id=? AND issued_at>?',
+      uid,
+      now - day,
+    )!;
+    if (recent.attempts >= dailyImpressions || recent.latest > now - impressionTTL) return null;
+    run('DELETE FROM ad_impressions WHERE issued_at<=?', now - day);
+    const token = randomBytes(32).toString('hex');
+    run(
+      'INSERT INTO ad_impressions(digest,user_id,issued_at) VALUES(?,?,?)',
+      digestToken(token),
+      uid,
+      now,
+    );
+    return token;
+  });
+}
+
+export function rewardAd(token: string, eventId: string, revenueNanos: number) {
+  if (!Number.isSafeInteger(revenueNanos) || revenueNanos < 2 || revenueNanos > maxImpressionNanos)
+    fail('Invalid ad revenue', 400);
+  return transaction(() => {
+    const now = Date.now();
+    const impression = one(
+      `UPDATE ad_impressions SET redeemed=1
+       WHERE digest=? AND redeemed=0 AND issued_at>? AND issued_at<=?
+       RETURNING user_id`,
+      digestToken(token),
+      now - impressionTTL,
+      now - 1000,
+    );
+    if (!impression) return false;
+    const uid = impression.user_id;
+    const w = wallet(uid, now);
+    if (w.suspended || w.plan !== 'free') return false;
+    const recent = one(
+      'SELECT COUNT(*) AS grants FROM ad_rewards WHERE user_id=? AND created_at>?',
+      uid,
+      now - day,
+    )!;
+    if (recent.grants >= dailyImpressions) return false;
+    const reward = Number((BigInt(revenueNanos) * 7n) / 10n);
+    const inserted = run(
+      'INSERT INTO ad_rewards(event_id,user_id,revenue_nanos,reward_nanos,created_at) VALUES(?,?,?,?,?) ON CONFLICT DO NOTHING',
+      eventId,
+      uid,
+      revenueNanos,
+      reward,
+      now,
+    );
+    if (!inserted.changes) return false;
+    w.ad_remaining += reward;
+    update(w, reward, 'Confirmed ad reward', 'ad:' + eventId);
+    return true;
+  });
+}
+
+export function refundInvoice(invoice: string, amountMinor: number, issued: number) {
+  if (!Number.isSafeInteger(amountMinor) || amountMinor < 0) return;
+  const previous = one('SELECT refunded FROM budget_refunds WHERE invoice=?', invoice);
+  if (previous && previous.refunded >= amountMinor) return;
+  run(
+    'INSERT INTO budget_refunds VALUES(?,?,?) ON CONFLICT(invoice) DO UPDATE SET refunded=excluded.refunded,updated_at=excluded.updated_at',
+    invoice,
+    amountMinor,
+    issued,
+  );
+  const term = one('SELECT user_id FROM budget_terms WHERE invoice=?', invoice);
+  if (term) wallet(term.user_id);
 }

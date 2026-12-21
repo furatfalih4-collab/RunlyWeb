@@ -196,3 +196,50 @@ CREATE TABLE IF NOT EXISTS draft_routines (
 CREATE INDEX IF NOT EXISTS draft_due ON draft_routines(active,next_at);
 CREATE INDEX IF NOT EXISTS draft_owner ON draft_routines(user_id);
 `;
+
+export const precisionMigration = `
+ALTER TABLE usage ADD COLUMN cost_nanos BIGINT;
+ALTER TABLE usage ADD COLUMN cached_input_tokens BIGINT NOT NULL DEFAULT 0;
+ALTER TABLE usage ADD COLUMN reasoning_tokens BIGINT NOT NULL DEFAULT 0;
+ALTER TABLE usage ADD COLUMN cache_write_30m BIGINT NOT NULL DEFAULT 0;
+ALTER TABLE usage ADD COLUMN cache_write_12h BIGINT NOT NULL DEFAULT 0;
+ALTER TABLE usage ADD COLUMN request_id TEXT;
+CREATE UNIQUE INDEX usage_request ON usage(job_id,provider,request_id) WHERE request_id IS NOT NULL;
+UPDATE usage SET cost_nanos=CAST(ROUND(cost_usd*1000000000) AS BIGINT) WHERE cost_usd IS NOT NULL;
+ALTER TABLE budget_terms ADD COLUMN allowance BIGINT;
+UPDATE budget_terms SET allowance=CASE tier WHEN 'starter' THEN 25000000000 WHEN 'studio' THEN 50000000000 WHEN 'pro' THEN 85000000000 ELSE 0 END;
+UPDATE schema_version SET version=11 WHERE version=10;
+`;
+
+export const rewardsSchema = `
+CREATE TABLE IF NOT EXISTS ad_rewards(
+ event_id TEXT PRIMARY KEY,
+ user_id TEXT NOT NULL REFERENCES users(id),
+ revenue_nanos BIGINT NOT NULL CHECK(revenue_nanos>0),
+ reward_nanos BIGINT NOT NULL CHECK(reward_nanos>=0),
+ created_at BIGINT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS budget_refunds(
+ invoice TEXT PRIMARY KEY,
+ refunded BIGINT NOT NULL CHECK(refunded>=0),
+ updated_at BIGINT NOT NULL
+);
+`;
+
+export const adBalanceMigration=`
+ALTER TABLE budget_wallets ADD COLUMN ad_remaining BIGINT NOT NULL DEFAULT 0;
+ALTER TABLE budget_runs ADD COLUMN ad_held BIGINT NOT NULL DEFAULT 0;
+UPDATE schema_version SET version=12 WHERE version=11;
+`;
+
+export const impressionSchema = `
+CREATE TABLE IF NOT EXISTS ad_impressions(
+ digest TEXT PRIMARY KEY,
+ user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+ issued_at BIGINT NOT NULL,
+ redeemed INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS impressions_by_user ON ad_impressions(user_id,issued_at);
+CREATE INDEX IF NOT EXISTS impressions_by_time ON ad_impressions(issued_at);
+CREATE INDEX IF NOT EXISTS rewards_by_user ON ad_rewards(user_id,created_at);
+`;

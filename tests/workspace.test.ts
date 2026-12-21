@@ -7,11 +7,13 @@ process.env.WAITLIST_ENABLED = 'false';
 process.env.DATABASE_PATH = ':memory:';
 process.env.LOCAL_MODE = 'false';
 process.env.INITIAL_CREDITS = '3000';
+process.env.RUNLY_OPENAI_BILLING_VERIFIED='true';
 process.env.TOKEN_ENCRYPTION_KEY = randomBytes(32).toString('base64');
 for (const key of ['OPENAI_API_KEY', 'ANTHROPIC_API_KEY', 'GEMINI_API_KEY', 'E2B_API_KEY'])
   delete process.env[key];
 const { app } = await import('../server/app.js');
-const { one, all, run, db } = await import('../server/db.js');
+const { one, all, run, db, transaction } = await import('../server/db.js');
+const { activateTerm,monthFrom }=await import('../server/budget.js');
 const { processNext } = await import('../server/jobs.js');
 const { encrypt, decrypt } = await import('../server/vault.js');
 const { executePlugin, parseCsv } = await import('../server/plugins.js');
@@ -40,6 +42,8 @@ before(async () => {
   await linkDesktop(a);
   await linkDesktop(b);
   userId = one('SELECT id FROM users WHERE email=?', 'workspace-owner@example.test')!.id;
+  const now=Date.now();
+  transaction(()=>activateTerm(userId,'starter',1,'workspace-test-invoice','workspace-test-sub',now,monthFrom(now,1),now));
   projectId = (
     await a
       .post('/api/projects')
@@ -141,6 +145,7 @@ test('server streams real deltas and tool activity, saves changes, and isolates 
   process.env.OPENAI_API_KEY = 'test-only';
   let turn = 0;
   globalThis.fetch = (async (_url: any, init: any) => {
+    if(String(_url).includes('/input_tokens')) return Response.json({input_tokens:20,object:'response.input_tokens'});
     const body = JSON.parse(init.body);
     assert.ok(!JSON.stringify(body.input).includes('Private design discussion'));
     turn++;
@@ -248,6 +253,7 @@ test('visual comments scope metadata to one authorized, current HTML page and pa
   let seen = '';
   process.env.OPENAI_API_KEY = 'test-only';
   globalThis.fetch = (async (_url: any, init: any) => {
+    if(String(_url).includes('/input_tokens')) return Response.json({input_tokens:20,object:'response.input_tokens'});
     seen = JSON.stringify(JSON.parse(init.body).input);
     const events = [
       { type: 'response.output_text.delta', delta: 'Selected the button.' },
@@ -379,7 +385,7 @@ test(
     let started!: () => void;
     const connected = new Promise<void>((r) => (started = r));
     globalThis.fetch = (async (_url: any, init: any) =>
-      new Response(
+      String(_url).includes('/input_tokens') ? Response.json({input_tokens:20,object:'response.input_tokens'}) : new Response(
         new ReadableStream({
           start(controller) {
             started();

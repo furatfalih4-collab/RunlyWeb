@@ -1,4 +1,4 @@
-import { randomBytes, createHmac } from 'node:crypto';
+import { randomBytes, createHmac, createHash } from 'node:crypto';
 import http from 'node:http';
 import https from 'node:https';
 import express, { type RequestHandler } from 'express';
@@ -8,6 +8,8 @@ import { one, run, transaction } from './db.js';
 
 const shell = localMode && !!process.env.RUNLY_DESKTOP_KEY;
 const codeSchema = z.string().regex(/^[A-F0-9]{16}$/);
+const hex = z.string().regex(/^[a-f0-9]{64}$/);
+const challengeFor = (secret:string) => createHash('sha256').update(secret).digest('hex');
 const digestCode = (code: string) => sessionDigest('link:' + code);
 const digestDevice = (token: string) => sessionDigest('desktop:' + token);
 
@@ -15,7 +17,8 @@ const digestDevice = (token: string) => sessionDigest('desktop:' + token);
 export const linkCode: RequestHandler = (req, res) => {
   if (shell || req.desktopSession || !req.cookies.runly_session) return void res.sendStatus(403);
   const parent = sessionDigest(req.cookies.runly_session);
-  const code = randomBytes(8).toString('hex').toUpperCase();
+  const challenge=hex.optional().parse(req.body?.challenge);
+  const code = challenge ? 'browser:'+challenge : randomBytes(8).toString('hex').toUpperCase();
   transaction(() => {
     run(
       'DELETE FROM desktop_links WHERE expires_at<=? OR (parent=? AND pending=1)',
@@ -24,13 +27,13 @@ export const linkCode: RequestHandler = (req, res) => {
     );
     run('INSERT INTO desktop_links VALUES(?,?,?,1)', digestCode(code), parent, Date.now() + 120000);
   });
-  res.set('Cache-Control', 'no-store').json({ code });
+  res.set('Cache-Control', 'no-store').json(challenge ? {approved:true} : { code });
 };
 export const redeem: RequestHandler = (req, res) => {
   if (shell) return void res.sendStatus(404);
-  const { code, token } = z
-    .object({ code: codeSchema, token: z.string().regex(/^[a-f0-9]{64}$/) })
-    .parse(req.body);
+  const browser=req.path.endsWith('/claim');
+  const token=hex.parse(req.body?.token);
+  const code=browser ? 'browser:'+challengeFor(hex.parse(req.body?.secret)) : codeSchema.parse(req.body?.code);
   const ok = transaction(() => {
     const row = one(
       'SELECT d.parent,s.expires_at FROM desktop_links d JOIN sessions s ON d.parent=s.token WHERE d.digest=? AND d.pending=1 AND d.expires_at>? AND s.expires_at>?',
@@ -48,6 +51,7 @@ export const redeem: RequestHandler = (req, res) => {
     );
     return true;
   });
+  if (!ok && browser) return void res.status(202).json({linked:false});
   if (!ok)
     return void res
       .status(400)
@@ -83,7 +87,7 @@ export const enforceSurface: RequestHandler = (req, res, next) => {
   if (
     shell ||
     req.desktopSession ||
-    /^\/(admin|billing|me)(\/|$)|^\/(config|usage)$|^\/connections\/[\w-]+\/callback$/.test(
+    /^\/(admin|billing|me)(\/|$)|^\/(config|usage|usage\/sponsor)$|^\/connections\/[\w-]+\/callback$/.test(
       req.path,
     )
   )
@@ -148,7 +152,7 @@ export function desktopProxy(video?: RequestHandler) {
     if (!nonce) return next();
     // Keep source footage on the PC. This router runs only behind the native
     // loopback key and same-origin checks. Never proxy a failed local render.
-    if (req.method === 'POST' && /^\/editor\/(export|pauses|scenes|beats)\/?$/i.test(req.path)) {
+    if (req.method === 'POST' && /^\/editor\/(export|pauses|scenes|beats|voice)\/?$/i.test(req.path)) {
       if (!video) return void res.sendStatus(503);
       return video(req, res, next);
     }

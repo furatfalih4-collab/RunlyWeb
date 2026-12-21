@@ -14,7 +14,8 @@ Object.assign(process.env, {
   INITIAL_CREDITS: '2000',
   TOKEN_ENCRYPTION_KEY: randomBytes(32).toString('base64'),
   MEDIA_PATH: 'test-results/studio-media',
-  ANTHROPIC_API_KEY: 'test-only',
+  OPENAI_API_KEY: 'test-only',
+  RUNLY_OPENAI_BILLING_VERIFIED:'true',
   GEMINI_API_KEY: 'test-only',
   FAL_KEY: 'test-only',
   RUNLY_CHAT_MODEL: '',
@@ -45,6 +46,7 @@ before(async () => {
   await linkDesktop(a);
   await linkDesktop(b);
   uid = one("SELECT id FROM users WHERE email='studio0@example.test'").id;
+  run("UPDATE users SET plan='studio' WHERE id=?",uid);
   chat = (await a.post('/api/chats').send({ name: 'Studio' }).expect(201)).body;
 });
 afterEach(() => {
@@ -95,15 +97,15 @@ test('desktop editing is local while Drive operations still require a scoped con
     run('DELETE FROM connections WHERE id=?', key);
   }
 });
-test('Claude routing honors plan, complexity, budget and long context', () => {
+test('OpenAI routing honors plan, complexity, budget and long context', () => {
   const route = (s: string, p = 'studio', budget = 1000) =>
     selectModel('auto', 'agent', p, s, budget);
-  assert.equal(route('Rename a label').id, 'haiku');
-  assert.equal(route('Create a button').id, 'thoughtful');
-  assert.equal(route('Design a distributed architecture').id, 'deep');
-  assert.equal(route('Design a distributed architecture', 'starter').id, 'thoughtful');
-  assert.equal(route('Design a distributed architecture', 'studio', 5).id, 'haiku');
-  assert.equal(tokenCost(route('fix typo'), 100001, 100), 50250500);
+  assert.equal(route('Rename a label').id, 'luna');
+  assert.equal(route('Create a button').id, 'sol');
+  assert.equal(route('Design a distributed architecture').id, 'astra');
+  assert.equal(route('Design a distributed architecture', 'starter').id, 'astra');
+  assert.equal(route('Design a distributed architecture', 'studio', 5).id, 'luna');
+  assert.equal(tokenCost(route('fix typo'), 100001, 100), 10050100);
   assert.equal(klingPrice({ duration: 5, videoQuality: '4k' }), 2745000000);
   assert.equal(bananaPrice(0, 0, 3780), 113400000);
 });
