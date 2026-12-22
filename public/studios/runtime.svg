@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" fill="#ffffff" role="img" aria-label="Runly Runtime">
+  <path d="M6.8 13.7C3.9 10.8 6 6 10 6H14.3Q16.5 6 18.1 7.6L38.6 28.1Q42.5 32 38.6 35.9L18.1 56.4Q16.5 58 14.3 58H10C6 58 3.9 53.2 6.8 50.3L25.1 32Z"/>
+  <path d="M30 10.5Q28.3 8.7 30.4 8.8L56.6 24.4C61.1 27.1 61.1 32.8 56.6 35.5L43 43.5H39L43.7 38.8Q50.5 32 43.7 25.2Z" fill-opacity=".74"/>
+  <path d="M36.5 48H55a5 5 0 0 1 0 10H26.5Z"/>
+</svg>

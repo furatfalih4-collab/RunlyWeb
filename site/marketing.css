@@ -1,0 +1,305 @@
+/* Runly for Windows, matching the public release page on main. */
+.public-wrap {
+  --nav-height: 66px;
+  min-height: 100svh;
+  display: flex;
+  flex-direction: column;
+  color: var(--text);
+  background: var(--page);
+  letter-spacing: -0.025em;
+}
+.public-wrap main {
+  flex: 1;
+}
+.page-shell {
+  width: min(90%, 1124px);
+  margin-inline: auto;
+}
+.public-footer nav,
+.release-buttons,
+.inline-link,
+.release-button {
+  display: flex;
+  align-items: center;
+}
+.public-footer nav a {
+  color: inherit;
+  transition: color var(--duration-quick);
+  display: flex;
+  align-items: center;
+  min-height: 38px;
+}
+.public-footer nav a:hover {
+  color: var(--accent);
+}
+.inline-link:hover,
+.release-article section a {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.release-button {
+  border-radius: 99px;
+  padding: 0 14px;
+  background: var(--accent);
+  color: var(--on-accent);
+  min-height: 34px;
+  justify-content: center;
+  transition: background-color 0.18s;
+}
+.release-button:hover {
+  background: var(--accent-hover);
+}
+.release-button.secondary {
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border);
+}
+.release-button.secondary:hover {
+  background: var(--surface-hover);
+}
+.panorama,
+.download-copy {
+  animation: enter 0.55s var(--ease-smooth-out);
+}
+.release-buttons {
+  justify-content: center;
+  gap: 10px;
+  margin-top: 25px;
+  flex-wrap: wrap;
+}
+.release-buttons a {
+  min-height: clamp(46px, 2.86vw, 55px);
+  padding: 0 clamp(20px, 1.5vw, 30px);
+  font-size: clamp(16px, 1.05vw, 20px);
+  font-weight: 490;
+  letter-spacing: -0.025em;
+}
+.public-footer {
+  text-align: center;
+  padding: 28px 16px 38px;
+  font-size: 14px;
+  font-weight: 510;
+}
+.public-footer nav {
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 0 24px;
+}
+.public-footer small {
+  display: block;
+  color: var(--muted);
+  margin-top: 10px;
+  font-weight: 400;
+}
+.inline-link {
+  gap: 7px;
+  width: fit-content;
+  font-weight: 520;
+}
+.panorama,
+.download-copy {
+  text-align: center;
+  padding: clamp(44px, 6vh, 85px) 0 32px;
+}
+.public-wrap :is(.panorama, .download-copy, .public-content) h1 {
+  font-size: clamp(35px, 3.3vw, 60px);
+  font-weight: 570;
+  line-height: 1.1;
+  letter-spacing: -0.055em;
+  text-wrap: balance;
+}
+.public-wrap :is(.panorama, .download-copy) h1 + p {
+  margin: 16px auto 0;
+  color: var(--muted);
+  font-size: 16px;
+  line-height: 1.5;
+  max-width: 65ch;
+  text-wrap: balance;
+}
+.public-content {
+  text-align: center;
+  padding: 110px 0;
+}
+.public-content h1 {
+  margin-bottom: 20px;
+}
+.release-article {
+  max-width: 960px;
+}
+.release-preview {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 20px;
+}
+.release-article section {
+  margin: 60px auto;
+  max-width: 650px;
+}
+.release-article h2 {
+  font-size: 26px;
+  margin: 36px 0 12px;
+}
+.release-article section p {
+  font-size: 17px;
+  line-height: 1.65;
+  color: var(--muted);
+}
+.price-page .plan-card {
+  border-radius: 22px;
+  padding: clamp(22px, 2vw, 30px);
+  gap: 20px;
+}
+.price-page .plan-action {
+  border-radius: 10px;
+}
+.price-page [data-tier='1'] .plan-action {
+  color: var(--text);
+  background: var(--surface-hover);
+}
+.price-page [data-tier='1'] .plan-action:hover {
+  background: var(--border);
+}
+.price-page .plan-credit {
+  color: var(--muted);
+}
+.price-page .plan-card .price {
+  font-size: 39px;
+  color: var(--text);
+}
+.faq {
+  display: grid;
+  grid-template-columns: minmax(230px, 1fr) minmax(0, 2fr);
+  gap: clamp(24px, 4vw, 64px);
+  padding-block: 44px;
+}
+.faq h2 {
+  font-size: clamp(24px, 2vw, 30px);
+  letter-spacing: -0.045em;
+}
+.faq .inline-link {
+  margin-top: 14px;
+  font-size: 14px;
+}
+.price-page .faq {
+  margin-block: clamp(48px, 6vw, 96px) 80px;
+}
+.question {
+  border-bottom: 1px solid var(--border);
+}
+.question:first-child {
+  border-top: 1px solid var(--border);
+}
+.question summary {
+  list-style: none;
+  display: flex;
+  justify-content: space-between;
+  gap: 20px;
+  align-items: center;
+  padding: 20px 0;
+  font-size: 17px;
+  font-weight: 540;
+  cursor: pointer;
+  letter-spacing: -0.015em;
+}
+.question summary::-webkit-details-marker {
+  display: none;
+}
+.question summary:hover,
+.question[open] summary {
+  color: var(--accent);
+}
+.question summary svg {
+  transition: transform var(--duration-fast) var(--ease-smooth-out);
+}
+.question[open] summary svg {
+  transform: rotate(45deg);
+}
+.question p {
+  color: var(--muted);
+  padding-bottom: 22px;
+  max-width: 72ch;
+  line-height: 1.7;
+  animation: enter var(--duration-fast) var(--ease-smooth-out);
+}
+.help-page .panorama > .page-shell {
+  padding-block: 65px;
+}
+.help-search {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  width: min(100%, 610px);
+  padding: 0 18px;
+  margin: 30px auto 0;
+  background: var(--surface);
+  color: var(--muted);
+  border-radius: 11px;
+  box-shadow: 0 6px 20px #0002;
+}
+.help-search input {
+  flex: 1;
+  min-width: 0;
+  height: 56px;
+  border: 0;
+  outline: none;
+  color: var(--text);
+  font-size: 16px;
+  background: transparent;
+}
+.help-search:focus-within {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+.help-search input::placeholder {
+  color: var(--muted);
+}
+.help-search button {
+  padding: 6px;
+}
+.help-list {
+  max-width: 1120px;
+  padding-block: 22px 56px;
+}
+.help-list .faq + .faq {
+  border-top: 1px solid var(--border);
+}
+.help-list .faq > div > svg {
+  margin-bottom: 14px;
+}
+@media (min-width: 1120px) {
+  .price-page .plans-grid {
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  }
+}
+@media (max-width: 1119px) and (min-width: 650px) {
+  .price-page .plans-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 700px) {
+  .faq,
+  .price-page .faq {
+    grid-template-columns: 1fr;
+    gap: 24px;
+    padding-block: 26px;
+  }
+  .price-page .faq {
+    margin-block: 24px;
+  }
+  .help-list {
+    padding-bottom: 16px;
+  }
+}
+@media (max-width: 440px) {
+  .release-buttons a {
+    font-size: 14px;
+    min-height: 44px;
+    padding: 0 16px;
+  }
+}
+@media (max-width: 345px) {
+  .release-buttons {
+    flex-direction: column;
+  }
+}

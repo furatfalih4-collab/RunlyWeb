@@ -17,8 +17,11 @@ jobs:
       - run: npm run lint
       - run: npm test
       - run: npm run build
+      - run: npm run build:site
       - run: npm run smoke:postgres
       - run: npx playwright install --with-deps chromium
+      - run: npm run build:site:bearer-test
+      - run: npm run smoke:site
       - run: npm run smoke -- --browser
       - run: node scripts/waitlist-audit.mjs
       - run: npm audit --audit-level=high

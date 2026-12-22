@@ -1,5 +1,22 @@
 # Runly
 
+## Static website migration
+
+The new independent website is in `site/`. It uses Vite, TypeScript, React, Tailwind and React Router. Public pages are pre-rendered during the build; account screens render in the browser and retrieve authoritative account, plan, release and usage data from RunlyServer. The static output does not include the legacy editor or a Node business server.
+
+```sh
+npm ci
+npm run dev:site
+npm run build:site
+npm run preview:site
+# With Playwright Chromium installed:
+npm run smoke:site
+```
+
+The development and preview Vite servers proxy `/v1` to the local Rust account service (port 8080). Deploy only `dist/site/` to a CDN/static hosting service. `dist/site-render/` is a build-time intermediate. Serve directory index files, and use `spa.html` as the fallback for client routes. See [Static migration deployment](docs/static-site.md) for API origins, deployment and verification. The existing workspace and Node service remain available via the original scripts and deployment during migration.
+
+The new site passed independent build and browser tests with isolated API fixtures. Switching public traffic requires the integrated Rust service and desktop replacement verification, a secure production browser session design, an approved download manifest, and reconciliation of original account/project data.
+
 The website handles the Windows download, account access, subscriptions and administration. Open projects, chat and edit video in [Runly Desktop](https://github.com/furatfalih4-collab/runly-desktop). Workspace API calls require a paired desktop session.
 
 ## Preview with the Windows app

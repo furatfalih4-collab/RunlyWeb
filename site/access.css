@@ -1,0 +1,231 @@
+.sign-scene {
+  --inset: clamp(12px, 1.25vw, 24px);
+  display: grid;
+  grid-template-columns: 52% 1fr;
+  min-height: 100svh;
+  padding: var(--inset);
+  position: relative;
+}
+.sign-nav {
+  position: absolute;
+  inset: calc(var(--inset) + clamp(24px, 2.4vw, 40px)) calc(var(--inset) + clamp(24px, 2.6vw, 46px))
+    auto;
+  z-index: 1;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.sign-nav > a:last-child {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--muted);
+  font-size: 14px;
+  min-height: 36px;
+  transition: color var(--duration-quick);
+}
+.sign-nav > a:last-child:hover {
+  color: white;
+}
+/* The original landing sky, cropped to the account panel. */
+.sign-sky {
+  position: relative;
+  overflow: hidden;
+  border-radius: 24px;
+  background: linear-gradient(180deg, #3465a3, #5081bf 40%, #9ccafa 71%, #c5e3fa);
+  mask-image: linear-gradient(black 76%, #000d 85%, transparent);
+}
+.sign-mark {
+  position: absolute;
+  left: 50%;
+  top: 44%;
+  transform: translate(-50%, -50%);
+  width: min(34%, 28svh);
+  filter: brightness(0) invert(1);
+}
+.sign-sky::before,
+.sign-sky::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.sign-sky::before {
+  background:
+    url('/landing/cirrus-0.webp') left -32% bottom 8% / min(75%, 65svh) auto no-repeat,
+    url('/landing/cirrus-2.webp') left 43% bottom -3% / min(48%, 44svh) auto no-repeat;
+  opacity: 0.79;
+}
+.sign-sky::after {
+  background: url('/landing/cirrus-1.webp') right -38% bottom 14% / min(71%, 62svh) auto no-repeat;
+  opacity: 0.84;
+}
+.sign-sheet {
+  display: grid;
+  place-items: center;
+  padding: 92px clamp(26px, 5.2vw, 96px);
+}
+.sign-sheet .field-stack {
+  width: min(100%, 380px);
+  gap: 20px;
+  animation: enter var(--duration-slow) var(--ease-smooth-out);
+}
+.sign-sheet h1 {
+  font-weight: 530;
+  font-size: clamp(40px, 4.1vw, 58px);
+  letter-spacing: -0.064em;
+  line-height: 1.1;
+}
+.sign-sheet h1 em {
+  font:
+    italic 1.14em/0.9 'Instrument Serif',
+    Georgia,
+    serif;
+  letter-spacing: -0.04em;
+  color: #c6dfff;
+}
+.sign-sheet header {
+  margin-bottom: 14px;
+}
+.sign-sheet p {
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+.sign-sheet h1 + p {
+  margin-top: 12px;
+}
+.sign-sheet .field-stack label,
+.sign-sheet .password-field {
+  display: grid;
+  gap: 9px;
+  font-size: 14px;
+  font-weight: 500;
+}
+.sign-sheet .field-stack input {
+  font-size: 16px;
+  font-weight: 400;
+  padding: 12px 15px;
+  min-height: 50px;
+  background: #171718;
+  border: 1px solid #343436;
+  border-radius: 12px;
+  transition:
+    border-color var(--duration-quick),
+    background var(--duration-quick);
+}
+.sign-sheet .field-stack input:hover {
+  border-color: #525256;
+}
+.sign-sheet .field-stack input:focus-visible {
+  border-color: var(--focus);
+  background: #1c1e22;
+}
+.sign-sheet .password-control {
+  position: relative;
+}
+.sign-sheet .password-control input {
+  padding-right: 50px;
+}
+.sign-sheet .password-toggle {
+  position: absolute;
+  top: 50%;
+  right: 7px;
+  transform: translateY(-50%);
+}
+.sign-sheet .signin-action {
+  min-height: 50px;
+  font-size: 16px;
+  border-radius: 99px;
+  margin-top: 8px;
+}
+.signin-action svg:not(.spinner) {
+  transition: transform var(--duration-fast) var(--ease-smooth-out);
+}
+.signin-action:hover svg:not(.spinner) {
+  transform: translateX(3px);
+}
+.sign-sheet .auth-switch {
+  text-align: center;
+  font-size: 14px;
+}
+.sign-sheet .auth-switch a {
+  margin-left: 3px;
+  font-weight: 550;
+  color: var(--text);
+  text-underline-offset: 4px;
+}
+.sign-sheet .auth-switch a:hover {
+  text-decoration: underline;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .sign-sky::before,
+  .sign-sky::after {
+    animation: sign-breeze 24s ease-in-out infinite alternate;
+  }
+  .sign-sky::after {
+    animation-duration: 32s;
+    animation-direction: alternate-reverse;
+  }
+  @keyframes sign-breeze {
+    to {
+      transform: translate(5%, -1.5%);
+    }
+  }
+}
+@media (max-width: 840px) {
+  .sign-scene {
+    grid-template-columns: 1fr;
+    grid-template-rows: clamp(155px, 29svh, 290px) 1fr;
+  }
+  .sign-nav {
+    inset: 24px 32px auto;
+  }
+  .sign-nav .wordmark {
+    font-size: 21px;
+  }
+  .sign-nav > a:last-child {
+    color: #fff;
+    font-size: 13px;
+  }
+  .sign-sky {
+    border-radius: 18px;
+    background: linear-gradient(#3465a3 10%, #4576b2 33%, #9ccafa 76%, #c5e3fa);
+  }
+  .sign-mark {
+    width: min(26%, 13svh);
+    top: 53%;
+  }
+  .sign-sky::before {
+    background: url('/landing/cirrus-0.webp') left -29% bottom -10vw / 64% auto no-repeat;
+  }
+  .sign-sky::after {
+    background-size: 56% auto;
+    background-position: right -24% bottom -5vw;
+  }
+  .sign-sheet {
+    padding: clamp(36px, 5svh, 64px) clamp(12px, 4.5vw, 32px);
+    align-items: start;
+  }
+  .sign-sheet .field-stack {
+    gap: 16px;
+  }
+  .sign-sheet header {
+    margin-bottom: 6px;
+  }
+}
+@media (max-height: 730px) and (max-width: 840px) {
+  .sign-scene {
+    grid-template-rows: 120px 1fr;
+  }
+  .sign-mark {
+    width: 64px;
+    top: 59%;
+  }
+  .sign-sheet {
+    padding-block: 24px;
+  }
+  .sign-sheet .field-stack {
+    gap: 12px;
+  }
+}
