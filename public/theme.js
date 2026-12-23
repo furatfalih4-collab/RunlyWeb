@@ -3,7 +3,7 @@
   var saved;
   try {
     saved = localStorage.getItem('runly-theme');
-  } catch (error) {
+  } catch {
     /* Storage can be blocked. Follow the system instead. */
   }
   var night = saved ? saved === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
