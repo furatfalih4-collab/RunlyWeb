@@ -15,6 +15,8 @@ import { Link } from 'react-router-dom';
 import { ActionLink, Words } from './ui';
 import { StudioPreview } from './studio-preview';
 import { safeExternalUrl } from './api';
+import { useGlide } from './motion';
+import { CloudMark } from './story';
 
 const editors = [
   {
@@ -88,9 +90,7 @@ export function Hero() {
   return (
     <section className="hero page-shell" aria-labelledby="landing-title">
       <div className="hero-copy">
-        <div className="hero-mark" aria-hidden>
-          <img src="/landing/runly-cloud.webp" alt="" draggable={false} />
-        </div>
+        <CloudMark className="hero-mark" />
         <h1 id="landing-title">
           <Words text="A studio for" quiet="every idea." />
         </h1>
@@ -105,9 +105,10 @@ export function Hero() {
         </div>
       </div>
       <figure className="preview-frame" id="workspace">
+        <span className="art-glow" aria-hidden />
         <img
           className="workspace-art"
-          src="/studios/workspace.svg"
+          src="/studios/workspace.webp"
           width="2190"
           height="1335"
           alt="Runly chat beside the Fieldwork portfolio, with a video timeline and image color controls."
@@ -186,6 +187,7 @@ export function Editors({ detailed = false }: { detailed?: boolean }) {
   const [active, select] = useState(0);
   const controls = useRef<HTMLDivElement>(null);
   const editor = editors[active];
+  useGlide(controls, active);
   const { open, dialog } = useStudioDialog(editor);
   return (
     <section
@@ -229,14 +231,7 @@ export function Editors({ detailed = false }: { detailed?: boolean }) {
             controls.current?.querySelectorAll('button')[next].focus();
           }}
         >
-          <span
-            className="tab-glider"
-            aria-hidden
-            style={{
-              width: 'max(var(--tab-width), ' + 100 / editors.length + '%)',
-              transform: 'translateX(' + active * 100 + '%)',
-            }}
-          />
+          <span className="glide" aria-hidden />
           {editors.map((item, index) => (
             <button
               type="button"
@@ -261,7 +256,7 @@ export function Editors({ detailed = false }: { detailed?: boolean }) {
           <strong>{editor.action}</strong> {editor.description}
         </p>
       </div>
-      <div role="tabpanel" aria-labelledby={'tab-' + editor.id} id="editor-view">
+      <div role="tabpanel" data-reveal aria-labelledby={'tab-' + editor.id} id="editor-view">
         {!detailed && (
           <div className="studio-landscape" aria-hidden>
             {editors.map((item) => (
@@ -279,11 +274,23 @@ export function Editors({ detailed = false }: { detailed?: boolean }) {
           type="button"
           aria-label={'Enlarge ' + editor.name + ' preview'}
           className="editor-shot"
-          onClick={open}
+          onClick={(event) => {
+            // A window at the back comes forward; the front one opens full size.
+            const card = (event.target as Element).closest<HTMLElement>('[data-editor]');
+            const index = Number(card?.dataset.editor ?? active);
+            if (index === active) open();
+            else select(index);
+          }}
         >
-          <span className="editor-illustration" role="img" aria-label={editor.alt}>
-            {editors.map((item) => (
-              <StudioPreview key={item.id} studio={item.id} active={item.id === editor.id} />
+          <span className="deck" role="img" aria-label={editor.alt}>
+            {editors.map((item, index) => (
+              <span
+                key={item.id}
+                data-editor={index}
+                data-place={['front', 'after', 'before'][(index - active + 3) % 3]}
+              >
+                <StudioPreview studio={item.id} active={index === active} />
+              </span>
             ))}
           </span>
           <span className="expand-mark">
@@ -309,7 +316,12 @@ export function Freely() {
   const url = extensionUrl();
   const models = useRef<HTMLDialogElement>(null);
   return (
-    <section className="freely-section page-shell" id="freely" aria-labelledby="freely-heading">
+    <section
+      className="freely-section page-shell"
+      data-reveal
+      id="freely"
+      aria-labelledby="freely-heading"
+    >
       <div className="feature-copy" data-reveal>
         <h2 id="freely-heading">
           Free AI with <em>Freely.</em>

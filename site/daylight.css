@@ -1,10 +1,4 @@
 /* Shared canvas for the storefront, help and release pages. */
-.public-wrap .software-editors .editor-tabs button:is(:hover, [aria-selected='true']) {
-  color: var(--text);
-}
-.software-editors .editor-tabs button[aria-selected='true'] {
-  box-shadow: var(--shadow);
-}
 @media (min-width: 761px) and (max-height: 810px) {
   .public-wrap.landing .hero {
     padding-top: 36px;
@@ -93,11 +87,6 @@
   margin: clamp(46px, 4.2vw, 74px) auto 0;
   width: min(100%, 1110px);
 }
-.hero .workspace-art {
-  width: 100%;
-  height: auto;
-  filter: drop-shadow(0 18px 32px #153c7129);
-}
 .preview-frame figcaption {
   display: flex;
   justify-content: center;
@@ -157,29 +146,9 @@
   border: none;
   padding: 0;
 }
-.landing .editor-tabs {
-  margin-top: 30px;
-  width: min(100%, 468px);
-  border-radius: 99px;
-  background: var(--surface-subtle);
-  box-shadow: inset 0 0 0 1px var(--border);
-}
-.landing .editor-tabs button,
-.landing .tab-glider::before {
-  border-radius: 99px;
-}
 .landing .editor-caption {
   font-size: 16px;
   margin-top: 16px;
-}
-.landing .editor-shot {
-  max-width: 100%;
-  box-shadow:
-    0 24px 60px -16px #07182a6b,
-    0 1px 2px #07182a18;
-}
-.landing #editor-view {
-  padding: clamp(24px, 5vw, 72px) clamp(24px, 7vw, 108px);
 }
 .landing .freely-section {
   display: grid;
@@ -210,16 +179,6 @@
 .extension-action span {
   color: var(--muted);
   border-color: var(--border);
-}
-.public-footer {
-  padding: 42px var(--gutter);
-  background: var(--surface-subtle);
-}
-.public-footer nav a {
-  color: var(--text);
-  display: inline-flex;
-  align-items: center;
-  min-height: 38px;
 }
 .public-wrap .panorama,
 .download-copy {
@@ -252,16 +211,11 @@
 .question summary {
   font-weight: 520;
 }
-.release-preview,
-.software-editors .editor-shot {
+.release-preview {
   box-shadow: var(--paper-shadow);
 }
 .release-article section {
   margin: 80px auto 120px;
-}
-
-.software-editors .editor-illustration {
-  border-radius: inherit;
 }
 .expand-mark {
   color: white;
@@ -356,23 +310,6 @@
 .sign-sheet .field-stack input:focus-visible {
   background: var(--surface);
 }
-@media (max-width: 919px) {
-  .software-editors .editor-tabs {
-    background: var(--surface-subtle);
-  }
-  .software-editors .editor-tabs button {
-    color: var(--muted);
-  }
-  .software-editors .editor-tabs button[aria-selected='true'] {
-    color: var(--text);
-  }
-  .software-editors .tab-glider:before {
-    background: white;
-  }
-  .software-editors .editor-tabs img {
-    filter: brightness(0.25);
-  }
-}
 @media (max-width: 860px) {
   .landing .models-section {
     grid-template-columns: 1fr;
@@ -449,10 +386,6 @@
   .landing .editor-heading h2 {
     font-size: clamp(32px, 9.2vw, 48px);
   }
-  .landing #editor-view {
-    padding: 22px 14px;
-    margin-top: 24px;
-  }
   .landing .editor-caption {
     font-size: 14px;
   }
@@ -465,12 +398,6 @@
   }
   .member-header .wordmark {
     font-size: 18px;
-  }
-  .public-footer {
-    padding: 28px 22px;
-  }
-  .public-footer nav {
-    gap: 4px 18px;
   }
   .help-search input {
     font-size: 15px;

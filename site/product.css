@@ -91,33 +91,6 @@
 .workspace-tour {
   text-align: center;
 }
-.tour-switch {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  justify-content: center;
-  margin: auto;
-}
-.tour-switch button {
-  display: inline-flex;
-  justify-content: center;
-  align-items: center;
-  padding: 12px 21px;
-  font-size: 15px;
-  font-weight: 540;
-  border-radius: 40px;
-  color: #283f60;
-  transition:
-    background var(--duration-quick),
-    color var(--duration-quick);
-}
-.tour-switch button:hover {
-  background: #ffffffc9;
-}
-.tour-switch button[aria-pressed='true'] {
-  background: var(--button);
-  color: white;
-}
 #feature-view > p {
   min-height: 3.12em;
   max-width: 56ch;
@@ -192,9 +165,6 @@
 }
 .software-page .software-editors h2 {
   font-size: clamp(27px, 2.4vw, 34px);
-}
-.software-editors .editor-shot {
-  box-shadow: var(--paper-shadow);
 }
 .try-studio {
   margin-bottom: 40px;
@@ -400,13 +370,6 @@
   .tool-list h2 {
     margin: 0;
     font-size: 20px;
-  }
-  .tour-switch {
-    gap: 2px;
-  }
-  .tour-switch button {
-    font-size: 14px;
-    padding: 10px 13px;
   }
   #feature-view > p {
     font-size: 16px;

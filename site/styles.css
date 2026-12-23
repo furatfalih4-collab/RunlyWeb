@@ -7,6 +7,8 @@
 @import './daylight.css';
 @import './product.css';
 @import './sky.css';
+@import './header.css';
+@import './scenes.css';
 @import './motion.css';
 
 :root {

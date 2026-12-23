@@ -5,109 +5,40 @@ import {
   KeyRound,
   Laptop2,
   Monitor,
-  Menu,
   Plus,
   Search,
   Wallet,
   X,
   type LucideIcon,
 } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
-import { Link, NavLink, Outlet, useLocation, useMatch } from 'react-router-dom';
+import { useRef, useState } from 'react';
+import { Link, Outlet, useLocation, useMatch } from 'react-router-dom';
 import { Editors, Freely, Hero, Models } from './showcase';
 import { DownloadOptions, usePlans } from './catalog';
 import { useSession } from './session';
+import { SiteFooter, SiteHeader } from './header';
+import { usePointerDepth } from './motion';
 import { Sky, useReveal } from './sky';
-import { PlanCard, Wordmark, Words } from './ui';
+import { Finale, Statement, Toolkit, Workflow } from './story';
+import { PlanCard, Words } from './ui';
 
-function LandingHeader({ signedIn }: { signedIn: boolean }) {
-  const [open, setOpen] = useState(false);
-  const toggle = useRef<HTMLButtonElement>(null);
-  const location = useLocation();
-  useEffect(() => setOpen(false), [location]);
-  const [scrolled, setScrolled] = useState(false);
-  useEffect(() => {
-    const update = () => setScrolled(scrollY > 16);
-    update();
-    window.addEventListener('scroll', update, { passive: true });
-    return () => window.removeEventListener('scroll', update);
-  }, []);
-  return (
-    <header
-      className="landing-header"
-      data-scrolled={scrolled || open}
-      onBlur={(event) => {
-        if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false);
-      }}
-      onKeyDown={(event) => {
-        if (event.key === 'Escape' && open) {
-          setOpen(false);
-          toggle.current?.focus();
-        }
-      }}
-    >
-      <div className="nav-shell">
-        <Wordmark />
-        <button
-          type="button"
-          className="icon-btn menu-toggle"
-          ref={toggle}
-          aria-controls="product-nav"
-          aria-expanded={open}
-          aria-label={open ? 'Close menu' : 'Open menu'}
-          onClick={() => setOpen(!open)}
-        >
-          {open ? <X size={20} /> : <Menu size={20} />}
-        </button>
-        <nav
-          id="product-nav"
-          className={open ? 'public-nav menu-open' : 'public-nav'}
-          aria-label="Main navigation"
-          onClick={() => setOpen(false)}
-        >
-          <NavLink to="/product">Product</NavLink>
-          <NavLink to="/software">Software</NavLink>
-          <NavLink to="/pricing">Pricing</NavLink>
-          <NavLink to="/download">Download</NavLink>
-          <NavLink to="/support">Support</NavLink>
-        </nav>
-        <div className="nav-actions">
-          <Link className="login-link" to={signedIn ? '/account' : '/login'}>
-            {signedIn ? 'Account' : 'Sign in'}
-          </Link>
-          <Link className="btn btn-primary" to={signedIn ? '/account/billing' : '/register'}>
-            {signedIn ? 'Manage plan' : 'Create account'} <ArrowRight size={15} />
-          </Link>
-        </div>
-      </div>
-    </header>
-  );
-}
 export function PublicLayout() {
   const home = Boolean(useMatch('/'));
   const { credential } = useSession();
   const content = useRef<HTMLElement>(null);
   useReveal(content, useLocation().pathname);
+  usePointerDepth();
   return (
     <div className={home ? 'public-wrap landing' : 'public-wrap'}>
       <Sky />
       <a className="skip-link" href="#main-content">
         Skip to content
       </a>
-      <LandingHeader signedIn={Boolean(credential)} />
+      <SiteHeader signedIn={Boolean(credential)} />
       <main id="main-content" ref={content}>
         <Outlet />
       </main>
-      <footer className="public-footer">
-        <nav aria-label="Resources">
-          <Link to="/announcement">Announcement</Link>
-          <Link to="/#freely">Freely</Link>
-          <Link to="/pricing">Pricing</Link>
-          <Link to="/account/billing">Manage billing</Link>
-          <Link to="/support">Help center</Link>
-        </nav>
-        <small>© Runly</small>
-      </footer>
+      <SiteFooter />
     </div>
   );
 }
@@ -115,9 +46,13 @@ export function Home() {
   return (
     <>
       <Hero />
-      <Models />
+      <Statement />
+      <Workflow />
       <Editors />
+      <Models />
+      <Toolkit />
       <Freely />
+      <Finale />
     </>
   );
 }

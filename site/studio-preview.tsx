@@ -13,7 +13,7 @@ export function StudioPreview({ studio, active }: { studio: Studio; active?: boo
       alt=""
       width="1600"
       height="1000"
-      loading={active === false ? 'lazy' : 'eager'}
+      loading={active === undefined ? 'eager' : 'lazy'}
       decoding="async"
       draggable={false}
     />

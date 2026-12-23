@@ -1,6 +1,5 @@
 /* Runly for Windows, matching the public release page on main. */
 .public-wrap {
-  --nav-height: 66px;
   min-height: 100svh;
   display: flex;
   flex-direction: column;
@@ -15,22 +14,11 @@
   width: min(90%, 1124px);
   margin-inline: auto;
 }
-.public-footer nav,
 .release-buttons,
 .inline-link,
 .release-button {
   display: flex;
   align-items: center;
-}
-.public-footer nav a {
-  color: inherit;
-  transition: color var(--duration-quick);
-  display: flex;
-  align-items: center;
-  min-height: 38px;
-}
-.public-footer nav a:hover {
-  color: var(--accent);
 }
 .inline-link:hover,
 .release-article section a {
@@ -73,23 +61,6 @@
   font-size: clamp(16px, 1.05vw, 20px);
   font-weight: 490;
   letter-spacing: -0.025em;
-}
-.public-footer {
-  text-align: center;
-  padding: 28px 16px 38px;
-  font-size: 14px;
-  font-weight: 510;
-}
-.public-footer nav {
-  justify-content: center;
-  flex-wrap: wrap;
-  gap: 0 24px;
-}
-.public-footer small {
-  display: block;
-  color: var(--muted);
-  margin-top: 10px;
-  font-weight: 400;
 }
 .inline-link {
   gap: 7px;

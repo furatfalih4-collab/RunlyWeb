@@ -1,120 +1,20 @@
 /* The product pages share the same cap height and anchor clearance. */
-.landing-header {
-  position: sticky;
-  top: 0;
-  z-index: 10;
-  flex-shrink: 0;
-  background: color-mix(in srgb, var(--page) 88%, transparent);
-  backdrop-filter: saturate(150%) blur(20px);
-}
 .public-wrap :is(main, section)[id] {
   scroll-margin-top: var(--nav-height);
 }
 .public-wrap {
   --section-space: clamp(112px, 15vw, 232px);
   --hero-radius: clamp(20px, 2.4vw, 36px);
-  --nav-height: 76px;
   --gutter: clamp(20px, 4.5vw, 72px);
   overflow-x: clip;
 }
-.landing .page-shell,
-.nav-shell {
+.landing .page-shell {
   width: min(1216px, 100% - var(--gutter) * 2);
-}
-.landing-header .menu-toggle {
-  display: none;
-}
-.nav-shell {
-  margin-inline: auto;
-  height: var(--nav-height);
-  display: grid;
-  grid-template-columns: 1fr auto 1fr;
-  align-items: center;
-  gap: 22px;
-}
-.nav-shell .wordmark {
-  justify-self: start;
-}
-.public-nav,
-.nav-actions {
-  display: flex;
-  align-items: center;
-  gap: clamp(18px, 2.6vw, 40px);
-}
-.public-nav a,
-.login-link {
-  font-size: 14px;
-  font-weight: 520;
-  letter-spacing: -0.016em;
-  color: #384961;
-  transition: color var(--duration-quick);
-}
-.public-nav a:hover,
-.login-link:hover {
-  color: var(--accent);
-}
-.nav-actions {
-  justify-self: end;
-  gap: 22px;
-}
-.nav-actions .btn {
-  border-radius: 100px;
-  min-height: 38px;
-  padding: 9px 17px;
-}
-@media (max-width: 1000px) {
-  .nav-shell {
-    display: flex;
-    justify-content: space-between;
-    gap: 16px;
-  }
-  .nav-actions {
-    gap: 14px;
-  }
 }
 @media (max-width: 920px) {
   .public-wrap {
     --hero-radius: 20px;
-    --nav-height: 64px;
     --section-space: 88px;
     --gutter: 14px;
-  }
-  .nav-shell {
-    position: relative;
-    gap: 10px;
-    width: calc(100% - 40px);
-  }
-  .nav-actions {
-    margin-left: auto;
-  }
-  .landing-header .menu-toggle {
-    order: 1;
-    display: inline-flex;
-  }
-  .nav-actions > .btn,
-  .public-nav {
-    display: none;
-  }
-  .public-nav.menu-open {
-    position: absolute;
-    top: 100%;
-    left: 0;
-    right: 0;
-    display: grid;
-    gap: 0;
-    justify-content: stretch;
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: 16px;
-    padding: 8px;
-    box-shadow: 0 14px 32px #16274422;
-    animation: enter var(--duration-fast) var(--ease-smooth-out);
-  }
-  .public-nav a {
-    padding: 12px 14px;
-    border-radius: 8px;
-  }
-  .public-nav a:hover {
-    background: var(--surface-hover);
   }
 }

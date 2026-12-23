@@ -3,34 +3,8 @@
  * giving slightly, and only the clouds keep moving. All of it is optional.
  */
 :root {
-  --ease-spring: linear(
-    0,
-    0.009,
-    0.035 2.1%,
-    0.141,
-    0.281 6.7%,
-    0.723 12.9%,
-    0.938 16.7%,
-    1.017,
-    1.077,
-    1.121,
-    1.149 24.3%,
-    1.159,
-    1.163,
-    1.161,
-    1.154 29.9%,
-    1.129 32.8%,
-    1.051 39.6%,
-    1.017 43.1%,
-    0.991,
-    0.977 51%,
-    0.974 53.8%,
-    0.975 57.1%,
-    0.997 69.8%,
-    1.003 76.9%,
-    1.004 83.8%,
-    1
-  );
+  /* A quick settle with no overshoot, so nothing leaves its container. */
+  --ease-spring: cubic-bezier(0.2, 0.9, 0.25, 1);
 }
 @media (prefers-reduced-motion: no-preference) {
   /* Arrivals */
@@ -60,9 +34,6 @@
   .hero-actions {
     animation-delay: 0.42s;
   }
-  .hero-mark {
-    animation: mark-in 1.2s var(--ease-smooth-out) backwards;
-  }
   .preview-frame {
     animation: reveal 1.2s var(--ease-smooth-out) 0.5s backwards;
   }
@@ -86,8 +57,7 @@
   @keyframes reveal {
     from {
       opacity: 0;
-      translate: 0 36px;
-      filter: blur(6px);
+      translate: 0 44px;
     }
   }
   @keyframes mark-in {
@@ -113,7 +83,6 @@
   }
 
   /* Weather */
-  .hero-mark img,
   .sign-mark,
   .model-panels {
     animation: bob 7s ease-in-out infinite alternate;
@@ -129,16 +98,13 @@
       translate: 0 7px;
     }
   }
-  .cloud img,
-  .foreground-clouds span {
+  .cloud img {
     animation: drift 34s ease-in-out infinite alternate;
   }
-  .cloud:nth-child(even) img,
-  .foreground-clouds span:last-child {
+  .cloud:nth-child(even) img {
     animation-duration: 46s;
     animation-direction: alternate-reverse;
   }
-  .public-footer::before,
   .freely-section::before {
     animation: drift-wide 48s ease-in-out infinite alternate;
   }
@@ -161,22 +127,10 @@
 
   /* The window lifts flat and the clouds part as the page scrolls. */
   @supports (animation-timeline: scroll()) {
-    .workspace-art {
-      transform-origin: 50% 100%;
-      animation: window-up linear both;
-      animation-timeline: scroll();
-      animation-range: 0 520px;
-    }
     .cloud {
       animation: part linear both;
       animation-timeline: scroll();
       animation-range: 0 1100px;
-    }
-    .foreground-clouds {
-      animation: part linear both;
-      animation-timeline: scroll();
-      animation-range: 0 900px;
-      --rise: 40px;
     }
     .cloud.far {
       --rise: 160px;
@@ -186,11 +140,6 @@
     }
     .cloud.near {
       --rise: -70px;
-    }
-    @keyframes window-up {
-      from {
-        transform: perspective(1500px) rotateX(13deg) scale(0.95);
-      }
     }
     @keyframes part {
       to {
@@ -211,7 +160,8 @@
       background-color var(--duration-quick) ease,
       color var(--duration-quick) ease,
       box-shadow var(--duration-fast) ease,
-      scale 0.5s var(--ease-spring);
+      translate 0.35s var(--ease-spring),
+      scale 0.35s var(--ease-spring);
   }
   :is(
       .btn,
@@ -220,7 +170,7 @@
       .preview-frame .inline-link,
       .demo-title button
     ):hover:not(:disabled) {
-    scale: 1.03;
+    translate: 0 -2px;
   }
   :is(
       .btn,
@@ -267,7 +217,6 @@
     .project-gallery article:hover img {
       scale: 1.05;
     }
-    .editor-shot:hover .expand-mark,
     .feature-slide > a:hover .expand-mark {
       scale: 1.12;
     }
@@ -291,9 +240,6 @@
   }
   .help-search:focus-within {
     scale: 1.02;
-  }
-  .tab-glider {
-    transition: transform 0.6s var(--ease-spring);
   }
   .feature-slide {
     transition:
@@ -342,25 +288,6 @@
   }
 
   /* One highlight slides between choices instead of blinking from one to the next. */
-  @supports (anchor-name: --a) {
-    .tour-switch button[aria-pressed='true'] {
-      anchor-name: --tour;
-      background: none;
-    }
-    .tour-switch button:hover {
-      background: none;
-    }
-    .tour-switch::before {
-      content: '';
-      position: absolute;
-      z-index: -1;
-      position-anchor: --tour;
-      inset: anchor(top) anchor(right) anchor(bottom) anchor(left);
-      border-radius: 99px;
-      background: var(--button);
-      transition: inset 0.45s var(--ease-smooth-out);
-    }
-  }
 
   /* Account */
   .account-content > *,

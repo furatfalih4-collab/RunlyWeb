@@ -1,14 +1,36 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { ArrowRight, Maximize2, Bot, Blocks, WandSparkles } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { Editors, ModelPreview } from './showcase';
 import { Words } from './ui';
+import { useGlide } from './motion';
 import { StudioDemo } from './studio-demo';
 
 const project = [
   { id: 'runtime', title: 'Portfolio', copy: 'Build a gallery for the collection.' },
   { id: 'afterburn', title: 'Short film', copy: 'Sync each cut to the music.' },
   { id: 'prism', title: 'Cover art', copy: 'Adjust the colors and crop the image.' },
+];
+
+const making = [
+  {
+    title: 'The site started as a chat',
+    copy: 'A prompt asked for a portfolio with the artwork front and center. The page appeared beside the conversation, ready to change.',
+    image: 'runtime-chat-window.webp',
+    alt: 'The Fieldwork portfolio in the live preview beside the chat.',
+  },
+  {
+    title: 'The film is three landscapes long',
+    copy: 'Last Light, City and Stillwater sit on one Afterburn timeline. Each clip runs for six seconds.',
+    image: 'afterburn-window.webp',
+    alt: 'Three landscape clips on the Afterburn timeline.',
+  },
+  {
+    title: 'The cover was finished in Prism',
+    copy: 'Stillwater opened as a layer, with crop, blend and color controls beside the picture.',
+    image: 'prism-window.webp',
+    alt: 'Stillwater open in Prism with layer and blend controls.',
+  },
 ];
 
 export function Product() {
@@ -22,7 +44,7 @@ export function Product() {
       </header>
       <div className="project-gallery">
         {project.map(({ id, title, copy }) => (
-          <article key={id} data-reveal>
+          <article key={id} data-reveal data-tilt>
             <img src={'/studios/' + id + '.webp'} width="1000" height="400" alt="" />
             <div className="project-text">
               <h2>{title}</h2>
@@ -31,6 +53,29 @@ export function Product() {
           </article>
         ))}
       </div>
+      <section className="making" aria-labelledby="making-heading">
+        <h2 id="making-heading" data-reveal>
+          How it <em>came together.</em>
+        </h2>
+        {making.map(({ title, copy, image, alt }) => (
+          <article key={title} data-reveal>
+            <div>
+              <h3>{title}</h3>
+              <p>{copy}</p>
+            </div>
+            <div className="making-view">
+              <img
+                src={'/studios/' + image}
+                width="1600"
+                height="1000"
+                alt={alt}
+                loading="lazy"
+                decoding="async"
+              />
+            </div>
+          </article>
+        ))}
+      </section>
       <div className="next-step">
         <Link to="/software" className="btn btn-primary">
           Explore the software <ArrowRight size={16} />
@@ -95,6 +140,8 @@ function NextStep() {
 export function Software() {
   const [active, choose] = useState(0);
   const step = steps[active];
+  const switcher = useRef<HTMLDivElement>(null);
+  useGlide(switcher, active);
   return (
     <div className="software-page page-shell">
       <header className="panorama">
@@ -103,14 +150,18 @@ export function Software() {
         </h1>
       </header>
       <section data-reveal className="workspace-tour" aria-label="Workspace tour">
-        <div role="group" aria-label="Workspace features" className="tour-switch">
+        <div role="group" ref={switcher} aria-label="Workspace features" className="tour-switch">
+          <span className="glide" aria-hidden />
           {steps.map(({ name }, index) => (
             <button
               type="button"
               key={name}
               aria-pressed={index === active}
               aria-controls="feature-view"
-              onClick={() => choose(index)}
+              onClick={(event) => {
+                choose(index);
+                event.currentTarget.scrollIntoView({ block: 'nearest', inline: 'center' });
+              }}
             >
               {name}
             </button>
@@ -152,7 +203,7 @@ export function Software() {
       </section>
       <section className="tool-list" aria-label="Workspace tools">
         {tools.map(({ name, icon: Icon, copy }) => (
-          <div key={name} data-reveal>
+          <div key={name} data-reveal data-tilt>
             <Icon size={22} />
             <h2>{name}</h2>
             <p>{copy}</p>
