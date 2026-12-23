@@ -32,13 +32,13 @@
 .account-layout .btn-primary {
   background: var(--button);
   border-radius: 100px;
-  color: white;
+  color: var(--on-button);
 }
 .public-wrap .btn-primary:hover:not(:disabled),
 .account-layout .btn-primary:hover:not(:disabled),
 .sign-sheet .signin-action:hover:not(:disabled),
 .release-buttons .release-button:not(.secondary):hover {
-  background: #263e64;
+  background: var(--button-hover);
 }
 .public-wrap .hero {
   text-align: center;
@@ -52,13 +52,13 @@
 .hero h1 {
   font-size: clamp(62px, 7.05vw, 110px);
   margin: 20px auto 0;
-  color: #101c30;
+  color: var(--on-sky);
 }
 .hero-copy p {
   font-size: clamp(17px, 1.45vw, 21px);
   letter-spacing: -0.024em;
   margin: 20px auto 0;
-  color: #354866;
+  color: var(--muted);
   line-height: 1.48;
   text-wrap: balance;
 }
@@ -79,7 +79,7 @@
 }
 .hero-actions .btn-primary {
   box-shadow:
-    0 4px 10px #0d366422,
+    0 4px 10px #00000018,
     inset 0 1px 1px #ffffff33;
 }
 .preview-frame {
@@ -166,14 +166,14 @@
 }
 .freely-section .release-button {
   background: var(--button);
-  color: white;
+  color: var(--on-button);
 }
 .freely-section .release-button:hover:not(:disabled) {
-  background: #233a5e;
+  background: var(--button-hover);
 }
 .freely-section .release-button:disabled {
-  background: #ffffffa6;
-  color: #405578;
+  background: var(--fill-soft);
+  color: var(--muted);
   box-shadow: inset 0 0 0 1px #ffffffbd;
 }
 .extension-action span {
@@ -222,7 +222,7 @@
   border-radius: 99px;
 }
 .account-layout {
-  background: linear-gradient(#e4f1ff, transparent 430px), #f6f9fc;
+  background: var(--account-page);
 }
 .account-content .plan-card:only-child,
 .account-content .account-plans .empty-state {
@@ -236,7 +236,7 @@
   font-size: 22px;
 }
 .member-header .btn {
-  background: #ffffff91;
+  background: var(--surface-glass);
   border-radius: 99px;
 }
 .account-nav a.active {
@@ -252,30 +252,27 @@
   letter-spacing: -0.055em;
 }
 .sign-scene {
-  background: #fbfdff;
+  background: var(--page);
 }
 .sign-nav .wordmark {
-  color: white;
-}
-.sign-nav .wordmark img {
-  filter: invert(1);
+  color: var(--on-sky);
 }
 .sign-nav .brand-dot {
-  color: #cde6ff;
+  color: var(--on-sky);
 }
 .sign-nav > a:last-child:hover {
   color: var(--accent);
 }
 .sign-scene .sign-sky {
   mask-image: none;
-  background: linear-gradient(#3973ba, #77b2fc 55%, #e2f2ff);
+  background: var(--sky-high);
 }
 .sign-sheet .field-stack input {
   background: var(--surface);
   border-color: var(--border);
 }
 .sign-sheet .field-stack input:hover {
-  border-color: #9baec7;
+  border-color: var(--quiet);
 }
 .sign-sheet .field-stack input:focus-visible {
   background: var(--surface);
@@ -308,7 +305,7 @@
 }
 @media (max-width: 840px) {
   .sign-nav > a:last-child:hover {
-    color: white;
+    color: var(--on-sky);
   }
 }
 @media (max-width: 680px) {
@@ -380,7 +377,8 @@
 @media (max-width: 840px) {
   .sign-nav > a:last-child {
     border-radius: 24px;
-    background: #14366385;
+    background: var(--glass);
+    color: var(--on-sky);
     padding: 0 12px;
   }
 }

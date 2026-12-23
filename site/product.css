@@ -1,120 +1,12 @@
 /* Product, workspace tour and distribution use the shared public header and sky. */
-.public-wrap .software-page,
 .public-wrap .download-intro {
   width: min(1120px, 100% - 2 * var(--gutter));
 }
-.public-wrap :is(.software-page, .product-page) .panorama,
 .download-intro .download-copy {
   padding-block: clamp(56px, 7vw, 104px) clamp(42px, 5vw, 72px);
 }
-.public-wrap :is(.software-page, .product-page) .panorama p {
-  max-width: 55ch;
-}
-.product-page h2,
-.software-page h2 {
-  font-weight: 570;
-  letter-spacing: -0.046em;
-}
-.product-page p,
-.software-page p {
-  line-height: 1.56;
-  color: var(--muted);
-  letter-spacing: -0.015em;
-}
-.tool-list {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: clamp(16px, 2.1vw, 32px);
-}
-.tool-list p {
-  font-size: 16px;
-}
-.try-studio {
-  display: grid;
-  grid-template-columns: 1fr 1.65fr;
-  gap: 7%;
-  align-items: center;
-  margin-block: clamp(82px, 10vw, 140px);
-}
-.try-studio h2 {
-  font-size: clamp(36px, 3.7vw, 52px);
-  line-height: 1.06;
-}
-.try-studio p {
-  margin-block: 18px 24px;
-  font-size: 17px;
-  max-width: 38ch;
-}
 .studio-link {
   margin: 18px auto 0;
-}
-.workspace-tour {
-  text-align: center;
-}
-#feature-view > p {
-  min-height: 3.12em;
-  max-width: 56ch;
-  margin: 20px auto 34px;
-  text-wrap: balance;
-  font-size: 17px;
-  animation: enter var(--duration-fast) var(--ease-smooth-out);
-}
-.tool-list {
-  max-width: 930px;
-  margin: 60px auto 0;
-  gap: 40px;
-}
-.tool-list svg {
-  color: var(--accent);
-}
-.tool-list h2 {
-  font-size: 22px;
-  margin-block: 12px 6px;
-}
-.software-page .software-editors {
-  width: 100%;
-  padding-block: clamp(92px, 11vw, 156px) 0;
-}
-.software-page .software-editors h2 {
-  font-size: clamp(27px, 2.4vw, 34px);
-}
-.try-studio {
-  margin-bottom: 40px;
-}
-.try-studio .studio-demo {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 14px;
-  align-items: center;
-  background: linear-gradient(140deg, #e6f2ff, #c2ddfc);
-  padding: clamp(20px, 3.2vw, 48px);
-  border-radius: 24px;
-  position: relative;
-  inset: auto;
-  margin: auto;
-  width: 100%;
-}
-.try-studio :is(.sample-cut, .sample-grade) {
-  position: relative;
-  inset: auto;
-  width: 100%;
-  min-width: 0;
-}
-.try-studio .scene-crop {
-  max-height: none;
-}
-.try-studio .demo-title button {
-  width: 32px;
-  height: 32px;
-}
-.try-studio .demo-time {
-  display: block;
-}
-.try-studio .sample-cut {
-  padding: 12px;
-}
-.try-studio .grade-control input {
-  height: 36px;
 }
 .installer + .installer {
   border-top: 1px solid var(--border);
@@ -142,70 +34,9 @@
 .account-placeholder .btn {
   margin-top: 24px;
 }
-@media (max-width: 960px) {
-  .try-studio {
-    grid-template-columns: 1fr;
-    text-align: center;
-    gap: 24px;
-  }
-  .try-studio p {
-    margin-inline: auto;
-  }
-  .try-studio .studio-demo {
-    max-width: 630px;
-  }
-  .tool-list {
-    gap: 22px;
-  }
-}
 @media (max-width: 760px) {
-  .tool-list {
-    grid-template-columns: 1fr;
-    max-width: 470px;
-    margin-inline: auto;
-  }
   .installer {
     grid-column: 2;
     min-width: 0;
-  }
-  .tool-list {
-    margin-top: 38px;
-    gap: 24px;
-  }
-  .tool-list > div {
-    display: grid;
-    grid-template-columns: auto 1fr;
-    gap: 6px 12px;
-  }
-  .tool-list p {
-    grid-column: 2;
-  }
-  .tool-list h2 {
-    margin: 0;
-    font-size: 20px;
-  }
-  #feature-view > p {
-    font-size: 16px;
-    min-height: 4.68em;
-    margin-bottom: 24px;
-  }
-}
-@media (max-width: 600px) {
-  .try-studio .studio-demo {
-    max-width: 400px;
-    grid-template-columns: 1fr;
-    gap: 12px;
-  }
-  .try-studio .sample-grade {
-    grid-row: 1;
-  }
-  .try-studio .demo-title {
-    font-size: 14px;
-  }
-  .try-studio .clips {
-    height: 44px;
-  }
-  .try-studio .wave {
-    height: 23px;
   }
 }

@@ -124,9 +124,6 @@
   margin-top: 14px;
   font-size: 14px;
 }
-.price-page .faq {
-  margin-block: clamp(48px, 6vw, 96px) 80px;
-}
 .question {
   border-bottom: 1px solid var(--border);
 }
@@ -211,14 +208,10 @@
   margin-bottom: 14px;
 }
 @media (max-width: 700px) {
-  .faq,
-  .price-page .faq {
+  .faq {
     grid-template-columns: 1fr;
     gap: 24px;
     padding-block: 26px;
-  }
-  .price-page .faq {
-    margin-block: 24px;
   }
   .help-list {
     padding-bottom: 16px;

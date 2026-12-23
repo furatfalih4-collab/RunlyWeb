@@ -163,17 +163,6 @@
       translate: 0 3px;
     }
   }
-  @media (hover: hover) {
-    .tool-list > div:hover {
-      background: white;
-    }
-  }
-  .tool-list svg {
-    transition: rotate 0.6s var(--ease-spring);
-  }
-  .tool-list > div:hover svg {
-    rotate: -10deg;
-  }
   .help-search {
     transition: scale 0.5s var(--ease-smooth-out);
   }

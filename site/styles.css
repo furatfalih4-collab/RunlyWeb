@@ -10,6 +10,8 @@
 @import './header.css';
 @import './scenes.css';
 @import './pages.css';
+@import './tour.css';
+@import './pricing.css';
 @import './motion.css';
 
 :root {
@@ -18,24 +20,31 @@
   color: var(--text);
   background: var(--page);
   color-scheme: light;
-  --page: #fff;
-  --surface: #fff;
-  --surface-subtle: #f4f7fb;
-  --surface-hover: #eaf1fa;
-  --text: #101828;
-  --muted: #506079;
-  --border: #dae3ef;
-  --accent: #195bc1;
-  --on-accent: white;
-  --accent-hover: #134592;
-  --accent-subtle: #e8f1ff;
-  --focus: #276ed2;
-  --success: #06755b;
-  --danger: #a72a36;
-  --danger-bg: #fff1f2;
-  --shadow: 0 2px 4px #193b6205, 0 12px 36px -12px #183b621a;
-  --paper-shadow: 0 18px 44px -12px #14376b32, 0 2px 6px #1b365510;
-  --button: #131e31;
+  /* Neutral grays, one blue for links and choices, black for actions. The second value is night. */
+  --page: light-dark(#fff, #000);
+  --surface: light-dark(#fff, #1c1c1e);
+  --surface-glass: light-dark(#fffffff0, #1c1c1ef0);
+  --surface-subtle: light-dark(#f5f5f7, #2c2c2e);
+  --surface-hover: light-dark(#ececf0, #3a3a3c);
+  --tile: light-dark(#f5f5f7, #1c1c1e);
+  --fill-soft: light-dark(#78788029, #7878805c);
+  --text: light-dark(#1d1d1f, #f5f5f7);
+  --muted: light-dark(#5f5f64, #a1a1a6);
+  --quiet: light-dark(#86868b, #8e8e93);
+  --border: light-dark(#d9d9de, #38383a);
+  --accent: light-dark(#0066cc, #3f9eff);
+  --on-accent: light-dark(#fff, #00152e);
+  --accent-hover: light-dark(#0055ab, #6db4ff);
+  --accent-subtle: light-dark(#e8f2ff, #0c2a4d);
+  --focus: light-dark(#0071e3, #3f9eff);
+  --success: light-dark(#06755b, #30d158);
+  --danger: light-dark(#b3261e, #ff6961);
+  --danger-bg: light-dark(#fff1f0, #3a1614);
+  --button: light-dark(#000, #fff);
+  --button-hover: light-dark(#2c2c2e, #dcdce0);
+  --on-button: light-dark(#fff, #000);
+  --shadow: 0 2px 4px #00000005, 0 12px 36px -12px #0000001a;
+  --paper-shadow: 0 18px 44px -12px #0000002e, 0 2px 6px #0000000f;
   --radius-sm: 8px;
   --radius: 18px;
   --duration-fast: 250ms;
@@ -43,6 +52,10 @@
   --mono: 'Geist Mono Variable', monospace;
   --duration-quick: 150ms;
   --ease-smooth-out: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
 }
 
 .wordmark img {
@@ -336,10 +349,10 @@ p {
 }
 
 .plan-card[data-tier='3'] {
-  background: linear-gradient(155deg, #edf5ff, var(--surface) 48%);
+  background: var(--surface);
 }
 .plan-card[data-tier='4'] {
-  background: linear-gradient(155deg, #e5efff, var(--surface) 55%);
+  background: var(--surface);
 }
 .plan-card.selected-plan {
   border-color: var(--accent);
@@ -403,8 +416,8 @@ p {
   border-radius: 50%;
 }
 .plan-card[data-tier='4'] .feature-list svg {
-  color: white;
-  background: #4e7ce7;
+  color: var(--on-accent);
+  background: var(--accent);
 }
 .plan-action {
   width: 100%;

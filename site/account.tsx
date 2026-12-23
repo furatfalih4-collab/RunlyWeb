@@ -38,6 +38,7 @@ import {
   Wordmark,
   Words,
 } from './ui';
+import { ThemeToggle } from './theme';
 
 function safeNext(path: string | null) {
   return path && /^\/account(?:[/?]|$)/.test(path) ? path : '/account';
@@ -231,6 +232,7 @@ export function AccountLayout() {
             </NavLink>
           ))}
         </nav>
+        <ThemeToggle />
         {session.credential ? (
           <button
             className="btn btn-secondary"

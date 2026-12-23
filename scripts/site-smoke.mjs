@@ -124,14 +124,12 @@ try {
   );
   assert.deepEqual(await published.locator('.plan-credit').allTextContents(), [
     'No card required',
-    '$17 in AI usage',
-    '$70 in AI usage',
-    '$108 in AI usage',
+    '17 million credits a month',
+    '70 million credits a month',
+    '108 million credits a month',
   ]);
-  assert.equal(
-    await published.nth(1).locator('.plan-credit').getAttribute('title'),
-    '17,000,000 credits per month',
-  );
+  // Allowances are only ever described in credits.
+  assert(!(await noScript.locator('main').innerText()).includes('AI usage'));
   await noScript.close();
   // The studio and product pages remain useful without client JavaScript.
   for (const width of [390, 1440]) {
@@ -388,11 +386,33 @@ try {
   await tint.press('End');
   assert.equal(await tint.inputValue(), '100');
 
-  await page.getByRole('tab', { name: 'Runtime' }).press('ArrowDown');
-  await page.getByRole('img', { name: /^Runly Afterburn/ }).waitFor();
-  await page.getByRole('tab', { name: 'Prism' }).click();
-  await page.getByRole('img', { name: /^Runly Prism/ }).waitFor();
+  for (const editor of ['Runtime', 'Afterburn', 'Prism'])
+    await page.getByRole('heading', { name: editor, exact: true }).waitFor();
   assert.equal(await page.locator('a[href^="/studios/"]').count(), 0);
+
+  await page.goto(origin + '/product');
+  await page.getByRole('button', { name: 'Finish the cover.' }).click();
+  await page.waitForFunction(
+    () => document.querySelectorAll('.highlight')[2].dataset.active === 'true',
+  );
+  assert.equal(await page.getByRole('button', { name: 'Play highlights' }).count(), 1);
+  const part = page.getByRole('button', { name: 'Live preview' });
+  await part.click();
+  assert.equal(await part.getAttribute('aria-expanded'), 'true');
+  await page.getByText('The real page, running beside the chat.').waitFor();
+
+  // The night theme applies at once, survives a reload and can be turned off.
+  const night = page.getByRole('button', { name: 'Night theme' });
+  const theme = () => page.evaluate(() => document.documentElement.dataset.theme);
+  assert.equal(await theme(), 'light');
+  await night.click();
+  await page.waitForFunction(() => document.documentElement.dataset.theme === 'dark');
+  await page.reload();
+  assert.equal(await theme(), 'dark');
+  assert.equal(await night.getAttribute('aria-pressed'), 'true');
+  await night.click();
+  await page.waitForFunction(() => document.documentElement.dataset.theme === 'light');
+
   await page.goto(origin + '/download');
   await page.getByRole('heading', { name: 'Runly for Windows' }).waitFor();
   assert.equal(await page.locator('#editors').count(), 0);
@@ -425,6 +445,24 @@ try {
       '/account/billing?plan=' + id,
     );
   }
+  // The credit slider sits below the plans and recommends one of them.
+  const slider = page.getByRole('slider', { name: /How many credits/ });
+  for (const [amount, plan] of [
+    ['0', 'Free'],
+    ['17', 'Pro'],
+    ['18', 'Max'],
+    ['108', 'Ultra'],
+  ]) {
+    await slider.fill(amount);
+    await page.locator('.finder-result').getByText(plan, { exact: true }).waitFor();
+  }
+  assert(
+    await page.evaluate(
+      () =>
+        document.querySelector('.plan-finder').getBoundingClientRect().top >
+        document.querySelector('.plans-grid').getBoundingClientRect().bottom,
+    ),
+  );
   failPlans = false;
   await page.reload();
   await page.getByText('AI model access', { exact: true }).waitFor();

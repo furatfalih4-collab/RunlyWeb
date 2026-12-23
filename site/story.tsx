@@ -80,7 +80,7 @@ export function Workflow() {
             </li>
           ))}
         </ol>
-        <div className="workflow-stage" aria-hidden>
+        <div className="workflow-stage cloud-floor" aria-hidden>
           {steps.map((step, i) => (
             <div key={step.image} data-place={i === active ? 'now' : i < active ? 'past' : 'next'}>
               <Shot name={step.image} />
@@ -184,7 +184,7 @@ export function Toolkit() {
 
 export function Finale() {
   return (
-    <section className="finale" aria-labelledby="finale-heading">
+    <section className="finale cloud-floor" aria-labelledby="finale-heading">
       <h2 id="finale-heading" data-reveal>
         Let your ideas run.
       </h2>

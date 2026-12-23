@@ -25,15 +25,14 @@
   transition: color var(--duration-quick);
 }
 .sign-nav > a:last-child:hover {
-  color: white;
+  color: var(--text);
 }
 /* The original landing sky, cropped to the account panel. */
 .sign-sky {
   position: relative;
   overflow: hidden;
   border-radius: 24px;
-  background: linear-gradient(180deg, #3465a3, #5081bf 40%, #9ccafa 71%, #c5e3fa);
-  mask-image: linear-gradient(black 76%, #000d 85%, transparent);
+  background: var(--sky-high);
 }
 .sign-sheet {
   display: grid;
@@ -74,19 +73,19 @@
   font-weight: 400;
   padding: 12px 15px;
   min-height: 50px;
-  background: #171718;
-  border: 1px solid #343436;
+  background: var(--surface);
+  border: 1px solid var(--border);
   border-radius: 12px;
   transition:
     border-color var(--duration-quick),
     background var(--duration-quick);
 }
 .sign-sheet .field-stack input:hover {
-  border-color: #525256;
+  border-color: var(--quiet);
 }
 .sign-sheet .field-stack input:focus-visible {
   border-color: var(--focus);
-  background: #1c1e22;
+  background: var(--surface);
 }
 .sign-sheet .password-control {
   position: relative;
@@ -144,12 +143,12 @@
     font-size: 21px;
   }
   .sign-nav > a:last-child {
-    color: #fff;
+    color: var(--on-sky);
     font-size: 13px;
   }
   .sign-sky {
     border-radius: 18px;
-    background: linear-gradient(#3465a3 10%, #4576b2 33%, #9ccafa 76%, #c5e3fa);
+    background: var(--sky-high);
   }
   .sign-sheet {
     padding: clamp(36px, 5svh, 64px) clamp(12px, 4.5vw, 32px);

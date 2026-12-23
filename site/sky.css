@@ -3,14 +3,16 @@
  * space below it, and the sky again at the foot. Clouds are the only decoration.
  */
 :root {
-  --sky-high: #64a0ec;
-  --sky-mid: #8fc1f4;
-  --sky-low: #c4e2fb;
-  --on-sky: #0b1424;
-  --on-sky-muted: #1f3452;
-  --glass: #ffffffd1;
-  --glass-edge: inset 0 0 0 1px #ffffffa6, inset 0 1px 0 #fff;
-  --lift: 0 1px 2px #1b3f6e14, 0 14px 32px -12px #1b3f6e3d;
+  --sky-top: light-dark(#4a8fe8, #03050d);
+  --sky-high: light-dark(#64a0ec, #060b1b);
+  --sky-mid: light-dark(#8fc1f4, #0d1833);
+  --sky-low: light-dark(#c4e2fb, #1a2947);
+  --on-sky: light-dark(#0a0a0c, #f5f5f7);
+  --on-sky-muted: light-dark(#26262b, #c7c7cf);
+  --glass: light-dark(#ffffffd1, #1c1c1eb8);
+  --glass-edge: inset 0 0 0 1px light-dark(#ffffffa6, #ffffff1f);
+  --lift:
+    0 0 0 1px light-dark(#0000000a, #ffffff14), 0 1px 2px #00000012, 0 18px 36px -18px #0000003d;
 }
 .public-wrap {
   position: relative;
@@ -30,7 +32,7 @@
 /* Second halves of section titles step back instead of changing typeface. */
 .public-wrap h2 em {
   font-style: normal;
-  color: #5d6f8a;
+  color: var(--quiet);
 }
 .public-wrap :is(.panorama, .download-copy, .public-content) h1,
 .hero h1 {
@@ -43,8 +45,7 @@
   color: var(--on-sky-muted);
   font-weight: 460;
 }
-.landing :is(.feature-copy, .editor-heading) h2,
-.public-wrap .try-studio h2 {
+.landing :is(.feature-copy, .editor-heading) h2 {
   font-weight: 620;
   letter-spacing: -0.045em;
 }
@@ -52,8 +53,6 @@
 /* Sky */
 
 /* Navigation floats: clear over the sky, glass once content is under it. */
-.public-wrap {
-}
 
 /* One dark primary, white pills for everything beside it. */
 .public-wrap .btn,
@@ -69,7 +68,7 @@
   align-items: center;
   justify-content: center;
   gap: 8px;
-  background: white;
+  background: var(--surface);
   color: var(--on-sky);
   border: 0;
   box-shadow: var(--lift);
@@ -124,18 +123,13 @@
 .landing .models-section h2 em {
   white-space: nowrap;
 }
-@media (min-width: 920px) {
-  .software-editors .editor-heading {
-    text-align: left;
-  }
-}
 .public-wrap .plan-card {
   border: 0;
   border-radius: 28px;
   box-shadow: var(--lift);
 }
 .public-wrap .plan-card[data-tier] {
-  background: white;
+  background: var(--surface);
 }
 .public-wrap .plan-card[data-tier] .feature-list svg,
 .account-content .plan-card[data-tier] .feature-list svg {
@@ -155,7 +149,7 @@
   padding: clamp(24px, 3.4vw, 44px);
   border: 0;
   border-radius: 28px;
-  background: white;
+  background: var(--surface);
   box-shadow: var(--lift);
 }
 .help-list .question:first-child {
@@ -168,18 +162,7 @@
   border-bottom: 0;
 }
 .question {
-  border-color: #dde7f2;
-}
-.software-page #feature-view > p {
-  color: var(--on-sky-muted);
-}
-.tool-list {
-  gap: 20px;
-}
-.tool-list > div {
-  padding: 26px;
-  border-radius: 24px;
-  background: #f2f7fd;
+  border-color: var(--border);
 }
 
 /* The sky returns at the foot of the page. */
@@ -190,23 +173,25 @@
   color: var(--on-sky-muted);
 }
 .freely-section .release-button:disabled {
-  background: #ffffffc7;
-  color: #2d4465;
+  background: var(--surface-glass);
+  color: var(--muted);
 }
 .freely-section .release-button:disabled span {
   color: inherit;
-  border-color: #2d446540;
+  border-color: var(--border);
 }
 
 /* Account and sign-in share the same daylight. */
 .account-layout {
-  background: linear-gradient(var(--sky-mid), var(--sky-low) 190px, #f3f8fd 460px) #f3f8fd;
+  --account-page: light-dark(#f5f5f7, #000);
+  background: linear-gradient(var(--sky-mid), var(--sky-low) 190px, var(--account-page) 460px)
+    var(--account-page);
 }
 .member-header {
   border: 0;
 }
 .account-layout .member-footer {
-  border-color: #dde7f2;
+  border-color: var(--border);
 }
 .member-header .account-nav {
   gap: 2px;
@@ -218,13 +203,13 @@
   font-weight: 520;
 }
 .member-header .account-nav a:is(.active, :hover) {
-  background: #ffffff85;
+  background: var(--surface-glass);
 }
 .member-header .account-nav a.active::after {
   content: none;
 }
 .member-header .btn {
-  background: white;
+  background: var(--surface);
   border: 0;
   box-shadow: var(--lift);
 }
@@ -235,8 +220,8 @@
   border: 0;
   border-radius: 24px;
   box-shadow:
-    0 1px 2px #1b3f6e0f,
-    0 12px 32px -18px #1b3f6e33;
+    0 1px 2px #0000000b,
+    0 12px 32px -18px #00000025;
 }
 .account-content .plan-card.selected-plan {
   box-shadow: 0 0 0 2px var(--accent);
@@ -246,7 +231,7 @@
 }
 .account-content .plan-card[data-tier],
 .account-content .panel.billing-current {
-  background: white;
+  background: var(--surface);
 }
 .account-content .billing-current::before {
   content: none;
@@ -262,23 +247,10 @@
 .sign-scene .sign-nav :is(.wordmark, .brand-dot) {
   color: var(--on-sky);
 }
-.sign-scene .sign-nav .wordmark img {
-  filter: none;
-}
 .sign-sheet h1 {
   font-size: clamp(38px, 3.7vw, 52px);
   font-weight: 620;
   letter-spacing: -0.045em;
-}
-@media (max-width: 920px) {
-  .public-wrap {
-  }
-}
-@media (max-width: 760px) {
-  .tool-list {
-    max-width: none;
-    gap: 12px;
-  }
 }
 @media (max-width: 680px) {
   .public-wrap {
@@ -301,7 +273,7 @@
 }
 @media (prefers-contrast: more) {
   .public-wrap {
-    --muted: #2c3a50;
+    --muted: var(--text);
     --on-sky-muted: var(--on-sky);
   }
 }
@@ -309,6 +281,7 @@
 /*
  * Clouds. Each file is a render of a lit volume whose base thins to nothing,
  * so banks can overlap each other, the sky and the page without an edge.
+ * They sail on their own: small ones cross the sky, banks roll in place.
  */
 .sky {
   position: absolute;
@@ -316,54 +289,73 @@
   height: var(--horizon);
   z-index: -1;
   overflow: hidden;
+  container-type: inline-size;
   pointer-events: none;
-  background: linear-gradient(#4a8fe8, #7db6f3 34%, #b9dcfa 62%, #eaf5fe 84%, var(--page));
+  background: linear-gradient(
+    var(--sky-top),
+    light-dark(#7db6f3, #0a1228) 34%,
+    light-dark(#b9dcfa, #16223f) 62%,
+    light-dark(#eaf5fe, #0e1526) 84%,
+    var(--page)
+  );
+}
+:root {
+  --cloud-left: url('/landing/cloud-left.webp');
+  --cloud-right: url('/landing/cloud-right.webp');
+  --cloud-puff: url('/landing/cloud-puff.webp');
+  --cloud-deck: url('/landing/cloud-deck.webp');
+}
+:root[data-theme='dark'] {
+  --cloud-left: url('/landing/cloud-left-night.webp');
+  --cloud-right: url('/landing/cloud-right-night.webp');
+  --cloud-puff: url('/landing/cloud-puff-night.webp');
+  --cloud-deck: url('/landing/cloud-deck-night.webp');
 }
 .cloud {
   position: absolute;
-  transform: translate3d(
-    calc(var(--look-x, 0) * var(--depth) * -1),
-    calc(var(--look-y, 0) * var(--depth) * -0.5),
-    0
-  );
-  transition: transform 1.2s var(--ease-smooth-out);
+  background: var(--cloud-puff) center / 100% 100%;
+  aspect-ratio: 913 / 399;
 }
-.cloud img {
-  display: block;
-  width: 100%;
-  max-width: none;
-  height: auto;
+[class*='puff-'] {
+  left: 0;
+  transform: translateX(var(--at));
 }
-.cloud.far {
-  --depth: 12px;
+.puff-1 {
+  --at: 6cqw;
+  top: 17%;
+  width: max(9cqw, 86px);
   opacity: 0.8;
 }
-.cloud.mid {
-  --depth: 26px;
-  opacity: 0.92;
+.puff-2 {
+  --at: 78cqw;
+  top: 11%;
+  width: max(13cqw, 120px);
 }
-.cloud.near {
-  --depth: 50px;
+.puff-3 {
+  --at: 42cqw;
+  top: 7%;
+  width: max(6cqw, 60px);
+  opacity: 0.6;
 }
-.puff-high {
-  left: 8%;
-  top: 17%;
-  width: max(9%, 90px);
-}
-.puff-low {
-  right: 13%;
-  top: 12%;
-  width: max(12%, 110px);
+.puff-4 {
+  --at: -30cqw;
+  top: 27%;
+  width: max(17cqw, 150px);
+  opacity: 0.9;
 }
 .bank-left {
-  left: -10%;
+  background-image: var(--cloud-left);
+  aspect-ratio: 1530 / 990;
+  left: -12%;
   bottom: 4%;
-  width: max(62%, 620px);
+  width: max(64%, 620px);
 }
 .bank-right {
-  right: -9%;
+  background-image: var(--cloud-right);
+  aspect-ratio: 1530 / 990;
+  right: -12%;
   bottom: 7%;
-  width: max(66%, 660px);
+  width: max(68%, 660px);
 }
 .landing .bank-left {
   bottom: 17%;
@@ -378,12 +370,8 @@
   .bank-right {
     right: -260px;
   }
-  .puff-high {
-    left: 2%;
-  }
-  .puff-low {
-    right: 3%;
-    top: 9%;
+  [class*='puff-'] {
+    opacity: 0.55;
   }
   .landing .bank-left {
     bottom: 26%;
@@ -392,23 +380,131 @@
     bottom: 34%;
   }
 }
+
+/* A bank of cloud along the foot of a section. */
+.cloud-floor {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+}
+.cloud-floor::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0 -9%;
+  background: var(--cloud-deck) center bottom -10px / max(100%, 1300px) auto no-repeat;
+}
+
+/* Night: the same clouds under a moon. */
+.stars,
+.moon {
+  position: absolute;
+  opacity: 0;
+}
+.stars {
+  inset: 0;
+  mask-image: linear-gradient(#000 30%, transparent 72%);
+}
+.stars::before,
+.stars::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-image:
+    radial-gradient(1.3px 1.3px at 12% 18%, #fff, transparent),
+    radial-gradient(1px 1px at 28% 62%, #dfe8ff, transparent),
+    radial-gradient(1.6px 1.6px at 44% 30%, #fff, transparent),
+    radial-gradient(1px 1px at 58% 78%, #fff, transparent),
+    radial-gradient(1.2px 1.2px at 71% 12%, #ffe9cf, transparent),
+    radial-gradient(1px 1px at 83% 48%, #fff, transparent),
+    radial-gradient(1.4px 1.4px at 94% 84%, #dfe8ff, transparent),
+    radial-gradient(1px 1px at 5% 88%, #fff, transparent);
+  background-size: 340px 260px;
+}
+.stars::after {
+  background-size: 530px 410px;
+  background-position: 120px 70px;
+}
+.moon {
+  top: 118px;
+  right: 7%;
+  width: clamp(54px, 5.6vw, 84px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 30% 36%, #cfcfd4 0 9%, transparent 10%),
+    radial-gradient(circle at 62% 62%, #d4d4d9 0 13%, transparent 14%),
+    radial-gradient(circle at 58% 24%, #d8d8dc 0 6%, transparent 7%),
+    radial-gradient(circle at 36% 34%, #fbfaf5, #dcdce1 78%);
+  box-shadow:
+    0 0 40px 6px #e6ecff59,
+    0 0 140px 40px #9db4ff2e;
+}
+[data-theme='dark'] :is(.stars, .moon) {
+  opacity: 1;
+}
+[data-theme='dark'] :is(.wordmark, .footer-brand) > img {
+  filter: invert(1);
+}
+@media (max-width: 760px) {
+  .moon {
+    top: 88px;
+    right: 26px;
+    width: 40px;
+  }
+}
 @media (prefers-reduced-motion: no-preference) {
-  .cloud img {
-    animation: drift 40s ease-in-out infinite alternate;
+  [class*='puff-'] {
+    animation: sail 120s linear infinite;
   }
-  .cloud:nth-child(even) img {
-    animation-duration: 56s;
-    animation-direction: alternate-reverse;
+  /* A delay starts each cloud part-way across, so the sky is never empty. */
+  .puff-1 {
+    animation-delay: -28s;
   }
-  @supports (animation-timeline: scroll()) {
-    .public-wrap .cloud {
-      animation: part linear both;
-      animation-timeline: scroll();
-      animation-range: 0 1100px;
-      --rise: 120px;
+  .puff-2 {
+    animation-duration: 90s;
+    animation-delay: -62s;
+  }
+  .puff-3 {
+    animation-duration: 170s;
+    animation-delay: -86s;
+  }
+  .puff-4 {
+    animation-duration: 74s;
+  }
+  @keyframes sail {
+    from {
+      transform: translateX(-30cqw);
     }
-    .public-wrap .cloud.near {
-      --rise: -50px;
+    to {
+      transform: translateX(115cqw);
+    }
+  }
+  .bank-left {
+    animation: roll 26s ease-in-out infinite alternate;
+  }
+  .bank-right {
+    --roll: -9%;
+    animation: roll 32s ease-in-out infinite alternate;
+  }
+  .cloud-floor::before {
+    --roll: 5%;
+    animation: roll 28s ease-in-out infinite alternate;
+  }
+  @keyframes roll {
+    from {
+      transform: translateX(calc(var(--roll, 9%) * -0.6));
+    }
+    to {
+      transform: translateX(var(--roll, 9%)) scale(1.04);
+    }
+  }
+  .stars::after {
+    animation: twinkle 5s ease-in-out infinite alternate;
+  }
+  @keyframes twinkle {
+    to {
+      opacity: 0.25;
     }
   }
 }

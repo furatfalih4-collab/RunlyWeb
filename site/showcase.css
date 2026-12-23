@@ -1,16 +1,3 @@
-@media (min-width: 920px) {
-  .software-editors {
-    display: grid;
-    grid-template-columns: 1fr 1.9fr;
-    gap: 5%;
-    align-items: center;
-    text-align: left;
-  }
-  .software-editors h2 {
-    padding-left: 18px;
-  }
-}
-
 .models-section {
   display: grid;
   grid-template-columns: minmax(0, 1.04fr) minmax(0, 1.6fr);
@@ -81,7 +68,7 @@
   z-index: -1;
   pointer-events: none;
   inset: -22% -12%;
-  background: radial-gradient(ellipse closest-side, #d6e7fb, transparent);
+  background: radial-gradient(ellipse closest-side, light-dark(#e3e9f2, #1d2a40), transparent);
 }
 .model-panels {
   position: absolute;
@@ -96,9 +83,9 @@
   display: block;
   height: auto;
   box-shadow:
-    0 2px 1px #172438,
-    0 5px 1px #0d1729,
-    0 20px 34px -12px #17376b66;
+    0 2px 1px light-dark(#2c2c2e, #3a3a3c),
+    0 5px 1px light-dark(#1d1d1f, #2c2c2e),
+    0 20px 34px -12px #00000049;
   outline: 1px solid #ffffff27;
   outline-offset: -1px;
 }
@@ -206,7 +193,7 @@
   border-left: 1px solid #ffffff45;
   padding-left: 10px;
   font-size: 13px;
-  color: #cad7ed;
+  color: var(--muted);
 }
 .basic-models {
   position: fixed;
@@ -216,7 +203,7 @@
   text-align: left;
   color: var(--text);
   background: var(--surface);
-  border: 1px solid #ffffff24;
+  border: 1px solid var(--border);
   border-radius: 22px;
   box-shadow: 0 30px 100px #0009;
 }
@@ -224,7 +211,7 @@
   animation: enter var(--duration-fast) var(--ease-smooth-out);
 }
 .basic-models::backdrop {
-  background: #06070aa8;
+  background: #00000073;
   backdrop-filter: blur(6px);
 }
 .basic-models > div {
@@ -279,13 +266,6 @@
     width: min(295px, 100%);
   }
 }
-.software-editors {
-  border: none;
-  padding-block: 42px 74px;
-}
-.software-editors h2 {
-  font-size: clamp(25px, 2.2vw, 36px);
-}
 @media (max-width: 860px) {
   .models-section {
     grid-template-columns: 1fr;
@@ -310,7 +290,7 @@
   }
 }
 @media (max-width: 600px) {
-  .models-section .model-scene {
+  :is(.models-section, .model-block, .desktop-float) .model-scene {
     width: min(96%, 414px);
     aspect-ratio: 1 / 1.3;
   }

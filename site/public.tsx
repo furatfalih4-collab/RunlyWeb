@@ -23,7 +23,7 @@ import { SiteFooter, SiteHeader } from './header';
 import { usePointerDepth } from './motion';
 import { Sky, useReveal } from './sky';
 import { Finale, Statement, Toolkit, Workflow } from './story';
-import { number, PlanCard, price, Words } from './ui';
+import { credits, PlanCard, price, Words } from './ui';
 
 export function PublicLayout() {
   const home = Boolean(useMatch('/'));
@@ -100,7 +100,7 @@ export function Announcement() {
 const planQuestions = [
   [
     'How do credits work?',
-    'Each $1 of AI usage equals 1,000,000 credits. Credits work with all models. Chips work with basic models.',
+    'Every message to an AI model uses credits. Longer work and larger models use more. Credits work with all models. Chips work with basic models.',
   ],
   [
     'How do I change or cancel my plan?',
@@ -119,24 +119,97 @@ function Question({ question, answer }: { question: string; answer: string }) {
     </details>
   );
 }
-const budget = (plan: Plan) => plan.monthly_credits / 1_000_000;
-const included = <Check size={19} aria-label="Included" />;
-const rows: Array<[string, (plan: Plan) => ReactNode]> = [
-  ['Monthly price', price],
-  ['AI usage', (plan) => (plan.monthly_credits ? '$' + budget(plan) : 'Earn Chips')],
-  ['Credits', (plan) => (plan.monthly_credits ? number(plan.monthly_credits) : '–')],
-  ['AI models', (plan) => (plan.monthly_credits ? 'All' : 'Basic')],
-  ['Runtime, Afterburn and Prism', () => included],
-  ['Offline editing', () => included],
+const yes = <Check size={19} aria-label="Included" />;
+const no = (
+  <span className="none">
+    <span className="sr-only">Not included</span>
+  </span>
+);
+const paid = (plan: Plan) => (plan.monthly_credits ? yes : no);
+const always = () => yes;
+const comparison: Array<[string, Array<[string, (plan: Plan) => ReactNode]>]> = [
+  [
+    'Plan',
+    [
+      ['Monthly price', price],
+      ['Credits a month', (plan) => (plan.monthly_credits ? credits(plan.monthly_credits) : no)],
+    ],
+  ],
+  [
+    'AI',
+    [
+      ['Claude and ChatGPT models', paid],
+      ['Basic models with Chips', always],
+    ],
+  ],
+  [
+    'Editors',
+    [
+      ['Runtime for code', always],
+      ['Afterburn for video', always],
+      ['Prism for images', always],
+    ],
+  ],
+  [
+    'App',
+    [
+      ['Live preview', always],
+      ['Projects', always],
+      ['Offline editing', always],
+    ],
+  ],
 ];
+
+function PlanFinder({ catalog }: { catalog: Plan[] }) {
+  const most = Math.max(1, ...catalog.map((plan) => plan.monthly_credits / 1_000_000));
+  const [wanted, setWanted] = useState(40);
+  const amount = Math.min(wanted, most);
+  const fit =
+    [...catalog]
+      .sort((a, b) => a.monthly_credits - b.monthly_credits)
+      .find((plan) => plan.monthly_credits >= amount * 1_000_000) ?? catalog[catalog.length - 1];
+  return (
+    <section className="plan-finder" aria-labelledby="finder-heading" data-reveal>
+      <div>
+        <h2 id="finder-heading">Find your fit.</h2>
+        <label htmlFor="usage">How many credits do you want each month?</label>
+        <output htmlFor="usage">{amount ? amount + ' million' : 'None'}</output>
+        <input
+          id="usage"
+          type="range"
+          min={0}
+          max={most}
+          value={amount}
+          aria-valuetext={amount + ' million credits'}
+          style={{ '--fill': (amount / most) * 100 + '%' } as CSSProperties}
+          onChange={(event) => setWanted(event.target.valueAsNumber)}
+        />
+      </div>
+      <div className="finder-result" aria-live="polite">
+        <strong key={fit.id}>{fit.name}</strong>
+        <p>
+          {fit.monthly_credits
+            ? credits(fit.monthly_credits) + ' credits for ' + price(fit) + ' a month.'
+            : 'All three editors, with no monthly bill.'}
+        </p>
+        <Link
+          className="btn btn-primary"
+          to={fit.monthly_credits ? '/account/billing?plan=' + fit.id : '/download'}
+        >
+          {fit.monthly_credits ? 'Continue with ' + fit.name : 'Get the app'}
+        </Link>
+      </div>
+    </section>
+  );
+}
+
 export function Pricing() {
   const { catalog } = usePlans();
   const { account } = useSession();
-  const [usage, setUsage] = useState(40);
-  const most = Math.max(1, ...catalog.map(budget));
-  const fit =
-    [...catalog].sort((a, b) => budget(a) - budget(b)).find((plan) => budget(plan) >= usage) ??
-    catalog[catalog.length - 1];
+  const most = Math.max(1, ...catalog.map((plan) => plan.monthly_credits));
+  const first = catalog
+    .filter((plan) => plan.monthly_credits)
+    .sort((a, b) => a.monthly_credits - b.monthly_credits)[0];
   return (
     <section className="price-page">
       <header className="panorama">
@@ -148,36 +221,18 @@ export function Pricing() {
         </div>
       </header>
       <div className="page-shell">
-        <div className="plan-finder" data-reveal>
-          <label htmlFor="usage">How much AI will you use each month?</label>
-          <output htmlFor="usage">${usage}</output>
-          <input
-            id="usage"
-            type="range"
-            min={0}
-            max={most}
-            value={usage}
-            style={{ '--fill': (usage / most) * 100 + '%' } as CSSProperties}
-            onChange={(event) => setUsage(event.target.valueAsNumber)}
-          />
-          <p aria-live="polite">
-            <strong>{fit.name}</strong>{' '}
-            {fit.monthly_credits
-              ? 'covers it, with $' + budget(fit) + ' in AI usage.'
-              : 'has everything you need to edit by hand.'}
-          </p>
-        </div>
         <div className="plans-grid">
           {catalog.map((plan) => (
             <PlanCard
               key={plan.id}
               plan={plan}
               current={plan.id === account?.plan_id}
-              fit={plan.id === fit.id}
-              share={budget(plan) / most}
+              compareTo={first}
+              share={plan.monthly_credits / most}
             />
           ))}
         </div>
+        <PlanFinder catalog={catalog} />
         <section className="compare" aria-labelledby="compare-heading">
           <h2 id="compare-heading" data-reveal>
             Side by side.
@@ -188,24 +243,29 @@ export function Pricing() {
                 <tr>
                   <td />
                   {catalog.map((plan) => (
-                    <th scope="col" key={plan.id} data-fit={plan.id === fit.id}>
+                    <th scope="col" key={plan.id}>
                       {plan.name}
                     </th>
                   ))}
                 </tr>
               </thead>
-              <tbody>
-                {rows.map(([label, value]) => (
-                  <tr key={label}>
-                    <th scope="row">{label}</th>
-                    {catalog.map((plan) => (
-                      <td key={plan.id} data-fit={plan.id === fit.id}>
-                        {value(plan)}
-                      </td>
-                    ))}
+              {comparison.map(([group, rows]) => (
+                <tbody key={group}>
+                  <tr className="compare-group">
+                    <th scope="rowgroup" colSpan={catalog.length + 1}>
+                      {group}
+                    </th>
                   </tr>
-                ))}
-              </tbody>
+                  {rows.map(([label, value]) => (
+                    <tr key={label}>
+                      <th scope="row">{label}</th>
+                      {catalog.map((plan) => (
+                        <td key={plan.id}>{value(plan)}</td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              ))}
             </table>
           </div>
         </section>

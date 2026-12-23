@@ -1,4 +1,4 @@
-import { useRef, useState, useSyncExternalStore } from 'react';
+import { useRef, useState } from 'react';
 import {
   ArrowRight,
   Download,
@@ -122,54 +122,30 @@ export function ModelPreview() {
   );
 }
 
-const wide = '(min-width: 920px)';
-function watchLayout(onChange: () => void) {
-  const query = window.matchMedia(wide);
-  query.addEventListener('change', onChange);
-  return () => query.removeEventListener('change', onChange);
-}
-export function Editors({ detailed = false }: { detailed?: boolean }) {
-  const vertical = useSyncExternalStore(
-    watchLayout,
-    () => detailed && window.matchMedia(wide).matches,
-    () => false,
-  );
+export function Editors() {
   const [active, select] = useState(0);
   const controls = useRef<HTMLDivElement>(null);
   const editor = editors[active];
   useGlide(controls, active);
   return (
-    <section
-      className={'editors page-shell' + (detailed ? ' software-editors' : '')}
-      id="editors"
-      aria-labelledby="editors-heading"
-    >
+    <section className="editors page-shell" id="editors" aria-labelledby="editors-heading">
       <div className="editor-heading">
         <h2 id="editors-heading" data-reveal>
-          {detailed ? (
-            'Included with Runly'
-          ) : (
-            <>
-              All In One <em>Professional Studio</em>
-            </>
-          )}
+          All In One <em>Professional Studio</em>
         </h2>
-        {!detailed && (
-          <Link className="inline-link studio-link" to="/software">
-            Explore the software <ArrowRight size={16} />
-          </Link>
-        )}
+        <Link className="inline-link studio-link" to="/software">
+          Explore the software <ArrowRight size={16} />
+        </Link>
         <div
           className="editor-tabs"
           data-reveal
           ref={controls}
           role="tablist"
           aria-label="Desktop editors"
-          aria-orientation={vertical ? 'vertical' : 'horizontal'}
           onKeyDown={(event) => {
             const directions: Record<string, number> = {
-              [vertical ? 'ArrowUp' : 'ArrowLeft']: (active + editors.length - 1) % editors.length,
-              [vertical ? 'ArrowDown' : 'ArrowRight']: (active + 1) % editors.length,
+              ArrowLeft: (active + editors.length - 1) % editors.length,
+              ArrowRight: (active + 1) % editors.length,
               Home: 0,
               End: editors.length - 1,
             };
@@ -194,10 +170,7 @@ export function Editors({ detailed = false }: { detailed?: boolean }) {
               onClick={() => select(index)}
             >
               <img width="21" height="21" alt="" src={'/studios/' + item.id + '.svg'} />
-              <span>
-                {item.name}
-                {detailed && <small>{item.description}</small>}
-              </span>
+              <span>{item.name}</span>
             </button>
           ))}
         </div>
@@ -206,15 +179,13 @@ export function Editors({ detailed = false }: { detailed?: boolean }) {
         </p>
       </div>
       <div role="tabpanel" data-reveal aria-labelledby={'tab-' + editor.id} id="editor-view">
-        {!detailed && (
-          <div className="studio-landscape" aria-hidden>
-            {editors.map((item) => (
-              <span key={item.id} data-active={item.id === editor.id}>
-                <Shot name={item.id} sizes="100vw" />
-              </span>
-            ))}
-          </div>
-        )}
+        <div className="studio-landscape" aria-hidden>
+          {editors.map((item) => (
+            <span key={item.id} data-active={item.id === editor.id}>
+              <Shot name={item.id} sizes="100vw" />
+            </span>
+          ))}
+        </div>
         <div className="deck" role="img" aria-label={editor.alt}>
           {editors.map((item, index) => (
             // A window at the back comes forward when clicked. The tabs do the same by keyboard.

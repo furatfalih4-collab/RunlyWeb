@@ -11,7 +11,8 @@ import {
   UsagePage,
 } from './account';
 import { Download, Announcement, Home, Pricing, PublicLayout, Support } from './public';
-import { Product, Software } from './product';
+import { Product } from './product';
+import { Software } from './software';
 import { AccountFrame } from './account-frame';
 import { SessionProvider } from './session';
 

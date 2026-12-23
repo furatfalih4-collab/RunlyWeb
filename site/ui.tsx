@@ -110,19 +110,46 @@ export function price(plan: Plan) {
     minimumFractionDigits: 0,
   }).format(plan.monthly_price_cents / 100);
 }
-// The public plan uses the original USD allowance. Account balances stay in credits.
-const monthlyUsage = new Intl.NumberFormat('en-US', {
-  style: 'currency',
-  currency: 'USD',
-  minimumFractionDigits: 0,
-  maximumFractionDigits: 6,
-});
+/** Large allowances read better in words: 17 million, not 17,000,000. */
+export const credits = (value: number) =>
+  value >= 1_000_000
+    ? Intl.NumberFormat('en-US', { maximumFractionDigits: 1 }).format(value / 1_000_000) +
+      ' million'
+    : number(value);
 
 // Keep the API's benefits while using the same names as the desktop app.
 const benefitLabels: Record<string, string> = {
   'Manual editors': 'All editors',
   'Earn economy credits': 'Earn Chips for basic models',
   'Premium and economy models': 'All AI models',
+};
+
+/** What each published plan adds. Shown on Pricing, where there is room to explain. */
+const planDetails: Record<string, { line: string; intro: string; more: string[] }> = {
+  free: {
+    line: 'Create and edit on your own computer.',
+    intro: 'Includes',
+    more: [
+      'Runtime, Afterburn and Prism',
+      'Live preview for local projects',
+      'Works offline, no account needed',
+    ],
+  },
+  starter: {
+    line: 'AI for steady, everyday work.',
+    intro: 'Everything in Free, plus',
+    more: ['Claude and ChatGPT in one chat', 'Effort control for each task', 'Agents and skills'],
+  },
+  studio: {
+    line: 'More room for bigger projects.',
+    intro: 'Everything in Pro, plus',
+    more: ['Room for longer conversations', 'More work with the largest models'],
+  },
+  pro: {
+    line: 'The most credits Runly offers.',
+    intro: 'Everything in Max, plus',
+    more: ['The largest monthly allowance', 'Room for several projects at once'],
+  },
 };
 
 export function PlanCard({
@@ -132,7 +159,7 @@ export function PlanCard({
   pending,
   disabled,
   onSelect,
-  fit,
+  compareTo,
   share,
 }: {
   plan: Plan;
@@ -141,54 +168,60 @@ export function PlanCard({
   pending?: boolean;
   disabled?: boolean;
   onSelect?: () => void;
-  /** The plan that matches the visitor's estimate. */
-  fit?: boolean;
-  /** This plan's AI usage next to the largest plan, from 0 to 1. */
+  /** The smallest paid plan. Set on Pricing to describe this one next to it. */
+  compareTo?: Plan;
+  /** This plan's credits next to the largest plan, from 0 to 1. */
   share?: number;
 }) {
   const tier = ({ free: 1, starter: 2, studio: 3, pro: 4 } as Record<string, number>)[plan.id] ?? 1;
   const download = plan.id === 'free' && !current;
-  const features = plan.features.filter(
-    (item) => !plan.monthly_credits || item !== 'Monthly AI credits',
-  );
+  const details = share === undefined ? undefined : planDetails[plan.id];
+  const features = plan.features
+    .filter((item) => !plan.monthly_credits || item !== 'Monthly AI credits')
+    .map((item) => benefitLabels[item] ?? item)
+    // "Everything in Pro, plus" already covers what the smaller plan has.
+    .filter(
+      (item) =>
+        !details || !(tier > 2 ? ['All editors', 'All AI models'] : ['All editors']).includes(item),
+    );
+  const times = compareTo?.monthly_credits
+    ? Math.round(plan.monthly_credits / compareTo.monthly_credits)
+    : 0;
   return (
     <article
       data-reveal
       data-tier={tier}
-      data-fit={fit}
       className={`plan-card${selected ? ' selected-plan' : ''}`}
     >
       <div className="plan-head">
         <h3>{plan.name}</h3>
         {selected && !current && <span className="pill">Selected</span>}
+        {details && current && <span className="pill">Your plan</span>}
       </div>
+      {details && <p className="plan-line">{details.line}</p>}
       <div className="price">
         {price(plan)}
         <span>/ month</span>
       </div>
-      <p
-        className="plan-credit"
-        title={
-          plan.monthly_credits ? number(plan.monthly_credits) + ' credits per month' : undefined
-        }
-      >
+      <p className="plan-credit">
         {plan.monthly_credits
-          ? monthlyUsage.format(plan.monthly_credits / 1_000_000) + ' in AI usage'
+          ? credits(plan.monthly_credits) + ' credits a month'
           : plan.id === 'free'
             ? 'No card required'
             : 'No monthly credits'}
       </p>
       {share !== undefined && (
-        <i className="usage-meter" aria-hidden style={{ '--share': share } as CSSProperties} />
+        <>
+          <i className="usage-meter" aria-hidden style={{ '--share': share } as CSSProperties} />
+          <p className="plan-times">
+            {!plan.monthly_credits
+              ? 'Earn Chips instead'
+              : times > 1
+                ? 'About ' + times + ' times the credits of ' + compareTo!.name
+                : 'Renews every month'}
+          </p>
+        </>
       )}
-      <ul className="feature-list">
-        {features.map((feature, i) => (
-          <li key={`${feature}-${i}`}>
-            <Check size={16} aria-hidden />
-            {benefitLabels[feature] ?? feature}
-          </li>
-        ))}
-      </ul>
       {onSelect ? (
         <button
           className="btn btn-primary plan-action"
@@ -211,9 +244,17 @@ export function PlanCard({
           to={download ? '/download' : `/account/billing?plan=${encodeURIComponent(plan.id)}`}
         >
           {current ? 'Manage plan' : download ? 'Download free' : 'Choose ' + plan.name}
-          <ArrowRight size={16} />
         </Link>
       )}
+      {details && <p className="plan-intro">{details.intro}</p>}
+      <ul className="feature-list">
+        {[...features, ...(details?.more ?? [])].map((feature, i) => (
+          <li key={`${feature}-${i}`}>
+            <Check size={16} aria-hidden />
+            {feature}
+          </li>
+        ))}
+      </ul>
     </article>
   );
 }

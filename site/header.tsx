@@ -2,6 +2,7 @@ import { ArrowRight } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, useLocation } from 'react-router-dom';
 import { useGlide } from './motion';
+import { ThemeToggle } from './theme';
 import { Wordmark } from './ui';
 
 const pages = [
@@ -65,7 +66,7 @@ export function SiteHeader({ signedIn }: { signedIn: boolean }) {
           <span />
           <span />
         </button>
-        <div className={open ? 'menu-screen menu-open' : 'menu-screen'}>
+        <div className={open ? 'menu-screen cloud-floor menu-open' : 'menu-screen cloud-floor'}>
           <nav
             id="product-nav"
             ref={nav}
@@ -91,6 +92,7 @@ export function SiteHeader({ signedIn }: { signedIn: boolean }) {
           </div>
         </div>
         <div className="nav-actions">
+          <ThemeToggle />
           <Link className="login-link" to={account}>
             {signedIn ? 'Account' : 'Sign in'}
           </Link>
@@ -127,7 +129,7 @@ const footer = [
 
 export function SiteFooter() {
   return (
-    <footer className="public-footer">
+    <footer className="public-footer cloud-floor">
       <div className="footer-card">
         <div className="footer-brand">
           <img src="/brand/runly-tab.svg" width="44" height="44" alt="" />

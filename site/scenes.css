@@ -10,15 +10,13 @@
 }
 .public-wrap .btn-primary,
 .freely-section .release-button:not(:disabled) {
-  background: linear-gradient(#22324d, #0d1728);
-  box-shadow:
-    inset 0 1px 0 #ffffff38,
-    0 1px 2px #0b14244d,
-    0 12px 24px -12px #0b142499;
+  background: var(--button);
+  color: var(--on-button);
+  box-shadow: 0 10px 22px -14px #00000080;
 }
 .public-wrap .btn-primary:hover:not(:disabled),
 .freely-section .release-button:hover:not(:disabled) {
-  background: linear-gradient(#22324d, #0d1728);
+  background: var(--button);
 }
 .public-wrap .btn::before,
 .public-wrap .release-button::before,
@@ -30,7 +28,7 @@
   border-radius: inherit;
   background: radial-gradient(
     110px circle at var(--light-x, 50%) var(--light-y, 0%),
-    var(--button-light, #a9d2ff99),
+    var(--button-light, light-dark(#0000000f, #ffffff2e)),
     transparent
   );
   opacity: 0;
@@ -40,10 +38,8 @@
   opacity: 1;
 }
 .public-wrap :is(.btn-primary, .release-button:not(.secondary, :disabled)) {
-  --button-light: #4c9bffd9;
+  --button-light: light-dark(#ffffff40, #00000024);
 }
-
-/* Runly's mark, built from layers of cloud. */
 
 /* Hero */
 .hero .preview-frame {
@@ -58,7 +54,7 @@
   position: absolute;
   inset: 4% 2% 12%;
   border-radius: 40px;
-  background: radial-gradient(closest-side, #ffffffd9, transparent);
+  background: radial-gradient(closest-side, light-dark(#ffffffd9, #7f9dff2e), transparent);
   transform: scale(1.25);
 }
 
@@ -120,7 +116,7 @@
   height: auto;
   margin-top: 24px;
   border-radius: 14px;
-  box-shadow: 0 24px 50px -20px #0b1f3d80;
+  box-shadow: 0 24px 50px -20px #0000005c;
 }
 .workflow li + li {
   margin-top: 64px;
@@ -154,9 +150,7 @@
     height: 38vw;
     max-height: 560px;
     border-radius: 36px;
-    background:
-      url('/landing/cloud-deck.webp') center bottom -40px / 170% auto no-repeat,
-      linear-gradient(var(--sky-high), var(--sky-low));
+    background: linear-gradient(var(--sky-high), var(--sky-low));
     perspective: 1500px;
     overflow: clip;
   }
@@ -180,8 +174,8 @@
   margin: 32px auto 0;
   padding: 5px;
   border-radius: 99px;
-  background: #dfebf8;
-  box-shadow: inset 0 1px 3px #1b3f6e26;
+  background: var(--fill-soft);
+  box-shadow: inset 0 1px 3px #0000001b;
 }
 .editor-tabs button {
   display: flex;
@@ -190,7 +184,7 @@
   gap: 9px;
   height: 48px;
   border-radius: 99px;
-  color: #42546f;
+  color: var(--muted);
   font-size: 15px;
   font-weight: 560;
   letter-spacing: -0.02em;
@@ -214,9 +208,6 @@
 }
 #tab-prism > img {
   background: linear-gradient(135deg, #c3a0ff, #6843be);
-}
-.editor-tabs small {
-  display: none;
 }
 #editor-view {
   position: relative;
@@ -251,7 +242,7 @@
   background: #171b23;
   box-shadow:
     0 0 0 1px #ffffff29,
-    0 40px 70px -24px #050c1ab3;
+    0 40px 70px -24px #00000081;
   transition: transform 0.85s cubic-bezier(0.3, 0.75, 0.15, 1);
 }
 /* Windows at the back sit in shade. */
@@ -280,87 +271,8 @@
   transform: translate3d(47%, 0, -420px) rotateY(-42deg);
 }
 /* On the Software page the windows stack behind each other. */
-.software-editors #editor-view {
-  padding: 74px 4px 40px;
-  margin-top: 10px;
-}
-.software-editors .deck [data-place='after'] {
-  transform: translate3d(0, -12%, -170px);
-}
-.software-editors .deck [data-place='before'] {
-  transform: translate3d(0, -26%, -340px);
-}
-.software-editors .deck > span {
-  box-shadow: 0 20px 44px -18px #0b1f3d80;
-}
-@media (min-width: 920px) {
-  .software-editors .editor-tabs {
-    grid-template-columns: 1fr;
-    width: 100%;
-    margin-top: 18px;
-    padding: 0;
-    gap: 6px;
-    background: none;
-    box-shadow: none;
-    --glide-radius: 20px;
-  }
-  .software-editors .editor-tabs button {
-    height: auto;
-    justify-content: flex-start;
-    gap: 14px;
-    padding: 16px 18px;
-    border-radius: 20px;
-    color: var(--on-sky);
-    font-size: 18px;
-    line-height: 1.3;
-    text-align: left;
-  }
-  .software-editors .editor-tabs button > img {
-    width: 40px;
-    height: 40px;
-    padding: 8px;
-    border-radius: 12px;
-  }
-  .software-editors .editor-tabs small {
-    display: block;
-    margin-top: 4px;
-    color: var(--muted);
-    font-size: 14px;
-    font-weight: 420;
-  }
-  .software-editors .editor-caption {
-    display: none;
-  }
-}
 
 /* Software tour */
-.tour-switch {
-  position: relative;
-  isolation: isolate;
-  display: flex;
-  width: fit-content;
-  max-width: 100%;
-  margin: auto;
-  padding: 5px;
-  overflow-x: auto;
-  scrollbar-width: none;
-  border-radius: 99px;
-  background: #ffffff66;
-  box-shadow: inset 0 0 0 1px #ffffff80;
-}
-.tour-switch button {
-  flex: none;
-  min-height: 46px;
-  padding: 0 21px;
-  border-radius: 99px;
-  color: var(--on-sky);
-  font-size: 15px;
-  font-weight: 560;
-  letter-spacing: -0.015em;
-}
-.tour-switch button:focus-visible {
-  outline-offset: -3px;
-}
 
 /* Tilting surfaces */
 [data-tilt] {
@@ -385,7 +297,7 @@
   gap: 28px;
   overflow: hidden;
   border-radius: 32px;
-  background: #eff6fd;
+  background: var(--tile);
   color: var(--on-sky);
 }
 .tile h3 {
@@ -418,8 +330,8 @@
   gap: 10px;
   padding: 24px;
   border-radius: 26px;
-  background: white;
-  box-shadow: 0 40px 70px -30px #0f3a7099;
+  background: var(--surface);
+  box-shadow: 0 40px 70px -30px #0000006e;
   transform: perspective(1100px) rotateY(-16deg) rotateX(9deg) translate(2%, 6%);
   transition: transform 0.9s var(--ease-smooth-out);
 }
@@ -436,7 +348,7 @@
   gap: 14px;
   padding: 9px;
   border-radius: 16px;
-  background: #f1f7fd;
+  background: var(--tile);
   font-size: 17px;
   font-weight: 540;
   letter-spacing: -0.02em;
@@ -448,14 +360,14 @@
   border-radius: 10px;
 }
 .tile-local {
-  background: var(--on-sky);
+  background: light-dark(#1d1d1f, #2c2c2e);
   color: white;
 }
 .tile-local p {
-  color: #c3d2e8;
+  color: #a1a1a6;
 }
 .tile-local > svg {
-  color: var(--sky-mid);
+  color: #64b5ff;
 }
 .command {
   display: grid;
@@ -466,8 +378,8 @@
   width: 100%;
   padding: 16px 18px;
   border-radius: 16px;
-  background: var(--on-sky);
-  color: #d9eaff;
+  background: light-dark(#1d1d1f, #000);
+  color: #e8e8ed;
   font: 500 16px/1.4 var(--mono);
 }
 .command span {
@@ -476,8 +388,8 @@
   gap: 7px;
   padding: 7px 14px 7px 10px;
   border-radius: 99px;
-  background: #d5f3e6;
-  color: #075c46;
+  background: light-dark(#daf5e2, #123d20);
+  color: var(--success);
   font-size: 14px;
   font-weight: 580;
 }
@@ -496,7 +408,7 @@
   position: absolute;
   width: 124px;
   height: 124px;
-  border: 2px solid #74abf0;
+  border: 2px solid var(--accent);
   border-radius: 50%;
   transform: rotateX(62deg) rotateZ(0);
 }
@@ -521,16 +433,16 @@
   display: grid;
   place-items: center;
   border-radius: 16px;
-  background: white;
-  box-shadow: 0 12px 24px -12px #1b3f6e8c;
+  background: light-dark(#fff, #4a4a4f);
+  box-shadow: 0 12px 24px -12px #00000065;
   transform: rotateX(54deg) rotateZ(-32deg) translateZ(-26px);
   transition: transform 0.7s var(--ease-smooth-out);
 }
 .sheets i:nth-child(1) {
-  background: #8fc1f4;
+  background: light-dark(#8fc1f4, #1f4d85);
 }
 .sheets i:nth-child(2) {
-  background: #c4e2fb;
+  background: light-dark(#c4e2fb, #2d3f5c);
   transform: rotateX(54deg) rotateZ(-32deg) translateZ(0);
 }
 .sheets i:nth-child(3) {
@@ -547,8 +459,8 @@
   width: 58px;
   height: 58px;
   border-radius: 16px;
-  background: linear-gradient(140deg, #fff, #c4e2fb);
-  box-shadow: 0 14px 24px -12px #1b3f6e8c;
+  background: light-dark(#e3eefb, #2f4a70);
+  box-shadow: 0 14px 24px -12px #00000065;
   transition: transform 0.7s var(--ease-smooth-out);
 }
 .cubes svg {
@@ -556,8 +468,8 @@
   box-sizing: content-box;
   padding: 18px;
   border-radius: 18px;
-  background: white;
-  box-shadow: 0 16px 28px -12px #1b3f6e99;
+  background: light-dark(#fff, #4a4a4f);
+  box-shadow: 0 16px 28px -12px #0000006e;
 }
 .cubes i:nth-child(1) {
   transform: translate(-74px, -20px) rotate(-14deg);
@@ -587,7 +499,7 @@
   padding: clamp(80px, 9vw, 136px) 20px;
   width: min(1216px, 100% - var(--gutter) * 2);
   border-radius: 40px;
-  background: linear-gradient(var(--sky-low), #edf6fe);
+  background: linear-gradient(var(--sky-low), var(--tile));
 }
 
 /* Product: how Fieldwork was made */
@@ -623,9 +535,6 @@
   }
   .deck [data-place='after'] {
     transform: translate3d(30%, 0, -300px) rotateY(-38deg);
-  }
-  .software-editors #editor-view {
-    padding-top: 44px;
   }
   .landing .freely-section {
     border-radius: 30px;
