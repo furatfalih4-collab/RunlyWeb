@@ -207,9 +207,6 @@
   opacity: 1;
   transform: none;
 }
-.account-layout header > .theme-toggle {
-  margin-left: auto;
-}
 ::view-transition-old(root),
 ::view-transition-new(root) {
   animation: none;

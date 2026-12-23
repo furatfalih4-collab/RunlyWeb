@@ -1,5 +1,6 @@
 import { Moon, Sun } from 'lucide-react';
-import { useSyncExternalStore, type MouseEvent } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore, type MouseEvent } from 'react';
+import { useGlide } from './motion';
 
 type Theme = 'light' | 'dark';
 const key = 'runly-theme';
@@ -36,6 +37,48 @@ function subscribe(listener: () => void) {
     listeners.delete(listener);
     system.removeEventListener('change', follow);
   };
+}
+
+/** Settings offers the full choice, including following the system. */
+export function ThemeChoice() {
+  const theme = useSyncExternalStore<Theme>(subscribe, read, () => 'light');
+  const [auto, setAuto] = useState(false);
+  const track = useRef<HTMLDivElement>(null);
+  useEffect(() => setAuto(!saved()), [theme]);
+  const choice = auto ? 'auto' : theme;
+  useGlide(track, choice);
+  function choose(next: Theme | 'auto') {
+    try {
+      if (next === 'auto') localStorage.removeItem(key);
+      else localStorage.setItem(key, next);
+    } catch {
+      /* The choice still applies to this visit. */
+    }
+    setAuto(next === 'auto');
+    const system = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+    apply(next === 'auto' ? system : next);
+  }
+  return (
+    <div className="segments" role="group" aria-label="Appearance" ref={track}>
+      <span className="glide" aria-hidden />
+      {(
+        [
+          ['light', 'Light'],
+          ['dark', 'Dark'],
+          ['auto', 'Auto'],
+        ] as const
+      ).map(([value, name]) => (
+        <button
+          type="button"
+          key={value}
+          aria-pressed={value === choice}
+          onClick={() => choose(value)}
+        >
+          {name}
+        </button>
+      ))}
+    </div>
+  );
 }
 
 export function ThemeToggle() {

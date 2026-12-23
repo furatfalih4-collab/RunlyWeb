@@ -1,5 +1,4 @@
 @import 'tailwindcss';
-@import './members.css';
 @import './access.css';
 @import './marketing.css';
 @import './showcase.css';
@@ -12,6 +11,7 @@
 @import './pages.css';
 @import './tour.css';
 @import './pricing.css';
+@import './members.css';
 @import './motion.css';
 
 :root {

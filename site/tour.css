@@ -415,6 +415,15 @@ img.app-icon {
 .suite-app > header .app-icon {
   --size: clamp(64px, 6vw, 84px);
 }
+.suite-app > header .capsule {
+  margin-left: auto;
+  padding: 7px 16px;
+  border-radius: 99px;
+  background: var(--accent-subtle);
+  color: var(--accent);
+  font-size: 15px;
+  font-weight: 620;
+}
 .suite-app h2 {
   font-size: clamp(28px, 2.9vw, 40px);
   font-weight: 620;
@@ -429,7 +438,7 @@ img.app-icon {
   background: var(--tile);
   position: relative;
   isolation: isolate;
-  overflow: hidden;
+  overflow: clip;
   padding: clamp(14px, 4.4vw, 64px);
   border-radius: clamp(26px, 3vw, 40px);
 }
@@ -460,6 +469,7 @@ img.app-icon {
   letter-spacing: -0.03em;
 }
 .facts p {
+  text-wrap: pretty;
   margin-top: 4px;
   color: var(--muted);
   font-size: 17px;

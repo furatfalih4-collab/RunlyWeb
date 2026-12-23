@@ -9,6 +9,7 @@
   "scripts": {
     "dev": "concurrently -k -n api,web \"tsx watch server/index.ts\" \"vite --host 127.0.0.1\"",
     "dev:site": "vite --config vite.site.config.ts",
+    "dev:account": "concurrently -k -n account,web \"tsx scripts/site-local-server.ts\" \"vite --config vite.site.config.ts\"",
     "build": "tsc --noEmit && vite build && tsup server/index.ts server/postgres-worker.ts --format esm --platform node --target node24 --out-dir dist/server --external e2b",
     "build:site": "npm run typecheck:site && vite build --config vite.site.config.ts && vite build --config vite.site.config.ts --ssr entry-server.tsx --outDir ../dist/site-render && node scripts/prerender-site.mjs",
     "build:site:bearer-test": "npm run typecheck:site && vite build --mode bearer-test --config vite.site.config.ts && vite build --mode bearer-test --config vite.site.config.ts --ssr entry-server.tsx --outDir ../dist/site-render && node scripts/prerender-site.mjs",

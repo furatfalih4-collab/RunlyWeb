@@ -23,6 +23,7 @@ import { Words } from './ui';
 const editors: Array<{
   id: string;
   name: string;
+  kind: string;
   line: string;
   alt: string;
   facts: Array<[LucideIcon, string, string]>;
@@ -30,6 +31,7 @@ const editors: Array<{
   {
     id: 'runtime',
     name: 'Runtime',
+    kind: 'Code',
     line: 'A code editor for the parts you want to write yourself.',
     alt: 'Runly Runtime showing the Fieldwork project files and the HTML for its landscape gallery.',
     facts: [
@@ -41,6 +43,7 @@ const editors: Array<{
   {
     id: 'afterburn',
     name: 'Afterburn',
+    kind: 'Video',
     line: 'A video editor with a real timeline.',
     alt: 'Runly Afterburn with three landscape clips on the timeline and Last Light in the viewer.',
     facts: [
@@ -52,6 +55,7 @@ const editors: Array<{
   {
     id: 'prism',
     name: 'Prism',
+    kind: 'Image',
     line: 'An image editor for the final look.',
     alt: 'Runly Prism showing Stillwater, a mountain illustration, with layer and blend controls.',
     facts: [
@@ -82,7 +86,7 @@ export function Software() {
         <p>One desktop app for the conversation, the preview and the finishing work.</p>
       </header>
       <section className="suite page-shell" aria-label="Editors">
-        {editors.map(({ id, name, line, alt, facts }) => (
+        {editors.map(({ id, name, kind, line, alt, facts }) => (
           <article key={id} className="suite-app" id={id}>
             <header data-reveal>
               <img
@@ -96,6 +100,7 @@ export function Software() {
                 <h2>{name}</h2>
                 <p>{line}</p>
               </div>
+              <span className="capsule">{kind}</span>
             </header>
             <div className="suite-stage" data-reveal>
               <div className="suite-window">

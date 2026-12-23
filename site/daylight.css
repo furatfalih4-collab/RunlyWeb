@@ -221,36 +221,6 @@
 .plans-grid .plan-action {
   border-radius: 99px;
 }
-.account-layout {
-  background: var(--account-page);
-}
-.account-content .plan-card:only-child,
-.account-content .account-plans .empty-state {
-  grid-column: 1/-1;
-}
-.account-layout .panel,
-.account-layout .plan-card {
-  box-shadow: var(--shadow);
-}
-.member-header .wordmark {
-  font-size: 22px;
-}
-.member-header .btn {
-  background: var(--surface-glass);
-  border-radius: 99px;
-}
-.account-nav a.active {
-  color: var(--accent);
-  font-weight: 570;
-}
-.account-content {
-  padding-top: clamp(36px, 4vw, 64px);
-}
-.account-content h1 {
-  font-size: clamp(32px, 3.3vw, 48px);
-  font-weight: 570;
-  letter-spacing: -0.055em;
-}
 .sign-scene {
   background: var(--page);
 }
@@ -353,9 +323,6 @@
   .public-wrap .panorama,
   .download-copy {
     padding-block: 54px 36px;
-  }
-  .member-header .wordmark {
-    font-size: 18px;
   }
   .help-search input {
     font-size: 15px;

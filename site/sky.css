@@ -132,10 +132,6 @@
   background: var(--surface);
 }
 .public-wrap .plan-card[data-tier] .feature-list svg,
-.account-content .plan-card[data-tier] .feature-list svg {
-  color: var(--accent);
-  background: var(--accent-subtle);
-}
 .help-search {
   border: 0;
   box-shadow: var(--lift);
@@ -181,65 +177,7 @@
   border-color: var(--border);
 }
 
-/* Account and sign-in share the same daylight. */
-.account-layout {
-  --account-page: light-dark(#f5f5f7, #000);
-  background: linear-gradient(var(--sky-mid), var(--sky-low) 190px, var(--account-page) 460px)
-    var(--account-page);
-}
-.member-header {
-  border: 0;
-}
-.account-layout .member-footer {
-  border-color: var(--border);
-}
-.member-header .account-nav {
-  gap: 2px;
-}
-.member-header .account-nav a {
-  color: var(--on-sky);
-  padding: 0 14px;
-  border-radius: 99px;
-  font-weight: 520;
-}
-.member-header .account-nav a:is(.active, :hover) {
-  background: var(--surface-glass);
-}
-.member-header .account-nav a.active::after {
-  content: none;
-}
-.member-header .btn {
-  background: var(--surface);
-  border: 0;
-  box-shadow: var(--lift);
-}
-.account-layout .dash-heading p {
-  color: var(--on-sky-muted);
-}
-.account-content :is(.panel, .plan-card) {
-  border: 0;
-  border-radius: 24px;
-  box-shadow:
-    0 1px 2px #0000000b,
-    0 12px 32px -18px #00000025;
-}
-.account-content .plan-card.selected-plan {
-  box-shadow: 0 0 0 2px var(--accent);
-}
-.account-content .btn {
-  border-radius: 99px;
-}
-.account-content .plan-card[data-tier],
-.account-content .panel.billing-current {
-  background: var(--surface);
-}
-.account-content .billing-current::before {
-  content: none;
-}
-.activity-actions {
-  display: flex;
-  align-items: center;
-}
+/* Sign-in */
 .sign-scene .sign-sky {
   border-radius: 32px;
   background: linear-gradient(var(--sky-high), var(--sky-mid) 55%, var(--sky-low));

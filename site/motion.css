@@ -82,6 +82,82 @@
     }
   }
 
+  /* Editors on the Software page: the icon lands, the word beside it follows, the window stands up. */
+  .suite-app header:not([data-reveal-state='wait']) .app-icon {
+    animation: icon-land 1s var(--ease-smooth-out) calc(var(--reveal-delay, 0s) + 0.1s) backwards;
+  }
+  .suite-app header:not([data-reveal-state='wait']) .capsule {
+    animation: word-slide 0.8s var(--ease-smooth-out) calc(var(--reveal-delay, 0s) + 0.35s)
+      backwards;
+  }
+  @keyframes icon-land {
+    from {
+      opacity: 0;
+      transform: perspective(500px) rotateY(-80deg) scale(0.6);
+    }
+  }
+  @keyframes word-slide {
+    from {
+      opacity: 0;
+      translate: 28px 0;
+    }
+  }
+  /* These follow the scroll itself, so they run backwards on the way up. */
+  @supports (animation-timeline: view()) {
+    .suite-window {
+      transform-origin: 50% 100%;
+      animation: stand-up linear both;
+      animation-timeline: view();
+      animation-range: entry 0% cover 42%;
+    }
+    @keyframes stand-up {
+      from {
+        transform: perspective(1500px) rotateX(24deg) scale(0.9);
+      }
+    }
+    .studio-landscape,
+    .page-end h2 {
+      animation: settle linear both;
+      animation-timeline: view();
+      animation-range: entry 0% cover 45%;
+    }
+    @keyframes settle {
+      from {
+        transform: scale(1.16);
+      }
+    }
+    .page-end h2 {
+      animation-name: grow;
+    }
+    @keyframes grow {
+      from {
+        transform: scale(0.82);
+      }
+    }
+  }
+  .facts svg,
+  .widget > svg,
+  .widget-try > div > svg {
+    transition:
+      transform 0.6s var(--ease-smooth-out),
+      color 0.3s;
+  }
+  :is(.facts li, .widget):hover svg:first-child {
+    transform: translateY(-4px) scale(1.14) rotate(-6deg);
+  }
+  .editor-tabs [aria-selected='true'] > img {
+    animation: pop 0.6s var(--ease-smooth-out);
+  }
+  .editor-caption strong {
+    display: inline-block;
+    animation: word-slide 0.6s var(--ease-smooth-out) backwards;
+  }
+  @keyframes pop {
+    35% {
+      transform: scale(1.24) rotate(-7deg);
+    }
+  }
+
   /* Weather */
   .model-panels {
     animation: bob 7s ease-in-out infinite alternate;

@@ -3,19 +3,23 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'rea
 import {
   ArrowUpRight,
   ArrowRight,
-  CircleUserRound,
+  ChevronRight,
   CreditCard,
   Eye,
   EyeOff,
   Gauge,
+  House,
+  KeyRound,
   Laptop2,
   LogOut,
+  Settings,
   ShieldCheck,
-  Sparkles,
+  SunMoon,
   LoaderCircle,
   Copy,
   Check,
   RefreshCw,
+  type LucideIcon,
 } from 'lucide-react';
 import { Link, NavLink, Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
@@ -26,10 +30,12 @@ import {
   type CreditBalances,
   type Plan,
   type SessionCredential,
+  type UsageEntry,
 } from './api';
 import { useSession } from './session';
 import {
   ActionLink,
+  credits,
   ErrorState,
   number,
   PlanCard,
@@ -38,7 +44,10 @@ import {
   Wordmark,
   Words,
 } from './ui';
-import { ThemeToggle } from './theme';
+import { useGlide } from './motion';
+import { Clouds, Sky } from './sky';
+import { ThemeChoice, ThemeToggle } from './theme';
+import { UsageChart } from './usage-chart';
 
 function safeNext(path: string | null) {
   return path && /^\/account(?:[/?]|$)/.test(path) ? path : '/account';
@@ -166,12 +175,12 @@ export function AuthPage({ register = false }: { register?: boolean }) {
   );
 }
 
-const navItems = [
-  { to: '/account', label: 'Overview' },
-  { to: '/account/billing', label: 'Plans & billing' },
-  { to: '/account/usage', label: 'Usage' },
-  { to: '/account/devices', label: 'Devices' },
-  { to: '/account/settings', label: 'Settings' },
+const navItems: Array<{ to: string; label: string; short?: string; icon: LucideIcon }> = [
+  { to: '/account', label: 'Overview', icon: House },
+  { to: '/account/billing', label: 'Plans & billing', short: 'Plans', icon: CreditCard },
+  { to: '/account/usage', label: 'Usage', icon: Gauge },
+  { to: '/account/devices', label: 'Devices', icon: Laptop2 },
+  { to: '/account/settings', label: 'Settings', icon: Settings },
 ];
 function initials(name: string) {
   return (
@@ -189,9 +198,14 @@ export function AccountLayout() {
   const navigate = useNavigate();
   const [signingOut, setSigningOut] = useState(false);
   const [signOutError, setSignOutError] = useState<string | null>(null);
+  const nav = useRef<HTMLElement>(null);
+  useGlide(nav, location.pathname + (session.account?.role ?? ''), true);
   const visibleNav =
     session.account?.role === 'admin'
-      ? [...navItems, { to: '/account/admin', label: 'Administration' }]
+      ? [
+          ...navItems,
+          { to: '/account/admin', label: 'Administration', short: 'Admin', icon: ShieldCheck },
+        ]
       : navItems;
   if (!session.credential && !session.loading)
     return (
@@ -223,30 +237,47 @@ export function AccountLayout() {
       <a className="skip-link" href="#account-content">
         Skip to content
       </a>
+      <Sky />
       <header className="member-header">
         <Wordmark />
-        <nav className="account-nav" aria-label="Account navigation">
-          {visibleNav.map(({ to, label }) => (
-            <NavLink to={to} key={to} end={to === '/account'}>
-              {label}
+        {session.account && (
+          <div className="member-card">
+            <span className="avatar" aria-hidden>
+              {initials(session.account.name)}
+            </span>
+            <div>
+              <strong>{session.account.name}</strong>
+              <span>{session.account.email}</span>
+            </div>
+          </div>
+        )}
+        <nav className="account-nav" aria-label="Account navigation" ref={nav}>
+          <span className="glide" aria-hidden />
+          {visibleNav.map(({ to, label, short, icon: Icon }) => (
+            <NavLink to={to} key={to} end={to === '/account'} aria-label={label}>
+              <Icon size={20} strokeWidth={1.9} aria-hidden />
+              <span data-short={short ?? label}>{label}</span>
             </NavLink>
           ))}
         </nav>
-        <ThemeToggle />
-        {session.credential ? (
-          <button
-            className="btn btn-secondary"
-            disabled={signingOut}
-            onClick={() => void signOut()}
-          >
-            <LogOut size={16} aria-hidden />
-            Sign out
-          </button>
-        ) : (
-          <Link className="btn btn-secondary" to="/login">
-            Sign in
-          </Link>
-        )}
+        <div className="member-actions">
+          {session.credential ? (
+            <button
+              className="sign-out"
+              disabled={signingOut}
+              onClick={() => void signOut()}
+              aria-label="Sign out"
+            >
+              <LogOut size={18} aria-hidden />
+              <span>Sign out</span>
+            </button>
+          ) : (
+            <Link className="sign-out" to="/login">
+              Sign in
+            </Link>
+          )}
+          <ThemeToggle />
+        </div>
       </header>
       <main className="account-main" id="account-content">
         <div className="account-content" key={location.pathname}>
@@ -292,41 +323,91 @@ function Heading({
     </div>
   );
 }
-function BalanceTiles({ balances }: { balances: CreditBalances }) {
-  const { economy_credits_available: economy, paid_credits_available: paid } = balances;
-  const split = economy !== undefined && paid !== undefined;
+/** Runs a number up to its value when it first appears, and from there to any later one. */
+function Tally({ value }: { value: number }) {
+  const [shown, setShown] = useState(0);
+  const from = useRef(0);
+  useEffect(() => {
+    const start = matchMedia('(prefers-reduced-motion: reduce)').matches ? value : from.current;
+    const began = performance.now();
+    let frame = requestAnimationFrame(function step(now) {
+      const progress = start === value ? 1 : Math.min(1, Math.max(0, now - began) / 1100);
+      from.current = Math.round(start + (value - start) * (1 - (1 - progress) ** 4));
+      setShown(from.current);
+      if (progress < 1) frame = requestAnimationFrame(step);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [value]);
+  return (
+    <>
+      <span aria-hidden>{credits(shown)}</span>
+      <span className="sr-only">{credits(value)}</span>
+    </>
+  );
+}
+
+/** Credits are the headline. Both kinds share one bar so the mix is clear at a glance. */
+function Balance({ balances }: { balances: CreditBalances }) {
+  const { economy_credits_available: chips, paid_credits_available: paid } = balances;
+  const split = chips !== undefined && paid !== undefined;
   return (
     <article className="panel balance-panel">
-      <div className="balance-stats">
-        <div>
-          <h2 className="panel-label">
-            <Sparkles size={17} aria-hidden /> Available credits
-          </h2>
-          <strong>{number(balances.credits_available)}</strong>
+      <h2 className="panel-label">Available credits</h2>
+      <strong className="balance-total" title={number(balances.credits_available)}>
+        <Tally value={balances.credits_available} />
+      </strong>
+      {split && (
+        <div className="balance-track" aria-hidden>
+          {paid > 0 && <span style={{ flexGrow: paid }} />}
+          {chips > 0 && <span className="chips" style={{ flexGrow: chips }} />}
         </div>
-        <div className="reserved">
-          <span>Reserved credits</span>
-          <strong>{number(balances.credits_reserved)}</strong>
-        </div>
-      </div>
-      {split ? (
-        <div className="balance-split">
-          <div className="balance-track" aria-hidden>
-            <span style={{ flexGrow: Math.max(0, paid) }} />
-            <span style={{ flexGrow: Math.max(0, economy) }} />
-          </div>
-          <ul>
-            <li>
-              Paid credits <strong>{number(paid)}</strong>
-            </li>
-            <li>
-              Chips <strong>{number(economy)}</strong>
-            </li>
-          </ul>
-        </div>
-      ) : (
-        <p>Reserved credits are held for pending requests.</p>
       )}
+      <dl>
+        {split && (
+          <>
+            <div>
+              <dt>Plan credits</dt>
+              <dd>{credits(paid)}</dd>
+            </div>
+            <div className="chips">
+              <dt>Chips</dt>
+              <dd>{credits(chips)}</dd>
+            </div>
+          </>
+        )}
+        <div className="held">
+          <dt>Held for running tasks</dt>
+          <dd>{credits(balances.credits_reserved)}</dd>
+        </div>
+      </dl>
+    </article>
+  );
+}
+/** The current plan, drawn as a pass. */
+function PlanPass({
+  planId,
+  plan,
+  children,
+}: {
+  planId: string;
+  plan?: Plan;
+  children: ReactNode;
+}) {
+  return (
+    <article className="panel plan-pass">
+      <div className="pass-sky" aria-hidden>
+        <Clouds />
+      </div>
+      <h2 className="panel-label">Your plan</h2>
+      <strong>{plan?.name || (planId === 'free' ? 'Free' : planId)}</strong>
+      {plan && (
+        <p>
+          {plan.monthly_credits
+            ? credits(plan.monthly_credits) + ' credits a month'
+            : 'Create and edit on your own computer'}
+        </p>
+      )}
+      <div className="pass-action">{children}</div>
     </article>
   );
 }
@@ -353,108 +434,82 @@ export function Overview() {
         </ActionLink>
       </Heading>
       <div className="overview-grid">
-        <BalanceTiles balances={account} />
-        <article className="panel current-panel">
-          <h2 className="panel-label">
-            <CreditCard size={17} aria-hidden /> Subscription
-          </h2>
-          <div className="subscription-name">
-            {plan?.name || (account.plan_id === 'free' ? 'Free' : account.plan_id)}
-          </div>
-          {plan && (
-            <p>
-              {plan.monthly_credits
-                ? number(plan.monthly_credits) + ' credits per month'
-                : 'Local editing'}
-            </p>
-          )}
-          <Link className="text-button" to="/account/billing">
-            Manage plan <ArrowRight size={15} aria-hidden />
+        <Balance balances={account} />
+        <PlanPass planId={account.plan_id} plan={plan}>
+          <Link className="btn" to="/account/billing">
+            Manage plan
           </Link>
-        </article>
+        </PlanPass>
       </div>
-      <section className="panel activity-panel">
-        <div className="panel-heading">
-          <div>
-            <h2>Recent activity</h2>
-          </div>
-          <div className="activity-actions">
-            <button
-              className="icon-btn"
-              title="Refresh balances and activity"
-              aria-label="Refresh balances and activity"
-              disabled={loading || usage.loading}
-              onClick={() => {
-                refresh();
-                usage.retry();
-              }}
-            >
-              <RefreshCw
-                size={15}
-                className={loading || usage.loading ? 'spinner' : ''}
-                aria-hidden
-              />
-            </button>
-            <Link className="text-button" to="/account/usage">
-              View usage <ArrowRight size={15} aria-hidden />
-            </Link>
-          </div>
-        </div>
-        {usage.loading && <Spinner />}
-        {usage.error && <ErrorState message={usage.error} retry={usage.retry} />}
-        {usage.value && <UsageTable entries={usage.value.entries.slice(0, 6)} />}
-      </section>
+      {usage.loading && <Spinner />}
+      {usage.error && <ErrorState message={usage.error} retry={usage.retry} />}
+      {usage.value && (
+        <>
+          <section className="panel">
+            <UsageChart entries={usage.value.entries} />
+          </section>
+          <section className="panel activity-panel">
+            <div className="panel-heading">
+              <h2>Recent activity</h2>
+              <div className="activity-actions">
+                <button
+                  className="icon-btn"
+                  title="Refresh balances and activity"
+                  aria-label="Refresh balances and activity"
+                  disabled={loading}
+                  onClick={() => {
+                    refresh();
+                    usage.retry();
+                  }}
+                >
+                  <RefreshCw size={16} className={loading ? 'spinner' : ''} aria-hidden />
+                </button>
+                <Link className="text-button" to="/account/usage">
+                  See all <ChevronRight size={16} aria-hidden />
+                </Link>
+              </div>
+            </div>
+            <Activity entries={usage.value.entries.slice(0, 5)} />
+          </section>
+        </>
+      )}
     </>
   );
 }
-function UsageTable({
-  entries,
-}: {
-  entries: { id: string; kind: string; amount: number; reference: string; created_at: string }[];
-}) {
+const kindLabel = (kind: string) => {
+  const words = kind.replace(/_/g, ' ');
+  return words.charAt(0).toUpperCase() + words.slice(1);
+};
+function Activity({ entries }: { entries: UsageEntry[] }) {
   if (!entries.length)
     return (
       <div className="empty-state compact">
-        <Gauge size={26} />
+        <Gauge size={26} aria-hidden />
         <h3>No activity yet</h3>
-        <p>No transactions yet.</p>
+        <p>Credits you use or receive show up here.</p>
       </div>
     );
   return (
-    <div className="table-scroll">
-      <table>
-        <thead>
-          <tr>
-            <th>Activity</th>
-            <th>Date</th>
-            <th>Reference</th>
-            <th className="numeric">Credits</th>
-          </tr>
-        </thead>
-        <tbody>
-          {entries.map((row) => (
-            <tr key={row.id}>
-              <td>
-                <span className="activity-kind">
-                  <span className={row.amount > 0 ? 'credit-in' : 'credit-out'} aria-hidden>
-                    <ArrowUpRight size={15} />
-                  </span>
-                  {row.kind.replace(/_/g, ' ')}
-                </span>
-              </td>
-              <td>{normalizeDate(row.created_at)}</td>
-              <td className="reference" title={row.reference}>
-                {row.reference || '—'}
-              </td>
-              <td className={`numeric ${row.amount > 0 ? 'amount-positive' : ''}`}>
-                {row.amount > 0 ? '+' : ''}
-                {number(row.amount)}
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+    <ul className="rows">
+      {entries.map((row) => (
+        <li key={row.id}>
+          <span className={row.amount > 0 ? 'row-icon credit-in' : 'row-icon'} aria-hidden>
+            <ArrowUpRight size={18} />
+          </span>
+          <div>
+            <strong>{kindLabel(row.kind)}</strong>
+            <span title={row.reference}>{row.reference || 'No reference'}</span>
+          </div>
+          <div className="row-end">
+            <strong className={row.amount > 0 ? 'amount-positive' : ''}>
+              {row.amount > 0 ? '+' : ''}
+              {number(row.amount)}
+            </strong>
+            <time dateTime={row.created_at}>{normalizeDate(row.created_at)}</time>
+          </div>
+        </li>
+      ))}
+    </ul>
   );
 }
 export function UsagePage() {
@@ -462,6 +517,9 @@ export function UsagePage() {
   const data = useResource((signal) => api.usage(credential!, signal), [credential]);
   const [filter, setFilter] = useState('all');
   const [search, setSearch] = useState('');
+  const [days, setDays] = useState(14);
+  const ranges = useRef<HTMLDivElement>(null);
+  useGlide(ranges, String(days) + !!data.value);
   const entries = data.value?.entries || [];
   const kinds = [...new Set(entries.map((entry) => entry.kind))];
   const displayed = entries.filter(
@@ -480,7 +538,24 @@ export function UsagePage() {
       {data.error && <ErrorState message={data.error} retry={data.retry} />}
       {data.value && (
         <>
-          <BalanceTiles balances={data.value} />
+          <section className="panel">
+            <UsageChart entries={entries} days={days}>
+              <div className="segments" role="group" aria-label="Time shown" ref={ranges}>
+                <span className="glide" aria-hidden />
+                {[7, 14, 30].map((value) => (
+                  <button
+                    type="button"
+                    key={value}
+                    aria-pressed={value === days}
+                    onClick={() => setDays(value)}
+                  >
+                    {value} days
+                  </button>
+                ))}
+              </div>
+            </UsageChart>
+          </section>
+          <Balance balances={data.value} />
           <section className="panel activity-panel">
             <div className="panel-heading">
               <div>
@@ -512,7 +587,7 @@ export function UsagePage() {
                 <option value="all">All activity</option>
                 {kinds.map((kind) => (
                   <option key={kind} value={kind}>
-                    {kind.replace(/_/g, ' ')}
+                    {kindLabel(kind)}
                   </option>
                 ))}
               </select>
@@ -531,7 +606,7 @@ export function UsagePage() {
                 </button>
               </div>
             ) : (
-              <UsageTable entries={displayed} />
+              <Activity entries={displayed} />
             )}
           </section>
         </>
@@ -577,33 +652,22 @@ export function BillingPage() {
     }
   }
   const current = plans.catalog.find((plan) => plan.id === account?.plan_id);
+  const most = Math.max(1, ...plans.catalog.map((plan) => plan.monthly_credits));
+  const smallest = plans.catalog.find((plan) => plan.monthly_credits > 0);
   return (
     <>
       <Heading title="Plans & billing" />
-      <section className="panel billing-current">
-        <div>
-          <span className="panel-label">
-            <CreditCard size={17} aria-hidden /> Current subscription
-          </span>
-          <h2>{current?.name || account?.plan_id || 'Plan unavailable'}</h2>
-          <p>
-            {current?.monthly_credits
-              ? number(current.monthly_credits) + ' credits per month'
-              : current?.id === 'free'
-                ? 'Local editing'
-                : current?.description}
-          </p>
-        </div>
+      <PlanPass planId={account?.plan_id ?? ''} plan={current}>
         <button
-          className="btn btn-secondary"
+          className="btn"
           disabled={!!pending}
           title="Manage payments, invoices and cancellation"
           onClick={() => void openPortal()}
         >
           {pending === 'portal' && <LoaderCircle size={16} className="spinner" />} Billing portal{' '}
-          <ArrowUpRight size={16} />
+          <ArrowUpRight size={16} aria-hidden />
         </button>
-      </section>
+      </PlanPass>
       {error && <ErrorState message={error} />}
       <div className="section-subheading">
         <h2>Available plans</h2>
@@ -623,6 +687,8 @@ export function BillingPage() {
             pending={pending === plan.id}
             disabled={!!pending || !plans.verified}
             onSelect={() => void choose(plan)}
+            share={plan.monthly_credits / most}
+            compareTo={smallest}
           />
         ))}
       </div>
@@ -657,11 +723,14 @@ export function SettingsPage() {
     <>
       <Heading title="Settings" />
       <section className="panel settings-panel">
-        <div className="panel-heading">
+        <div className="profile">
+          <span className="avatar" aria-hidden>
+            {initials(account?.name ?? '')}
+          </span>
           <div>
-            <h2>Personal information</h2>
+            <h2>{account?.name}</h2>
+            <p>{account?.email}</p>
           </div>
-          <CircleUserRound size={23} />
         </div>
         <form className="field-stack" onSubmit={save}>
           <label>
@@ -694,16 +763,28 @@ export function SettingsPage() {
           {error && <ErrorState message={error} />}
         </form>
       </section>
-      <section className="panel settings-panel">
-        <div className="panel-heading">
-          <div>
-            <h2>Linked devices</h2>
-          </div>
-          <ShieldCheck size={23} />
+      <section className="panel settings-rows" aria-label="Preferences">
+        <div className="setting">
+          <i className="setting-icon" aria-hidden>
+            <SunMoon size={18} />
+          </i>
+          <h2>Appearance</h2>
+          <ThemeChoice />
         </div>
-        <ActionLink to="/account/devices" secondary>
-          Manage devices <ArrowRight size={16} />
-        </ActionLink>
+        <Link className="setting" to="/account/devices">
+          <i className="setting-icon" aria-hidden>
+            <Laptop2 size={18} />
+          </i>
+          <h2>Linked computers</h2>
+          <ChevronRight size={18} aria-hidden />
+        </Link>
+        <Link className="setting" to="/account/billing">
+          <i className="setting-icon" aria-hidden>
+            <CreditCard size={18} />
+          </i>
+          <h2>Plan and payments</h2>
+          <ChevronRight size={18} aria-hidden />
+        </Link>
       </section>
       <PasswordSettings />
     </>
@@ -746,7 +827,7 @@ function PasswordSettings() {
           <h2>Change password</h2>
           <p>Changing your password signs out all existing sessions.</p>
         </div>
-        <ShieldCheck size={23} />
+        <KeyRound size={22} aria-hidden />
       </div>
       <form className="field-stack" onSubmit={submit}>
         <label>
@@ -792,6 +873,19 @@ function PasswordSettings() {
         </div>
       </form>
     </section>
+  );
+}
+function Countdown({ until }: { until: string }) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, []);
+  const left = Math.max(0, Math.round((Date.parse(until) - now) / 1000));
+  return (
+    <span>
+      Expires in {Math.floor(left / 60)}:{String(left % 60).padStart(2, '0')}.
+    </span>
   );
 }
 export function DevicesPage() {
@@ -844,9 +938,9 @@ export function DevicesPage() {
     <>
       <Heading title="Devices" />
       <section className="panel device-link">
-        <div className="device-illustration" aria-hidden>
-          <span />
-        </div>
+        <i className="setting-icon large" aria-hidden>
+          <Laptop2 size={28} strokeWidth={1.7} />
+        </i>
         <div>
           <h2>Link a desktop</h2>
           <p>
@@ -863,7 +957,9 @@ export function DevicesPage() {
             <div>
               <span>One-time desktop code</span>
               <strong>{link.code}</strong>
-              <p>Expires {normalizeDate(link.expires_at)}. Keep this code private.</p>
+              <p>
+                <Countdown until={link.expires_at} /> Keep this code private.
+              </p>
             </div>
             <button
               className="icon-btn"
@@ -897,7 +993,9 @@ export function DevicesPage() {
             <div className="device-list">
               {devices.value.devices.map((device) => (
                 <div className="device-row" key={device.id}>
-                  <Laptop2 size={25} />
+                  <i className="setting-icon" aria-hidden>
+                    <Laptop2 size={18} />
+                  </i>
                   <div>
                     <strong>{device.name}</strong>
                     <span>Last active {normalizeDate(device.last_seen)}</span>
@@ -916,7 +1014,7 @@ export function DevicesPage() {
             <div className="empty-state compact">
               <Laptop2 size={27} />
               <h3>No linked devices</h3>
-              <p>No devices linked.</p>
+              <p>Generate a code above to link your first computer.</p>
             </div>
           ))}
       </section>
@@ -1056,9 +1154,12 @@ function ManageAccount({
   onCancel: () => void;
   onSaved: () => void;
 }) {
-  const editor = useRef<HTMLElement>(null);
+  const editor = useRef<HTMLDialogElement>(null);
   useEffect(() => {
-    editor.current?.focus();
+    const sheet = editor.current;
+    sheet?.showModal();
+    // Closing first hands focus back to the button that opened the sheet.
+    return () => sheet?.close();
   }, []);
   const [limit, setLimit] = useState(user.daily_limit_credits?.toString() ?? '');
   const [disabled, setDisabled] = useState(user.disabled);
@@ -1092,11 +1193,14 @@ function ManageAccount({
     }
   }
   return (
-    <section
-      className="panel settings-panel"
-      tabIndex={-1}
+    <dialog
+      className="account-sheet"
       ref={editor}
       aria-label={`Manage ${user.email}`}
+      onCancel={(event) => {
+        event.preventDefault();
+        if (!pending) onCancel();
+      }}
     >
       <div className="panel-heading">
         <div>
@@ -1147,6 +1251,6 @@ function ManageAccount({
           </button>
         </div>
       </form>
-    </section>
+    </dialog>
   );
 }

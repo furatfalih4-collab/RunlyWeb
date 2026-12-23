@@ -175,9 +175,21 @@ export function Editors() {
         </p>
       </div>
       <div role="tabpanel" data-reveal aria-labelledby={'tab-' + editor.id} id="editor-view">
+        <div className="studio-landscape" aria-hidden>
+          {editors.map((item) => (
+            <span key={item.id} data-active={item.id === editor.id}>
+              <Shot name={item.id} sizes="100vw" />
+            </span>
+          ))}
+        </div>
         <div className="deck" role="img" aria-label={editor.alt}>
           {editors.map((item, index) => (
-            <span key={item.id} data-front={index === active}>
+            // A window at the back comes forward when clicked. The tabs do the same by keyboard.
+            <span
+              key={item.id}
+              data-place={['front', 'after', 'before'][(index - active + 3) % 3]}
+              onClick={() => select(index)}
+            >
               <StudioPreview studio={item.id} active={index === active} />
             </span>
           ))}
