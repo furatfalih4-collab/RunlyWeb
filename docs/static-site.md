@@ -15,7 +15,7 @@ npm run preview:site
 
 `npm run dev:account` starts the site with a stand-in account service on `127.0.0.1:8080`, so the signed-in pages work without RunlyServer. Open `http://127.0.0.1:5173/login` and sign in with `local@runly.test` and `local-account`. Stop RunlyServer first, because both use port 8080.
 
-All of its values are samples from `scripts/local-account.ts`. They live in memory and reset when it stops. Billing is not connected. It is a development script and never part of a build.
+All of its values are samples from `scripts/local-account.ts` and `scripts/local-monitor.ts`. Choosing another plan switches at once. They live in memory and reset when it stops. There are no real payments. It is a development script and never part of a build.
 
 The build renders public HTML for `/`, `/features`, `/announcement`, `/pricing`, `/download`, and `/support`. Account, authentication and legacy navigation aliases have blank client-rendered shells. Plans and releases are fetched live so the site cannot publish fabricated or stale commercial data. No provider credentials are required or used by the site. The server supplies real billing redirects; the client validates Stripe's checkout and billing hostnames.
 

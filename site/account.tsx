@@ -1,5 +1,12 @@
 import { usePlans } from './catalog';
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import {
+  useEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type FormEvent,
+  type ReactNode,
+} from 'react';
 import {
   ArrowUpRight,
   ArrowRight,
@@ -9,6 +16,7 @@ import {
   EyeOff,
   Gauge,
   House,
+  Info,
   KeyRound,
   Laptop2,
   LogOut,
@@ -24,15 +32,15 @@ import {
 import { Link, NavLink, Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
   api,
+  ApiError,
   billingRedirect,
   errorMessage,
-  type AdminAccount,
   type CreditBalances,
   type Plan,
-  type SessionCredential,
   type UsageEntry,
 } from './api';
 import { useSession } from './session';
+import { Heading, initials, normalizeDate } from './account-parts';
 import {
   ActionLink,
   credits,
@@ -44,8 +52,9 @@ import {
   Wordmark,
   Words,
 } from './ui';
+import { Choice, useConfirm } from './controls';
 import { useGlide } from './motion';
-import { Clouds, Sky } from './sky';
+import { Sky } from './sky';
 import { ThemeChoice, ThemeToggle } from './theme';
 import { UsageChart } from './usage-chart';
 
@@ -182,16 +191,6 @@ const navItems: Array<{ to: string; label: string; short?: string; icon: LucideI
   { to: '/account/devices', label: 'Devices', icon: Laptop2 },
   { to: '/account/settings', label: 'Settings', icon: Settings },
 ];
-function initials(name: string) {
-  return (
-    name
-      .trim()
-      .split(/\s+/)
-      .slice(0, 2)
-      .map((item) => item[0]?.toUpperCase())
-      .join('') || 'R'
-  );
-}
 export function AccountLayout() {
   const session = useSession();
   const location = useLocation();
@@ -304,25 +303,6 @@ export function AccountLayout() {
     </div>
   );
 }
-function Heading({
-  title,
-  detail,
-  children,
-}: {
-  title: string;
-  detail?: string;
-  children?: ReactNode;
-}) {
-  return (
-    <div className="dash-heading">
-      <div>
-        <h1>{title}</h1>
-        {detail && <p>{detail}</p>}
-      </div>
-      {children}
-    </div>
-  );
-}
 /** Runs a number up to its value when it first appears, and from there to any later one. */
 function Tally({ value }: { value: number }) {
   const [shown, setShown] = useState(0);
@@ -353,7 +333,7 @@ function Balance({ balances }: { balances: CreditBalances }) {
   return (
     <article className="panel balance-panel">
       <h2 className="panel-label">Available credits</h2>
-      <strong className="balance-total" title={number(balances.credits_available)}>
+      <strong className="balance-total">
         <Tally value={balances.credits_available} />
       </strong>
       {split && (
@@ -383,39 +363,49 @@ function Balance({ balances }: { balances: CreditBalances }) {
     </article>
   );
 }
-/** The current plan, drawn as a pass. */
-function PlanPass({
+/** The current plan and how much of this month's allowance is left. */
+function PlanPanel({
   planId,
   plan,
+  left,
   children,
 }: {
   planId: string;
   plan?: Plan;
+  left?: number;
   children: ReactNode;
 }) {
+  const allowance = plan?.monthly_credits ?? 0;
   return (
-    <article className="panel plan-pass">
-      <div className="pass-sky" aria-hidden>
-        <Clouds />
+    <section className="panel plan-panel" aria-label="Current plan">
+      <div className="plan-now">
+        <h2 className="panel-label">Your plan</h2>
+        <strong>{plan?.name || (planId === 'free' ? 'Free' : planId)}</strong>
       </div>
-      <h2 className="panel-label">Your plan</h2>
-      <strong>{plan?.name || (planId === 'free' ? 'Free' : planId)}</strong>
-      {plan && (
-        <p>
-          {plan.monthly_credits
-            ? credits(plan.monthly_credits) + ' credits a month'
-            : 'Create and edit on your own computer'}
-        </p>
-      )}
-      <div className="pass-action">{children}</div>
-    </article>
+      <div className="plan-left">
+        {allowance > 0 && left !== undefined ? (
+          <>
+            <i
+              className="usage-meter"
+              aria-hidden
+              style={{ '--share': Math.min(1, Math.max(0, left / allowance)) } as CSSProperties}
+            />
+            <p>
+              <b>{credits(left)}</b> plan credits left. {plan?.name} adds {credits(allowance)} a
+              month.
+            </p>
+          </>
+        ) : (
+          <p>
+            {allowance
+              ? credits(allowance) + ' credits a month'
+              : 'Create and edit on your own computer.'}
+          </p>
+        )}
+      </div>
+      {children}
+    </section>
   );
-}
-function normalizeDate(value: string) {
-  const date = new Date(value);
-  return Number.isNaN(date.getTime())
-    ? String(value)
-    : new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeStyle: 'short' }).format(date);
 }
 export function Overview() {
   const { account, credential, refresh, loading } = useSession();
@@ -435,11 +425,11 @@ export function Overview() {
       </Heading>
       <div className="overview-grid">
         <Balance balances={account} />
-        <PlanPass planId={account.plan_id} plan={plan}>
-          <Link className="btn" to="/account/billing">
+        <PlanPanel planId={account.plan_id} plan={plan} left={account.paid_credits_available}>
+          <Link className="btn btn-secondary" to="/account/billing">
             Manage plan
           </Link>
-        </PlanPass>
+        </PlanPanel>
       </div>
       {usage.loading && <Spinner />}
       {usage.error && <ErrorState message={usage.error} retry={usage.retry} />}
@@ -454,7 +444,6 @@ export function Overview() {
               <div className="activity-actions">
                 <button
                   className="icon-btn"
-                  title="Refresh balances and activity"
                   aria-label="Refresh balances and activity"
                   disabled={loading}
                   onClick={() => {
@@ -498,7 +487,7 @@ function Activity({ entries }: { entries: UsageEntry[] }) {
           </span>
           <div>
             <strong>{kindLabel(row.kind)}</strong>
-            <span title={row.reference}>{row.reference || 'No reference'}</span>
+            <span className="wrap">{row.reference || 'No reference'}</span>
           </div>
           <div className="row-end">
             <strong className={row.amount > 0 ? 'amount-positive' : ''}>
@@ -576,21 +565,15 @@ export function UsagePage() {
                 value={search}
                 onChange={(event) => setSearch(event.target.value)}
               />
-              <label className="sr-only" htmlFor="activity-kind">
-                Activity type
-              </label>
-              <select
-                id="activity-kind"
+              <Choice
+                label="Activity type"
                 value={filter}
-                onChange={(event) => setFilter(event.target.value)}
-              >
-                <option value="all">All activity</option>
-                {kinds.map((kind) => (
-                  <option key={kind} value={kind}>
-                    {kindLabel(kind)}
-                  </option>
-                ))}
-              </select>
+                onChange={setFilter}
+                options={[
+                  { value: 'all', label: 'All activity' },
+                  ...kinds.map((kind) => ({ value: kind, label: kindLabel(kind) })),
+                ]}
+              />
             </div>
             {!displayed.length && entries.length ? (
               <div className="empty-state compact">
@@ -615,20 +598,28 @@ export function UsagePage() {
   );
 }
 export function BillingPage() {
-  const { account, credential } = useSession();
+  const { account, credential, update } = useSession();
   const plans = usePlans();
+  const [notice, setNotice] = useState('');
   const [pending, setPending] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const checkoutKeys = useRef(new Map<string, string>());
   const selection = new URLSearchParams(useLocation().search).get('plan');
+  // A server without payments says so. That is information, not a failure.
+  function report(cause: unknown) {
+    if (cause instanceof ApiError && cause.code === 'billing_not_connected')
+      setNotice(cause.message);
+    else setError(errorMessage(cause));
+  }
   async function openPortal() {
     if (!credential || pending) return;
     setPending('portal');
     setError(null);
+    setNotice('');
     try {
       billingRedirect((await api.portal(credential)).url);
     } catch (e) {
-      setError(errorMessage(e));
+      report(e);
     } finally {
       setPending(null);
     }
@@ -641,12 +632,18 @@ export function BillingPage() {
     }
     setPending(plan.id);
     setError(null);
+    setNotice('');
     const key = checkoutKeys.current.get(plan.id) ?? crypto.randomUUID();
     checkoutKeys.current.set(plan.id, key);
     try {
-      billingRedirect((await api.checkout(credential, plan.id, key)).url);
+      const result = await api.checkout(credential, plan.id, key);
+      if ('account' in result) {
+        checkoutKeys.current.delete(plan.id);
+        update(result.account);
+        setNotice(`You’re on ${plan.name} now.`);
+      } else billingRedirect(result.url);
     } catch (e) {
-      setError(errorMessage(e));
+      report(e);
     } finally {
       setPending(null);
     }
@@ -657,18 +654,26 @@ export function BillingPage() {
   return (
     <>
       <Heading title="Plans & billing" />
-      <PlanPass planId={account?.plan_id ?? ''} plan={current}>
+      <PlanPanel
+        planId={account?.plan_id ?? ''}
+        plan={current}
+        left={account?.paid_credits_available}
+      >
         <button
-          className="btn"
+          className="btn btn-secondary"
           disabled={!!pending}
-          title="Manage payments, invoices and cancellation"
           onClick={() => void openPortal()}
         >
           {pending === 'portal' && <LoaderCircle size={16} className="spinner" />} Billing portal{' '}
           <ArrowUpRight size={16} aria-hidden />
         </button>
-      </PlanPass>
+      </PlanPanel>
       {error && <ErrorState message={error} />}
+      {notice && (
+        <p className="account-notice" role="status">
+          <Info size={20} aria-hidden /> {notice}
+        </p>
+      )}
       <div className="section-subheading">
         <h2>Available plans</h2>
         {!plans.verified && !plans.loading && (
@@ -889,6 +894,7 @@ function Countdown({ until }: { until: string }) {
   );
 }
 export function DevicesPage() {
+  const [ask, confirming] = useConfirm();
   const { credential } = useSession();
   const devices = useResource((signal) => api.devices(credential!, signal), [credential]);
   const [link, setLink] = useState<{ code: string; expires_at: string } | null>(null);
@@ -922,7 +928,13 @@ export function DevicesPage() {
     }
   }
   async function revoke(id: string, name: string) {
-    if (!credential || pending || !window.confirm(`Sign out ${name} from Runly?`)) return;
+    if (!credential || pending) return;
+    const sure = await ask({
+      title: `Sign out ${name}?`,
+      text: 'Runly on that computer needs a new code to link again.',
+      action: 'Sign out device',
+    });
+    if (!sure) return;
     setPending(id);
     setError(null);
     try {
@@ -937,6 +949,7 @@ export function DevicesPage() {
   return (
     <>
       <Heading title="Devices" />
+      {confirming}
       <section className="panel device-link">
         <i className="setting-icon large" aria-hidden>
           <Laptop2 size={28} strokeWidth={1.7} />
@@ -1019,238 +1032,5 @@ export function DevicesPage() {
           ))}
       </section>
     </>
-  );
-}
-
-export function AdministrationPage() {
-  const { account } = useSession();
-  if (account?.role !== 'admin')
-    return <ErrorState message="This account does not have administrative access." />;
-  return <AdminAccounts />;
-}
-
-function AdminAccounts() {
-  const { credential, account } = useSession();
-  const accounts = useResource((signal) => api.adminAccounts(credential!, signal), [credential]);
-  const [search, setSearch] = useState('');
-  const [selected, setSelected] = useState<AdminAccount | null>(null);
-  const plans = usePlans();
-  const filtered =
-    accounts.value?.accounts.filter((user) =>
-      `${user.name} ${user.email}`.toLowerCase().includes(search.toLowerCase()),
-    ) ?? [];
-  return (
-    <>
-      <Heading title="Administration">
-        <button className="btn btn-secondary" onClick={accounts.retry} disabled={accounts.loading}>
-          <RefreshCw size={15} /> Refresh
-        </button>
-      </Heading>
-      {accounts.loading && <Spinner />}
-      {accounts.error && <ErrorState message={accounts.error} retry={accounts.retry} />}
-      {accounts.value && (
-        <section className="panel account-directory">
-          <div className="panel-heading">
-            <div>
-              <h2>Accounts</h2>
-              <p aria-live="polite">
-                {number(filtered.length)} of {number(accounts.value.accounts.length)} recent
-                accounts
-              </p>
-            </div>
-          </div>
-          <div className="table-filters">
-            <label className="sr-only" htmlFor="admin-search">
-              Search accounts
-            </label>
-            <input
-              id="admin-search"
-              type="search"
-              placeholder="Search by name or email"
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-            />
-          </div>
-          {filtered.length ? (
-            <div className="table-scroll">
-              <table>
-                <thead>
-                  <tr>
-                    <th>Account</th>
-                    <th>Plan</th>
-                    <th>Status</th>
-                    <th className="numeric">Available</th>
-                    <th>Actions</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {filtered.map((user) => (
-                    <tr key={user.id}>
-                      <td>
-                        <div className="member-identity">
-                          <span className="avatar" aria-hidden>
-                            {initials(user.name)}
-                          </span>
-                          <div>
-                            <strong>{user.name}</strong>
-                            <div className="muted">{user.email}</div>
-                          </div>
-                        </div>
-                      </td>
-                      <td>
-                        {plans.catalog.find((plan) => plan.id === user.plan_id)?.name ??
-                          user.plan_id}
-                      </td>
-                      <td>
-                        <span
-                          className={user.disabled ? 'member-status suspended' : 'member-status'}
-                        >
-                          {user.disabled ? 'Suspended' : 'Active'}
-                        </span>
-                      </td>
-                      <td className="numeric">{number(user.credits_available)}</td>
-                      <td>
-                        <button className="text-button" onClick={() => setSelected(user)}>
-                          Manage<span className="sr-only"> {user.email}</span>
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          ) : (
-            <div className="empty-state compact">No matching accounts.</div>
-          )}
-        </section>
-      )}
-      {selected && (
-        <ManageAccount
-          key={selected.id}
-          user={selected}
-          ownAccount={selected.id === account?.id}
-          credential={credential!}
-          onCancel={() => setSelected(null)}
-          onSaved={() => {
-            setSelected(null);
-            accounts.retry();
-          }}
-        />
-      )}
-    </>
-  );
-}
-
-function ManageAccount({
-  user,
-  ownAccount,
-  credential,
-  onCancel,
-  onSaved,
-}: {
-  user: AdminAccount;
-  ownAccount: boolean;
-  credential: SessionCredential;
-  onCancel: () => void;
-  onSaved: () => void;
-}) {
-  const editor = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    const sheet = editor.current;
-    sheet?.showModal();
-    // Closing first hands focus back to the button that opened the sheet.
-    return () => sheet?.close();
-  }, []);
-  const [limit, setLimit] = useState(user.daily_limit_credits?.toString() ?? '');
-  const [disabled, setDisabled] = useState(user.disabled);
-  const [revokeSessions, setRevokeSessions] = useState(false);
-  const [pending, setPending] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const amount = limit === '' ? null : Number(limit);
-    if (amount !== null && (!Number.isSafeInteger(amount) || amount < 0)) {
-      setError('Enter a non-negative whole number of credits.');
-      return;
-    }
-    const updates: Parameters<typeof api.adminUpdateAccount>[2] = {};
-    if (amount !== user.daily_limit_credits) updates.daily_limit_credits = amount;
-    if (disabled !== user.disabled) updates.disabled = disabled;
-    if (revokeSessions) updates.revoke_sessions = true;
-    if (!Object.keys(updates).length) {
-      onCancel();
-      return;
-    }
-    setPending(true);
-    setError(null);
-    try {
-      await api.adminUpdateAccount(credential, user.id, updates);
-      onSaved();
-    } catch (cause) {
-      setError(errorMessage(cause));
-    } finally {
-      setPending(false);
-    }
-  }
-  return (
-    <dialog
-      className="account-sheet"
-      ref={editor}
-      aria-label={`Manage ${user.email}`}
-      onCancel={(event) => {
-        event.preventDefault();
-        if (!pending) onCancel();
-      }}
-    >
-      <div className="panel-heading">
-        <div>
-          <h2>{user.name}</h2>
-          <p>
-            {user.email} · {user.role}
-          </p>
-        </div>
-      </div>
-      <form className="field-stack" onSubmit={submit}>
-        <label>
-          Daily spending limit (credits)
-          <input
-            type="number"
-            min="0"
-            step="1"
-            value={limit}
-            onChange={(event) => setLimit(event.target.value)}
-            placeholder="No daily limit"
-          />
-          <small className="muted">Leave blank to clear the custom limit.</small>
-        </label>
-        <label className="checkbox-field">
-          <input
-            type="checkbox"
-            disabled={ownAccount}
-            checked={disabled}
-            onChange={(event) => setDisabled(event.target.checked)}
-          />{' '}
-          Suspend account
-        </label>
-        <label className="checkbox-field">
-          <input
-            type="checkbox"
-            disabled={ownAccount}
-            checked={revokeSessions}
-            onChange={(event) => setRevokeSessions(event.target.checked)}
-          />{' '}
-          Revoke all sessions
-        </label>
-        {error && <ErrorState message={error} />}
-        <div className="form-actions">
-          <button className="btn btn-primary" disabled={pending}>
-            Save account changes
-          </button>
-          <button type="button" className="btn btn-secondary" onClick={onCancel} disabled={pending}>
-            Cancel
-          </button>
-        </div>
-      </form>
-    </dialog>
   );
 }

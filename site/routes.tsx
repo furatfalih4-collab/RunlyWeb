@@ -2,7 +2,6 @@ import { useEffect } from 'react';
 import { Link, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import {
   AccountLayout,
-  AdministrationPage,
   AuthPage,
   BillingPage,
   DevicesPage,
@@ -10,6 +9,7 @@ import {
   SettingsPage,
   UsagePage,
 } from './account';
+import { AdministrationPage } from './admin';
 import { Download, Announcement, Home, Pricing, PublicLayout, Support } from './public';
 import { Product } from './product';
 import { Software } from './software';

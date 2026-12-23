@@ -31,6 +31,20 @@ test('daily use counts spending, returns refunds and ignores grants', () => {
   );
 });
 
+test('sample chats open only with a reason, and every opening is logged', () => {
+  const { handle } = localAccount();
+  const call = (method: string, path: string, body = {}) =>
+    handle({ method, path: '/v1/admin/' + path, body, signedIn: true });
+  assert.equal(call('POST', 'chats/chat-4/open').status, 400);
+  assert.deepEqual(call('GET', 'audit').body, { entries: [] });
+  assert.equal(call('POST', 'chats/chat-4/open', { reason: 'Support request' }).status, 200);
+  const { entries } = call('GET', 'audit').body as { entries: Array<{ reason: string }> };
+  assert.deepEqual(
+    entries.map((entry) => entry.reason),
+    ['Support request'],
+  );
+});
+
 test('the local account needs its own sign-in', () => {
   const { handle } = localAccount();
   const usage = { method: 'GET', path: '/v1/usage' };

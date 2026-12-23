@@ -34,7 +34,6 @@ export function SiteHeader({ signedIn }: { signedIn: boolean }) {
     wide.addEventListener('change', close);
     return () => wide.removeEventListener('change', close);
   }, []);
-  const account = signedIn ? '/account' : '/login';
   return (
     <header
       className="landing-header"
@@ -83,22 +82,32 @@ export function SiteHeader({ signedIn }: { signedIn: boolean }) {
             ))}
           </nav>
           <div className="menu-foot">
-            <Link className="btn btn-primary" to={signedIn ? '/account/billing' : '/register'}>
-              {signedIn ? 'Manage plan' : 'Create account'}
+            <Link className="btn btn-primary" to={signedIn ? '/account' : '/register'}>
+              {signedIn ? 'Account' : 'Create account'}
             </Link>
-            <Link className="btn btn-secondary" to={account}>
-              {signedIn ? 'Account' : 'Sign in'}
-            </Link>
+            {!signedIn && (
+              <Link className="btn btn-secondary" to="/login">
+                Sign in
+              </Link>
+            )}
           </div>
         </div>
         <div className="nav-actions">
           <ThemeToggle />
-          <Link className="login-link" to={account}>
-            {signedIn ? 'Account' : 'Sign in'}
-          </Link>
-          <Link className="btn btn-primary" to={signedIn ? '/account/billing' : '/register'}>
-            {signedIn ? 'Manage plan' : 'Create account'} <ArrowRight size={15} />
-          </Link>
+          {signedIn ? (
+            <Link className="btn btn-primary account-link" to="/account">
+              Account <ArrowRight size={15} />
+            </Link>
+          ) : (
+            <>
+              <Link className="login-link" to="/login">
+                Sign in
+              </Link>
+              <Link className="btn btn-primary" to="/register">
+                Create account <ArrowRight size={15} />
+              </Link>
+            </>
+          )}
         </div>
       </div>
     </header>

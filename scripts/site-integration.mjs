@@ -96,8 +96,8 @@ try {
   assert.equal(linked.user.id, account.id);
   await page.reload();
   await page.getByText('WebQA desktop', { exact: true }).waitFor();
-  page.once('dialog', (dialog) => dialog.accept());
   await page.getByRole('button', { name: 'Revoke' }).click();
+  await page.getByRole('button', { name: 'Sign out device' }).click();
   await page.getByText('No linked devices').waitFor();
   assert.equal(
     (

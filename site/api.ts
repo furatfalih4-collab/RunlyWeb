@@ -42,6 +42,66 @@ export type AdminAccount = User &
     daily_limit_credits: number | null;
   };
 
+export type AiModel = {
+  id: string;
+  name: string;
+  requests: number;
+  credits: number;
+  errors: number;
+  median_ms: number;
+  paused: boolean;
+};
+type Person = Pick<User, 'id' | 'name' | 'email'>;
+export type AiRun = {
+  id: string;
+  chat_id: string;
+  title: string;
+  model: string;
+  account: Person;
+  started_at: string;
+};
+export type AiAlert = {
+  id: string;
+  level: 'warning' | 'critical';
+  title: string;
+  detail: string;
+  created_at: string;
+};
+export type Monitor = {
+  ai_paused: boolean;
+  hours: Array<{ at: string; requests: number; errors: number; credits: number }>;
+  median_ms: number;
+  active_accounts: number;
+  models: AiModel[];
+  running: AiRun[];
+  alerts: AiAlert[];
+};
+export type AdminChat = {
+  id: string;
+  title: string;
+  account: Person;
+  model: string;
+  messages: number;
+  credits: number;
+  status: 'running' | 'done' | 'failed' | 'stopped';
+  flag: string | null;
+  updated_at: string;
+};
+export type ChatMessage = {
+  id: string;
+  role: 'user' | 'assistant';
+  text: string;
+  created_at: string;
+};
+export type AuditEntry = {
+  id: string;
+  actor: string;
+  action: string;
+  target: string;
+  reason: string;
+  created_at: string;
+};
+
 // Configure only the public RunlyServer origin. Never bundle provider credentials.
 const base = (import.meta.env.VITE_API_BASE || '').replace(/\/+$/, '');
 const storageKey = 'runly.web.session.v1';
@@ -202,7 +262,7 @@ export const api = {
   usage: (credential: SessionCredential, signal?: AbortSignal) =>
     request<Usage>('/v1/usage', { credential, signal }),
   checkout: (credential: SessionCredential, plan_id: string, idempotencyKey: string) =>
-    request<{ url: string }>('/v1/billing/checkout', {
+    request<{ url: string } | { account: Account }>('/v1/billing/checkout', {
       credential,
       method: 'POST',
       data: { plan_id },
@@ -223,6 +283,39 @@ export const api = {
     request<void>(`/v1/devices/${encodeURIComponent(deviceId)}`, { credential, method: 'DELETE' }),
   adminAccounts: (credential: SessionCredential, signal?: AbortSignal) =>
     request<{ accounts: AdminAccount[] }>('/v1/admin/accounts', { credential, signal }),
+  // Monitoring. See docs/admin-monitoring.md for what the server must provide.
+  monitor: (credential: SessionCredential, signal?: AbortSignal) =>
+    request<Monitor>('/v1/admin/monitor', { credential, signal }),
+  adminChats: (credential: SessionCredential, signal?: AbortSignal) =>
+    request<{ chats: AdminChat[] }>('/v1/admin/chats', { credential, signal }),
+  openChat: (credential: SessionCredential, chatId: string, reason: string) =>
+    request<{ messages: ChatMessage[] }>(`/v1/admin/chats/${encodeURIComponent(chatId)}/open`, {
+      credential,
+      method: 'POST',
+      data: { reason },
+    }),
+  stopRun: (credential: SessionCredential, runId: string) =>
+    request<void>(`/v1/admin/runs/${encodeURIComponent(runId)}/stop`, {
+      credential,
+      method: 'POST',
+      data: {},
+    }),
+  pauseAi: (credential: SessionCredential, paused: boolean) =>
+    request<void>('/v1/admin/ai', { credential, method: 'PATCH', data: { paused } }),
+  pauseModel: (credential: SessionCredential, modelId: string, paused: boolean) =>
+    request<void>(`/v1/admin/models/${encodeURIComponent(modelId)}`, {
+      credential,
+      method: 'PATCH',
+      data: { paused },
+    }),
+  resolveAlert: (credential: SessionCredential, alertId: string) =>
+    request<void>(`/v1/admin/alerts/${encodeURIComponent(alertId)}/resolve`, {
+      credential,
+      method: 'POST',
+      data: {},
+    }),
+  audit: (credential: SessionCredential, signal?: AbortSignal) =>
+    request<{ entries: AuditEntry[] }>('/v1/admin/audit', { credential, signal }),
   adminUpdateAccount: (
     credential: SessionCredential,
     userId: string,

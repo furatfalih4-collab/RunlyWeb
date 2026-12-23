@@ -163,6 +163,7 @@ try {
   });
   let validToken = false;
   let adminUpdate;
+  let chatReason;
   let pairingRequest = 0;
   let failPlans = false;
   await page.route('**/v1/**', async (route) => {
@@ -246,6 +247,45 @@ try {
     if (path === '/v1/admin/accounts/target-test' && method === 'PATCH') {
       adminUpdate = request.postDataJSON();
       return noContent();
+    }
+    if (path === '/v1/admin/monitor')
+      return reply({
+        ai_paused: false,
+        hours: [{ at: new Date().toISOString(), requests: 12, errors: 1, credits: 900 }],
+        median_ms: 1500,
+        active_accounts: 2,
+        models: [],
+        running: [],
+        alerts: [],
+      });
+    if (path === '/v1/admin/chats')
+      return reply({
+        chats: [
+          {
+            id: 'chat-test',
+            title: 'Fixture chat',
+            account: { id: 'target-test', name: 'Other Account', email: 'other@example.test' },
+            model: 'Fixture model',
+            messages: 1,
+            credits: 10,
+            status: 'done',
+            flag: null,
+            updated_at: new Date().toISOString(),
+          },
+        ],
+      });
+    if (path === '/v1/admin/chats/chat-test/open') {
+      chatReason = request.postDataJSON().reason;
+      return reply({
+        messages: [
+          {
+            id: 'message-test',
+            role: 'user',
+            text: 'Fixture message',
+            created_at: new Date().toISOString(),
+          },
+        ],
+      });
     }
     if (path === '/v1/billing/checkout')
       return reply({ url: 'https://checkout.stripe.com/c/pay/test_fixture' });
@@ -354,10 +394,22 @@ try {
   await page.getByRole('button', { name: 'Generate code' }).click();
   await page.getByText('A1B2C3D4E5', { exact: true }).waitFor();
   assert.equal(pairingRequest, 1);
-  page.once('dialog', (dialog) => dialog.accept());
   await page.getByRole('button', { name: 'Revoke' }).click();
+  await page.getByRole('button', { name: 'Sign out device' }).click();
   await page.getByText('No linked devices').waitFor();
   await page.getByRole('link', { name: 'Administration' }).click();
+  await page.getByRole('heading', { name: 'AI is running' }).waitFor();
+  await page.getByRole('button', { name: 'Chats', exact: true }).click();
+  await page.getByRole('button', { name: 'Fixture chat' }).click();
+  const openChat = page.getByRole('button', { name: 'Open chat' });
+  assert(await openChat.isDisabled(), 'A chat must not open without a reason');
+  assert.equal(await page.getByText('Fixture message').count(), 0);
+  await page.getByLabel('Support request').check();
+  await openChat.click();
+  await page.getByText('Fixture message').waitFor();
+  assert.equal(chatReason, 'Support request');
+  await page.getByRole('button', { name: 'Close chat' }).click();
+  await page.getByRole('button', { name: 'Accounts', exact: true }).click();
   await page.getByRole('button', { name: 'Manage other@example.test' }).click();
   await page.getByLabel('Daily spending limit (credits)').fill('50');
   await page.getByRole('button', { name: 'Save account changes' }).click();

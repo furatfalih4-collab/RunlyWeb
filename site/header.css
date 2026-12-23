@@ -238,8 +238,13 @@
     gap: 0;
     margin-left: auto;
   }
-  .nav-actions .btn {
+  .nav-actions .btn:not(.account-link) {
     display: none;
+  }
+  .nav-actions .account-link {
+    min-height: 40px;
+    margin: 0 10px 0 4px;
+    padding-inline: 16px;
   }
   .nav-actions .login-link {
     padding-inline: 12px;

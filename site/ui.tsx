@@ -234,7 +234,7 @@ export function PlanCard({
             : pending
               ? 'Opening billing…'
               : plan.monthly_price_cents === 0
-                ? 'Manage subscription'
+                ? 'Move to Free'
                 : 'Choose ' + plan.name}
           {!current && !pending && <ArrowRight size={16} />}
         </button>

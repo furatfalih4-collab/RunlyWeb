@@ -3,13 +3,14 @@
  * signed-in pages without the real service. Everything lives in memory and
  * every value is made up. It never runs in a build and never reaches a network.
  */
+import { sampleMonitor } from './local-monitor';
 import { monthlyBudget, subscriptions } from '../shared/subscriptions';
 
 export const localLogin = { email: 'local@runly.test', password: 'local-account' };
 const token = 'local-account-session';
 const day = 86_400_000;
 
-type Reply = { status: number; body?: unknown };
+export type Reply = { status: number; body?: unknown };
 type Call = { method: string; path: string; body?: Record<string, unknown>; signedIn: boolean };
 
 export function localAccount(now = Date.now()) {
@@ -69,12 +70,13 @@ export function localAccount(now = Date.now()) {
     { id: 'studio', name: 'Studio PC', last_seen: new Date(now - 4 * 60_000).toISOString() },
     { id: 'laptop', name: 'Travel laptop', last_seen: at(3, 18) },
   ];
-  const members = [
+  const people: Array<[string, string, string, number]> = [
     ['Mika Sample', 'mika@example.test', 'studio', 41_200_000],
     ['Noor Sample', 'noor@example.test', 'free', 85_000],
     ['Rune Sample', 'rune@example.test', 'pro', 96_400_000],
     ['Theo Sample', 'theo@example.test', 'starter', 3_100_000],
-  ].map(([name, email, plan_id, credits_available], i) => ({
+  ];
+  const members = people.map(([name, email, plan_id, credits_available], i) => ({
     id: 'member-' + i,
     name,
     email,
@@ -105,10 +107,11 @@ export function localAccount(now = Date.now()) {
       features: ['Manual editors', 'Premium and economy models', 'Monthly AI credits'],
     })),
   ];
-  const fail = (status: number, message: string): Reply => ({
+  const fail = (status: number, message: string, code = 'local'): Reply => ({
     status,
-    body: { error: { code: 'local', message } },
+    body: { error: { code, message } },
   });
+  const monitor = sampleMonitor(now, [account, ...members]);
   const session = () => ({ access_token: token, csrf_token: token, user: account });
 
   function handle({ method, path, body = {}, signedIn }: Call): Reply {
@@ -158,10 +161,24 @@ export function localAccount(now = Date.now()) {
       if (typeof body.disabled === 'boolean') member.disabled = body.disabled;
       if ('daily_limit_credits' in body)
         member.daily_limit_credits = body.daily_limit_credits as number | null;
+      monitor.log('Changed account', member.email);
       return { status: 204 };
     }
-    if (path.startsWith('/v1/billing/'))
-      return fail(503, 'Billing is not connected in local mode.');
+    if (route === 'POST /v1/billing/checkout') {
+      const plan = plans.find((item) => item.id === body.plan_id);
+      if (!plan) return fail(400, 'Unknown plan.');
+      account.plan_id = plan.id;
+      account.paid_credits_available = plan.monthly_credits;
+      account.credits_available = plan.monthly_credits + account.economy_credits_available;
+      return { status: 200, body: { account: { ...account } } };
+    }
+    if (route === 'POST /v1/billing/portal')
+      return fail(
+        503,
+        'Receipts, cards and moving to Free open in Stripe. This sample account has no payments.',
+        'billing_not_connected',
+      );
+    if (path.startsWith('/v1/admin/')) return monitor.handle(method, path, body);
     return fail(404, 'This is not part of local mode.');
   }
   return { handle, token };
