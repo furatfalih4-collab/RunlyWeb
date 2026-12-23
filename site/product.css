@@ -16,15 +16,6 @@
   font-weight: 570;
   letter-spacing: -0.046em;
 }
-.product-page h2 em,
-.software-page h2 em {
-  font:
-    italic 1.11em/1 'Instrument Serif',
-    Georgia,
-    serif;
-  color: var(--accent);
-  letter-spacing: -0.025em;
-}
 .product-page p,
 .software-page p {
   line-height: 1.56;

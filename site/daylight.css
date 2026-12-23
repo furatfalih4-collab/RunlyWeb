@@ -1,54 +1,4 @@
 /* Shared canvas for the storefront, help and release pages. */
-.public-wrap {
-  position: relative;
-  isolation: isolate;
-  --horizon: clamp(450px, 40vw, 640px);
-  --hero-text: var(--text);
-  --hero-muted: var(--muted);
-  --clouds:
-    url('/landing/cumulus-0.webp') left -22vw top 55% / 51vw auto no-repeat,
-    url('/landing/cumulus-1.webp') right -23vw top 51% / 52vw auto no-repeat;
-  background:
-    linear-gradient(180deg, #d8ecff, #eff7ff 60%, white) top center / 100% var(--horizon) no-repeat,
-    var(--page);
-}
-.public-wrap.landing {
-  --horizon: clamp(840px, 76vw, 1160px);
-  --clouds:
-    url('/landing/cumulus-0.webp') left -23vw top 36% / 57vw auto no-repeat,
-    url('/landing/cumulus-1.webp') right -23vw top 42% / 57vw auto no-repeat;
-  background-image: linear-gradient(#eef7ff 0%, #c6e4ff 34%, #dcedff 58%, white 95%);
-  background-size: 100% var(--horizon);
-  background-repeat: no-repeat;
-}
-.public-wrap:before,
-.public-wrap:after {
-  content: '';
-  position: absolute;
-  inset: 0 0 auto;
-  height: var(--horizon);
-  pointer-events: none;
-  z-index: -1;
-  mask-image: linear-gradient(#000 55%, transparent 95%);
-}
-.public-wrap:before {
-  background: var(--clouds);
-  opacity: 0.78;
-}
-.public-wrap:not(.landing):before {
-  opacity: 0.52;
-  mask-image: linear-gradient(#000 44%, transparent 81%);
-}
-.public-wrap:after {
-  background:
-    url('/landing/cirrus-2.webp') left -9vw top 8% / 42vw auto no-repeat,
-    url('/landing/cirrus-0.webp') right -5vw top / 40vw auto no-repeat;
-  opacity: 0.54;
-}
-.landing-header {
-  background: #f1f8ffd9;
-  backdrop-filter: blur(22px) saturate(140%);
-}
 .public-wrap .software-editors .editor-tabs button:is(:hover, [aria-selected='true']) {
   color: var(--text);
 }
@@ -74,13 +24,6 @@
     margin-top: 34px;
   }
 }
-.public-nav a.active {
-  color: var(--accent);
-}
-.public-nav a,
-.login-link {
-  color: #263750;
-}
 .public-wrap :is(.panorama, .download-copy, .public-content) h1,
 .hero h1 {
   font-size: clamp(48px, 5.5vw, 78px);
@@ -88,17 +31,6 @@
   line-height: 1.05;
   letter-spacing: -0.064em;
   text-wrap: balance;
-}
-.public-wrap h1 em,
-.landing h2 em,
-.sign-sheet h1 em {
-  font:
-    italic 1.116em/0.98 'Instrument Serif',
-    Georgia,
-    serif;
-  letter-spacing: -0.028em;
-  word-spacing: 0.035em;
-  color: var(--accent);
 }
 .public-wrap .btn-primary,
 .sign-sheet .signin-action,
@@ -123,33 +55,10 @@
   display: grid;
   justify-items: center;
 }
-.intro-news {
-  display: inline-flex;
-  gap: 8px;
-  align-items: center;
-  color: #263e5c;
-  font-size: 13px;
-  font-weight: 500;
-  letter-spacing: -0.01em;
-  background: #ffffff9c;
-  box-shadow:
-    0 1px 4px #3c71ad12,
-    inset 0 0 0 1px #ffffffcc;
-  padding: 7px 14px;
-  border-radius: 999px;
-  transition: background var(--duration-quick);
-}
-.intro-news:hover {
-  background: white;
-}
 .hero h1 {
   font-size: clamp(62px, 7.05vw, 110px);
   margin: 20px auto 0;
   color: #101c30;
-}
-.hero h1 em {
-  display: inline-block;
-  padding-right: 0.045em;
 }
 .hero-copy p {
   font-size: clamp(17px, 1.45vw, 21px);
@@ -280,23 +189,6 @@
   min-height: calc(90svh - var(--nav-height));
   border-radius: 0;
 }
-.landing .freely-section:before,
-.landing .freely-section:after {
-  position: absolute;
-  content: '';
-  inset: 0;
-  pointer-events: none;
-  z-index: -1;
-}
-.landing .freely-section:before {
-  background: linear-gradient(white, #daeeff 55%, #c7e4ff);
-}
-.landing .freely-section:after {
-  background: var(--clouds);
-  opacity: 0.76;
-  inset: 0;
-  mask-image: linear-gradient(transparent 5%, black 45%, transparent);
-}
 .freely-section .feature-copy .section-label {
   color: var(--accent);
 }
@@ -322,10 +214,6 @@
 .public-footer {
   padding: 42px var(--gutter);
   background: var(--surface-subtle);
-}
-.landing .public-footer {
-  background: #c7e4ff;
-  color: #344960;
 }
 .public-footer nav a {
   color: var(--text);
@@ -526,13 +414,6 @@
   }
 }
 @media (max-width: 680px) {
-  .public-wrap,
-  .public-wrap.landing {
-    --horizon: 670px;
-    --clouds:
-      url('/landing/cumulus-0.webp') left -47vw top 50% / 86vw auto no-repeat,
-      url('/landing/cumulus-1.webp') right -46vw top 58% / 85vw auto no-repeat;
-  }
   .public-wrap .hero {
     padding-top: 6px;
   }
@@ -540,10 +421,6 @@
     font-size: clamp(47px, 12vw, 69px);
     line-height: 1.02;
     margin-top: 22px;
-  }
-  .hero h1 em {
-    display: block;
-    font-size: 1.18em;
   }
   .hero-copy p {
     font-size: 16px;
@@ -607,38 +484,6 @@
     min-width: 226px;
   }
 }
-@media (prefers-reduced-motion: no-preference) {
-  .hero-copy,
-  .preview-frame {
-    animation: rise-in 0.72s var(--ease-smooth-out) backwards;
-  }
-  .preview-frame {
-    animation-delay: 0.12s;
-  }
-  @keyframes rise-in {
-    from {
-      opacity: 0;
-      transform: translateY(18px);
-    }
-  }
-  .public-wrap.landing:before {
-    animation: drift 36s ease-in-out alternate infinite;
-  }
-  @keyframes drift {
-    to {
-      transform: translate3d(1.6%, 0, 0) scale(1.035);
-    }
-  }
-}
-@media (prefers-reduced-transparency: reduce) {
-  .landing-header,
-  .sample-grade,
-  .sample-cut {
-    background: var(--surface);
-    backdrop-filter: none;
-  }
-}
-
 @media (max-width: 600px) {
   .landing .models-section .model-scene {
     width: min(96%, 370px);

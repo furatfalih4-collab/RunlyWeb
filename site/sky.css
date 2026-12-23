@@ -1,0 +1,735 @@
+/*
+ * Daylight theme: a clear sky at the top of every public page, white working
+ * space below it, and the sky again at the foot. Clouds are the only decoration.
+ */
+:root {
+  --sky-high: #64a0ec;
+  --sky-mid: #8fc1f4;
+  --sky-low: #c4e2fb;
+  --on-sky: #0b1424;
+  --on-sky-muted: #1f3452;
+  --glass: #ffffffd1;
+  --glass-edge: inset 0 0 0 1px #ffffffa6, inset 0 1px 0 #fff;
+  --lift: 0 1px 2px #1b3f6e14, 0 14px 32px -12px #1b3f6e3d;
+}
+.public-wrap {
+  position: relative;
+  isolation: isolate;
+  --horizon: 680px;
+  --look-x: 0;
+  --look-y: 0;
+  background: var(--page);
+}
+.public-wrap.landing {
+  --horizon: clamp(1020px, 82vw, 1380px);
+}
+.public-wrap h1 em,
+.sign-sheet h1 em {
+  font-style: normal;
+}
+/* Second halves of section titles step back instead of changing typeface. */
+.public-wrap h2 em {
+  font-style: normal;
+  color: #5d6f8a;
+}
+.public-wrap :is(.panorama, .download-copy, .public-content) h1,
+.hero h1 {
+  color: var(--on-sky);
+  font-weight: 620;
+  letter-spacing: -0.045em;
+}
+.public-wrap :is(.panorama, .download-copy) h1 + p,
+.hero-copy p {
+  color: var(--on-sky-muted);
+  font-weight: 460;
+}
+.landing :is(.feature-copy, .editor-heading) h2,
+.public-wrap .try-studio h2 {
+  font-weight: 620;
+  letter-spacing: -0.045em;
+}
+
+/* Sky */
+.sky {
+  position: absolute;
+  inset: 0 0 auto;
+  height: var(--horizon);
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+  background: linear-gradient(
+    var(--sky-high),
+    var(--sky-mid) 38%,
+    var(--sky-low) 68%,
+    #edf7ff 86%,
+    var(--page)
+  );
+}
+.cloud {
+  position: absolute;
+  transform: translate3d(
+    calc(var(--look-x) * var(--depth) * -1),
+    calc(var(--look-y) * var(--depth) * -0.5),
+    0
+  );
+  transition: transform 1.2s var(--ease-smooth-out);
+}
+.cloud img {
+  width: 100%;
+  height: auto;
+  max-width: none;
+}
+.cloud.far {
+  --depth: 14px;
+  opacity: 0.55;
+}
+.cloud.mid {
+  --depth: 30px;
+  opacity: 0.8;
+}
+.cloud.near {
+  --depth: 56px;
+  opacity: 0.94;
+}
+.wisp-left {
+  left: 2%;
+  top: 6%;
+  width: 34%;
+}
+.wisp-right {
+  right: -2%;
+  top: 10%;
+  width: 36%;
+}
+.drift-small {
+  left: 84%;
+  top: 14%;
+  width: 11%;
+}
+.bank-left {
+  left: -19%;
+  top: 40%;
+  width: 52%;
+}
+.bank-right {
+  right: -20%;
+  top: 34%;
+  width: 54%;
+}
+.public-wrap:not(.landing) .bank-left {
+  top: 44%;
+  left: -24%;
+}
+.public-wrap:not(.landing) .bank-right {
+  top: 34%;
+  right: -26%;
+}
+
+.landing .drift-small {
+  left: 3%;
+  top: 31%;
+  width: 13%;
+}
+
+/* Navigation floats: clear over the sky, glass once content is under it. */
+.public-wrap {
+  --nav-height: 80px;
+}
+.landing-header .brand-dot {
+  color: inherit;
+}
+.landing-header {
+  background: none;
+  backdrop-filter: none;
+}
+.landing-header .nav-shell {
+  position: relative;
+  padding-inline: 14px;
+}
+.nav-shell::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 10px 0;
+  border-radius: 99px;
+  background: var(--glass);
+  backdrop-filter: blur(28px) saturate(180%);
+  box-shadow: var(--glass-edge), var(--lift);
+  opacity: 0;
+  scale: 1.03 1;
+  transition:
+    opacity var(--duration-slow) var(--ease-smooth-out),
+    scale var(--duration-slow) var(--ease-smooth-out);
+}
+[data-scrolled='true'] .nav-shell::before {
+  opacity: 1;
+  scale: 1;
+}
+.public-nav {
+  position: relative;
+  gap: 2px;
+}
+.public-nav a,
+.login-link {
+  color: var(--on-sky);
+  font-size: 15px;
+  padding: 9px 15px;
+  border-radius: 99px;
+}
+.public-nav a:hover,
+.public-nav a.active,
+.login-link:hover {
+  color: var(--on-sky);
+}
+.public-nav a.active,
+.public-nav a:hover,
+.login-link:hover {
+  background: #ffffff70;
+}
+[data-scrolled='true'] :is(.public-nav a.active, .public-nav a:hover, .login-link:hover) {
+  background: #1b4a8514;
+}
+.nav-actions {
+  gap: 6px;
+}
+.nav-actions .btn {
+  min-height: 42px;
+  padding-inline: 19px;
+}
+
+/* One dark primary, white pills for everything beside it. */
+.public-wrap .btn,
+.public-wrap .release-button,
+.intro-news {
+  border-radius: 99px;
+  font-weight: 560;
+}
+.intro-news,
+.release-button.secondary,
+.preview-frame .inline-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background: white;
+  color: var(--on-sky);
+  border: 0;
+  box-shadow: var(--lift);
+}
+.intro-news {
+  min-height: 52px;
+  padding: 0 24px;
+  font-size: 16px;
+  letter-spacing: -0.02em;
+}
+.hero-actions .btn {
+  min-height: 52px;
+  padding: 0 26px;
+  font-size: 16px;
+}
+.preview-frame .inline-link {
+  min-height: 48px;
+  padding: 0 22px;
+  border-radius: 99px;
+  text-decoration: none;
+}
+.preview-frame .inline-link:hover {
+  color: var(--on-sky);
+}
+
+/* Hero */
+.public-wrap .hero {
+  padding-top: clamp(4px, 1.6svh, 24px);
+}
+.hero-mark {
+  width: clamp(116px, 11vw, 164px);
+  transform: perspective(600px) rotateY(calc(var(--look-x) * 26deg))
+    rotateX(calc(var(--look-y) * -20deg));
+  transition: transform 0.9s var(--ease-smooth-out);
+}
+.hero-mark img {
+  width: 100%;
+  height: auto;
+  filter: brightness(1.08) drop-shadow(0 16px 14px #24599a4d);
+}
+.hero h1 {
+  font-size: clamp(50px, 6.9vw, 104px);
+  margin-top: 10px;
+}
+.hero-copy p {
+  font-size: clamp(18px, 1.6vw, 23px);
+}
+.preview-frame {
+  margin-top: clamp(20px, 2.4vw, 36px);
+}
+.preview-frame figcaption {
+  z-index: 2;
+  padding-top: 8px;
+}
+.foreground-clouds {
+  pointer-events: none;
+}
+.foreground-clouds span {
+  position: absolute;
+  aspect-ratio: 2;
+  background: url('/landing/cumulus-2.webp') center / contain no-repeat;
+}
+.foreground-clouds span:first-child {
+  width: 44%;
+  left: -19%;
+  bottom: -5%;
+}
+.foreground-clouds span:last-child {
+  width: 50%;
+  right: -24%;
+  bottom: -3%;
+}
+
+/* Sections */
+.landing main {
+  gap: clamp(120px, 20svh, 220px);
+}
+.landing .models-section h2 {
+  font-size: clamp(36px, 4.1vw, 60px);
+}
+.landing .models-section h2 em {
+  white-space: nowrap;
+}
+.landing .editor-tabs {
+  background: #eaf1f9;
+  box-shadow: none;
+}
+.software-editors .editor-tabs button,
+.software-editors .editor-tabs button[aria-selected='true'] {
+  border: 0;
+}
+.software-editors .editor-tabs button[aria-selected='true'] {
+  background: #eaf3fd;
+  box-shadow: none;
+}
+@media (min-width: 920px) {
+  .software-editors .editor-heading {
+    text-align: left;
+  }
+}
+@media (max-width: 919px) {
+  .software-editors .editor-tabs button[aria-selected='true'] {
+    background: none;
+  }
+}
+.project-gallery {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+}
+.project-gallery article {
+  position: relative;
+  border: 0;
+  border-radius: 28px;
+  aspect-ratio: 1.5;
+  isolation: isolate;
+  color: white;
+}
+.project-gallery article:first-child {
+  grid-column: 1 / -1;
+  aspect-ratio: 2.35;
+}
+.project-gallery img {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  aspect-ratio: auto;
+  z-index: -2;
+}
+.project-gallery article::after {
+  content: '';
+  position: absolute;
+  inset: 40% 0 0;
+  z-index: -1;
+  background: linear-gradient(transparent, #07101ed9);
+}
+.project-text {
+  position: absolute;
+  inset: auto 0 0;
+}
+.project-text h2 {
+  font-size: clamp(24px, 2.4vw, 36px);
+  margin-bottom: 4px;
+}
+.product-page .project-text p {
+  color: #f1f6ff;
+  font-size: 17px;
+}
+.public-wrap .plan-card,
+.public-wrap .platform {
+  border: 0;
+  border-radius: 28px;
+  box-shadow: var(--lift);
+}
+.public-wrap .plan-card[data-tier] {
+  background: white;
+}
+.public-wrap .plan-card[data-tier] .feature-list svg,
+.account-content .plan-card[data-tier] .feature-list svg {
+  color: var(--accent);
+  background: var(--accent-subtle);
+}
+.price-page [data-tier='1'] .plan-action {
+  background: #e9f1fa;
+}
+.price-page .plan-card .price {
+  font-size: clamp(38px, 3.6vw, 52px);
+  letter-spacing: -0.05em;
+}
+.os-mark,
+.platform:nth-child(n) .os-mark {
+  color: var(--on-sky);
+  background: linear-gradient(#dcedfd, #f3f9ff);
+  border-radius: 20px;
+}
+.help-search {
+  border: 0;
+  box-shadow: var(--lift);
+}
+.help-list {
+  display: grid;
+  gap: 20px;
+}
+.help-list .faq,
+.help-list .faq + .faq {
+  padding: clamp(24px, 3.4vw, 44px);
+  border: 0;
+  border-radius: 28px;
+  background: white;
+  box-shadow: var(--lift);
+}
+.help-list .question:first-child {
+  border-top: 0;
+}
+.help-list .question:first-child summary {
+  padding-top: 4px;
+}
+.help-list .question:last-child {
+  border-bottom: 0;
+}
+.catalog-tools .inline-link {
+  color: var(--on-sky);
+}
+.question {
+  border-color: #dde7f2;
+}
+.tour-switch {
+  position: relative;
+  isolation: isolate;
+  flex-wrap: nowrap;
+  gap: 0;
+  width: fit-content;
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding: 5px;
+  border-radius: 99px;
+  background: #ffffff8c;
+  box-shadow: inset 0 0 0 1px #ffffff80;
+}
+.tour-switch button {
+  flex: none;
+  color: var(--on-sky);
+}
+.tour-switch button:focus-visible {
+  outline-offset: -3px;
+}
+.software-page #feature-view > p {
+  color: var(--on-sky-muted);
+}
+.tool-list {
+  gap: 20px;
+}
+.tool-list > div {
+  padding: 26px;
+  border-radius: 24px;
+  background: #f2f7fd;
+}
+
+/* The sky returns at the foot of the page. */
+.public-footer {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  padding-block: clamp(120px, 14vw, 200px) 40px;
+  background: linear-gradient(var(--page), var(--sky-low) 60%, var(--sky-mid));
+}
+.public-footer::before,
+.freely-section::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0 -4%;
+  pointer-events: none;
+}
+.public-footer::before {
+  background:
+    url('/landing/cumulus-0.webp') left -5vw top 62% / 34vw auto no-repeat,
+    url('/landing/cumulus-1.webp') right -6vw top 40% / 36vw auto no-repeat;
+  opacity: 0.85;
+}
+.public-footer :is(nav a, nav a:hover, small) {
+  color: var(--on-sky);
+}
+.public-footer nav {
+  gap: 0 6px;
+}
+.public-footer nav a {
+  min-height: 44px;
+  padding-inline: 14px;
+  border-radius: 99px;
+  transition: background var(--duration-quick);
+}
+.public-footer nav a:hover {
+  background: #ffffff80;
+}
+.landing .freely-section {
+  overflow: hidden;
+  background: linear-gradient(var(--page), var(--sky-low) 45%, var(--sky-mid));
+}
+.landing .freely-section h2 em {
+  color: inherit;
+}
+.landing .freely-section .feature-copy p {
+  color: var(--on-sky-muted);
+}
+.freely-section::before {
+  background:
+    url('/landing/cumulus-0.webp') left -9vw top 74% / 46vw auto no-repeat,
+    url('/landing/cumulus-1.webp') right -10vw top 58% / 48vw auto no-repeat;
+}
+.landing .public-footer {
+  padding-block: 36px;
+  background: linear-gradient(var(--sky-mid), var(--sky-high));
+}
+.landing .public-footer::before {
+  content: none;
+}
+.freely-section .release-button:disabled {
+  background: #ffffffc7;
+  color: #2d4465;
+}
+.freely-section .release-button:disabled span {
+  color: inherit;
+  border-color: #2d446540;
+}
+
+/* Account and sign-in share the same daylight. */
+.account-layout {
+  background: linear-gradient(var(--sky-mid), var(--sky-low) 190px, #f3f8fd 460px) #f3f8fd;
+}
+.member-header {
+  border: 0;
+}
+.account-layout .member-footer {
+  border-color: #dde7f2;
+}
+.member-header .account-nav {
+  gap: 2px;
+}
+.member-header .account-nav a {
+  color: var(--on-sky);
+  padding: 0 14px;
+  border-radius: 99px;
+  font-weight: 520;
+}
+.member-header .account-nav a:is(.active, :hover) {
+  background: #ffffff85;
+}
+.member-header .account-nav a.active::after {
+  content: none;
+}
+.member-header .btn {
+  background: white;
+  border: 0;
+  box-shadow: var(--lift);
+}
+.account-layout .dash-heading p {
+  color: var(--on-sky-muted);
+}
+.account-content :is(.panel, .plan-card) {
+  border: 0;
+  border-radius: 24px;
+  box-shadow:
+    0 1px 2px #1b3f6e0f,
+    0 12px 32px -18px #1b3f6e33;
+}
+.account-content .plan-card.selected-plan {
+  box-shadow: 0 0 0 2px var(--accent);
+}
+.account-content .btn {
+  border-radius: 99px;
+}
+.account-content .plan-card[data-tier],
+.account-content .panel.billing-current {
+  background: white;
+}
+.account-content .billing-current::before {
+  content: none;
+}
+.activity-actions {
+  display: flex;
+  align-items: center;
+}
+.sign-scene .sign-sky {
+  border-radius: 32px;
+  background: linear-gradient(var(--sky-high), var(--sky-mid) 55%, var(--sky-low));
+}
+.sign-scene .sign-sky::before,
+.sign-scene .sign-sky::after {
+  inset-inline: -14%;
+}
+.sign-scene .sign-sky::after {
+  background-size: 92% auto;
+  background-position: left 30% bottom -14svh;
+  inset-block-end: -8%;
+}
+.sign-scene .sign-nav :is(.wordmark, .brand-dot) {
+  color: var(--on-sky);
+}
+.sign-scene .sign-nav .wordmark img {
+  filter: none;
+}
+.sign-sheet h1 {
+  font-size: clamp(38px, 3.7vw, 52px);
+  font-weight: 620;
+  letter-spacing: -0.045em;
+}
+
+@media (max-width: 1000px) {
+  .public-nav a {
+    padding-inline: 11px;
+  }
+}
+@media (max-width: 920px) {
+  .public-wrap {
+    --nav-height: 72px;
+  }
+  .landing-header .nav-shell {
+    width: calc(100% - 24px);
+  }
+  .landing-header .menu-toggle {
+    width: 44px;
+    height: 44px;
+    color: var(--on-sky);
+  }
+  .public-nav.menu-open {
+    padding: 8px;
+    border: 0;
+    border-radius: 26px;
+    background: white;
+    box-shadow: var(--lift);
+  }
+  .public-nav.menu-open a {
+    padding: 13px 16px;
+    font-size: 17px;
+    border-radius: 18px;
+  }
+  .public-nav.menu-open a:is(:hover, .active) {
+    background: #eaf3fd;
+  }
+}
+@media (min-width: 681px) and (max-width: 840px) {
+  .sign-scene .sign-sky::after {
+    background-size: 44% auto;
+    background-position: left 0 bottom -30px;
+  }
+}
+@media (max-width: 760px) {
+  .project-gallery {
+    grid-template-columns: 1fr;
+    max-width: none;
+    gap: 14px;
+  }
+  .project-gallery article:nth-child(n) {
+    aspect-ratio: 1.45;
+    border-radius: 24px;
+  }
+  .tour-switch {
+    justify-content: flex-start;
+  }
+  .tool-list {
+    max-width: none;
+    gap: 12px;
+  }
+}
+@media (max-width: 680px) {
+  .public-wrap {
+    --horizon: 600px;
+  }
+  .public-wrap.landing {
+    --horizon: 920px;
+  }
+  .sign-scene .sign-sky::after {
+    background-size: 66% auto;
+    background-position: left -10px bottom -16px;
+  }
+  .landing .drift-small {
+    left: 4%;
+    top: 14%;
+    width: 30%;
+  }
+  .hero h1 {
+    font-size: clamp(46px, 13.4vw, 72px);
+    line-height: 1;
+  }
+  .hero-actions {
+    flex-direction: column;
+    gap: 12px;
+  }
+  .hero-actions > * {
+    min-width: 236px;
+  }
+  .bank-left,
+  .public-wrap:not(.landing) .bank-left {
+    width: 100%;
+    left: -56%;
+    top: 47%;
+  }
+  .bank-right,
+  .public-wrap:not(.landing) .bank-right {
+    width: 104%;
+    right: -60%;
+    top: 34%;
+  }
+  .wisp-left,
+  .wisp-right {
+    width: 80%;
+  }
+  .public-footer::before {
+    background-size:
+      70vw auto,
+      74vw auto;
+    background-position:
+      left -26vw top 34%,
+      right -30vw top 20%;
+  }
+  .freely-section::before {
+    background-size:
+      90vw auto,
+      96vw auto;
+    background-position:
+      left -38vw top 88%,
+      right -44vw top 12%;
+  }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .nav-shell::before,
+  .tour-switch {
+    background: white;
+    backdrop-filter: none;
+  }
+}
+@media (prefers-contrast: more) {
+  .public-wrap {
+    --muted: #2c3a50;
+    --on-sky-muted: var(--on-sky);
+  }
+  .cloud {
+    opacity: 0.4;
+  }
+}

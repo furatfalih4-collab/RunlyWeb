@@ -670,63 +670,15 @@ body:has(.editor-zoom[open], .basic-models[open]) {
     scroll-behavior: smooth;
   }
   @supports (animation-timeline: view()) {
-    .landing :is(.models-section, .editor-heading, .freely-section) {
-      view-timeline-name: --chapter;
-    }
-    .landing .feature-copy,
-    .landing .editor-heading > :is(h2, .studio-intro, .section-label, .editor-tabs),
-    .model-panels img,
-    .freely-section::after {
-      animation: chapter-in linear both;
-      animation-timeline: --chapter;
-      animation-range: entry 3% entry 46%;
-    }
-    .landing .editor-heading > .studio-intro {
-      animation-range: entry 10% entry 54%;
-    }
-    .landing .editor-heading .editor-tabs {
-      animation-range: entry 20% entry 70%;
-    }
-    .model-panels img {
-      animation-name: slide-panel;
-      animation-range: entry 7% entry 64%;
-    }
-    .model-panels img:last-child {
-      --offset: 15%;
-      animation-range: entry 18% entry 75%;
-    }
     .landing .editor-shot {
       animation: studio-in linear both;
       animation-timeline: view();
       animation-range: entry 0% entry 65%;
       transform-origin: center 10%;
     }
-    .freely-section::after {
-      animation-name: clouds-in;
-      animation-range: entry 0% entry 100%;
-    }
-    @keyframes chapter-in {
-      from {
-        opacity: 0.05;
-        translate: 0 28px;
-      }
-    }
-    @keyframes slide-panel {
-      from {
-        opacity: 0.14;
-        translate: var(--offset, -12%) 28px;
-        rotate: -3deg;
-      }
-    }
     @keyframes studio-in {
       from {
         transform: translateY(26px) rotateX(6deg) scale(0.94);
-      }
-    }
-    @keyframes clouds-in {
-      from {
-        translate: 0 14%;
-        scale: 1.09;
       }
     }
   }

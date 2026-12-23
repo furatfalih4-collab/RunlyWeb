@@ -28,7 +28,16 @@ import {
   type SessionCredential,
 } from './api';
 import { useSession } from './session';
-import { ActionLink, ErrorState, number, PlanCard, Spinner, useResource, Wordmark } from './ui';
+import {
+  ActionLink,
+  ErrorState,
+  number,
+  PlanCard,
+  Spinner,
+  useResource,
+  Wordmark,
+  Words,
+} from './ui';
 
 function safeNext(path: string | null) {
   return path && /^\/account(?:[/?]|$)/.test(path) ? path : '/account';
@@ -67,11 +76,11 @@ export function AuthPage({ register = false }: { register?: boolean }) {
         <h1>
           {register ? (
             <>
-              Join <em>Runly.</em>
+              <Words text="Join" quiet="Runly." />
             </>
           ) : (
             <>
-              Welcome <em>back.</em>
+              <Words text="Welcome" quiet="back." />
             </>
           )}
         </h1>

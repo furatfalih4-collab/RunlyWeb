@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 import { ArrowRight, Check, CircleAlert, LoaderCircle, RefreshCw } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { errorMessage, type Plan } from './api';
@@ -17,6 +17,24 @@ export function Brand() {
       <span>
         runly<span className="brand-dot">.</span>
       </span>
+    </>
+  );
+}
+/** A headline that settles in word by word. `quiet` is the softer second half. */
+export function Words({ text, quiet }: { text: string; quiet?: string }) {
+  const lead = text.split(' ');
+  const word = (value: string, index: number) => (
+    <Fragment key={index}>
+      {index > 0 && ' '}
+      <span className="word" style={{ '--i': index } as CSSProperties}>
+        {value}
+      </span>
+    </Fragment>
+  );
+  return (
+    <>
+      {lead.map(word)}
+      {quiet && <em>{quiet.split(' ').map((value, i) => word(value, lead.length + i))}</em>}
     </>
   );
 }
@@ -128,7 +146,11 @@ export function PlanCard({
     (item) => !plan.monthly_credits || item !== 'Monthly AI credits',
   );
   return (
-    <article data-tier={tier} className={`plan-card${selected ? ' selected-plan' : ''}`}>
+    <article
+      data-reveal
+      data-tier={tier}
+      className={`plan-card${selected ? ' selected-plan' : ''}`}
+    >
       <div className="plan-head">
         <h3>{plan.name}</h3>
         {selected && !current && <span className="pill">Selected</span>}

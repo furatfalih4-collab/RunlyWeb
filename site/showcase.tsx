@@ -12,7 +12,7 @@ import {
   ZoomOut,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { ActionLink } from './ui';
+import { ActionLink, Words } from './ui';
 import { StudioPreview } from './studio-preview';
 import { safeExternalUrl } from './api';
 
@@ -88,17 +88,20 @@ export function Hero() {
   return (
     <section className="hero page-shell" aria-labelledby="landing-title">
       <div className="hero-copy">
-        <Link to="/announcement" className="intro-news" aria-label="View announcement">
-          Runly for Windows <ArrowUpRight size={14} aria-hidden />
-        </Link>
+        <div className="hero-mark" aria-hidden>
+          <img src="/landing/runly-cloud.webp" alt="" draggable={false} />
+        </div>
         <h1 id="landing-title">
-          A studio for <em>every idea.</em>
+          <Words text="A studio for" quiet="every idea." />
         </h1>
         <p>Start with a prompt. Finish in the editor.</p>
         <div className="hero-actions">
           <ActionLink to="/download">
             <Download size={18} aria-hidden /> Download Runly
           </ActionLink>
+          <Link to="/announcement" className="intro-news" aria-label="View announcement">
+            Runly for Windows <ArrowUpRight size={16} aria-hidden />
+          </Link>
         </div>
       </div>
       <figure className="preview-frame" id="workspace">
@@ -110,6 +113,10 @@ export function Hero() {
           alt="Runly chat beside the Fieldwork portfolio, with a video timeline and image color controls."
           fetchPriority="high"
         />
+        <span className="foreground-clouds" aria-hidden>
+          <span />
+          <span />
+        </span>
         <figcaption>
           <Link to="/product" className="inline-link">
             Explore Runly <ArrowRight size={16} aria-hidden />
@@ -123,7 +130,7 @@ export function Hero() {
 export function Models() {
   return (
     <section className="models-section page-shell" id="models" aria-labelledby="model-heading">
-      <div className="feature-copy">
+      <div className="feature-copy" data-reveal>
         <span className="section-label">AI models</span>
         <h2 id="model-heading">
           The best, <br />
@@ -144,6 +151,7 @@ export function ModelPreview() {
     <figure className="model-scene">
       <div className="model-panels">
         <img
+          data-reveal
           loading="lazy"
           src="/studios/model-picker.svg"
           width="415"
@@ -151,6 +159,7 @@ export function ModelPreview() {
           alt="Runly’s model picker with Claude Opus 4.6 selected and relative cost bars beside the models."
         />
         <img
+          data-reveal
           loading="lazy"
           src="/studios/model-effort.svg"
           width="365"
@@ -185,7 +194,7 @@ export function Editors({ detailed = false }: { detailed?: boolean }) {
       aria-labelledby="editors-heading"
     >
       <div className="editor-heading">
-        <h2 id="editors-heading">
+        <h2 id="editors-heading" data-reveal>
           {detailed ? (
             'Included with Runly'
           ) : (
@@ -201,6 +210,7 @@ export function Editors({ detailed = false }: { detailed?: boolean }) {
         )}
         <div
           className="editor-tabs"
+          data-reveal
           ref={controls}
           role="tablist"
           aria-label="Desktop editors"
@@ -300,7 +310,7 @@ export function Freely() {
   const models = useRef<HTMLDialogElement>(null);
   return (
     <section className="freely-section page-shell" id="freely" aria-labelledby="freely-heading">
-      <div className="feature-copy">
+      <div className="feature-copy" data-reveal>
         <h2 id="freely-heading">
           Free AI with <em>Freely.</em>
         </h2>

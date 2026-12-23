@@ -6,9 +6,12 @@
 @import './hero.css';
 @import './daylight.css';
 @import './product.css';
+@import './sky.css';
+@import './motion.css';
 
 :root {
-  font-family: 'Geist Variable', 'Segoe UI', sans-serif;
+  /* San Francisco on Apple devices, Geist everywhere else. */
+  font-family: -apple-system, 'Geist Variable', 'Segoe UI', sans-serif;
   color: var(--text);
   background: var(--page);
   color-scheme: light;

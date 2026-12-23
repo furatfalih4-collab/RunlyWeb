@@ -17,16 +17,25 @@ import { Link, NavLink, Outlet, useLocation, useMatch } from 'react-router-dom';
 import { Editors, Freely, Hero, Models } from './showcase';
 import { DownloadOptions, usePlans } from './catalog';
 import { useSession } from './session';
-import { PlanCard, Wordmark } from './ui';
+import { Sky, useReveal } from './sky';
+import { PlanCard, Wordmark, Words } from './ui';
 
 function LandingHeader({ signedIn }: { signedIn: boolean }) {
   const [open, setOpen] = useState(false);
   const toggle = useRef<HTMLButtonElement>(null);
   const location = useLocation();
   useEffect(() => setOpen(false), [location]);
+  const [scrolled, setScrolled] = useState(false);
+  useEffect(() => {
+    const update = () => setScrolled(scrollY > 16);
+    update();
+    window.addEventListener('scroll', update, { passive: true });
+    return () => window.removeEventListener('scroll', update);
+  }, []);
   return (
     <header
       className="landing-header"
+      data-scrolled={scrolled || open}
       onBlur={(event) => {
         if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false);
       }}
@@ -77,13 +86,16 @@ function LandingHeader({ signedIn }: { signedIn: boolean }) {
 export function PublicLayout() {
   const home = Boolean(useMatch('/'));
   const { credential } = useSession();
+  const content = useRef<HTMLElement>(null);
+  useReveal(content, useLocation().pathname);
   return (
     <div className={home ? 'public-wrap landing' : 'public-wrap'}>
+      <Sky />
       <a className="skip-link" href="#main-content">
         Skip to content
       </a>
       <LandingHeader signedIn={Boolean(credential)} />
-      <main id="main-content">
+      <main id="main-content" ref={content}>
         <Outlet />
       </main>
       <footer className="public-footer">
@@ -114,7 +126,7 @@ export function Announcement() {
     <article className="release-article page-shell">
       <header className="panorama">
         <h1>
-          Introducing <em>Runly for Windows</em>
+          <Words text="Introducing" quiet="Runly for Windows" />
         </h1>
         <div className="release-buttons">
           <Link className="release-button" to="/download">
@@ -126,13 +138,14 @@ export function Announcement() {
         </div>
       </header>
       <img
+        data-reveal
         className="release-preview"
         src="/studios/runtime-chat-window.webp"
         width="1600"
         height="1000"
         alt="Runly for Windows with a live project preview beside the chat"
       />
-      <section>
+      <section data-reveal>
         <h2>A workspace on your PC</h2>
         <p>
           Open a local project and edit offline.{' '}
@@ -177,7 +190,7 @@ export function Pricing() {
       <header className="panorama">
         <div className="page-shell">
           <h1>
-            Make room for <em>your ideas.</em>
+            <Words text="Make room for" quiet="your ideas." />
           </h1>
         </div>
       </header>
@@ -187,7 +200,7 @@ export function Pricing() {
             <PlanCard key={plan.id} plan={plan} current={plan.id === account?.plan_id} />
           ))}
         </div>
-        <div className="faq">
+        <div className="faq" data-reveal>
           <div>
             <h2>Plan questions</h2>
             <Link className="inline-link" to="/support">
@@ -209,7 +222,7 @@ export function Download() {
     <section className="download-intro page-shell">
       <header className="download-copy">
         <h1>
-          Download <em>Runly</em>
+          <Words text="Download" quiet="Runly" />
         </h1>
       </header>
       <DownloadOptions />
@@ -298,7 +311,7 @@ export function Support() {
       <header className="panorama">
         <div className="page-shell">
           <h1>
-            How can we <em>help?</em>
+            <Words text="How can we" quiet="help?" />
           </h1>
           <div role="search" className="help-search">
             <Search size={21} />
@@ -333,6 +346,7 @@ export function Support() {
         {results.map(({ icon: Icon, title, questions, link, action }) => (
           <section
             className="faq"
+            data-reveal
             key={title}
             id={link === '/account/billing' ? 'plans' : undefined}
           >

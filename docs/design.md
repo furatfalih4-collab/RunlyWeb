@@ -11,3 +11,12 @@ No decorative arrows, bubbles, glowing surfaces, gradient headlines, fabricated 
 Browser review found a cramped creation-type row on mobile. The icons are hidden at that breakpoint to preserve readable labels. Desktop and mobile checks found no document-level horizontal overflow. Functional browser checks covered real template creation, file editing/saving, HTML rendering, and the setup message for missing AI credentials.
 
 Workflow credit: [Unslop](https://github.com/heydamir/unslop) by [Damir Sokolovsky](https://x.com/heydamir), CC BY 4.0. No generated imagery was needed for this app interface.
+
+## Website: daylight theme
+
+The static site (`site/`) uses a daylight sky at the top and foot of each public page, with white working space between. The Runly mark formed from cloud is the signature element; controls and content stay plain.
+
+- `site/sky.css` holds the theme: sky and glass tokens, the floating navigation, pills, cards and account surfaces. Type is San Francisco on Apple devices and Geist elsewhere.
+- `site/motion.css` holds the motion: headline and scroll entrances, cloud drift, scroll-linked depth, press feedback, and sliding highlights. Its animations sit behind `prefers-reduced-motion: no-preference`.
+- `site/sky.tsx` renders the clouds and the `useReveal` hook. Add `data-reveal` to an element to give it an entrance. The entrance is CSS, so content stays visible without JavaScript.
+- Glass is used on navigation only. Text colors on the sky are `--on-sky` and `--on-sky-muted`; keep at least 4.5:1 when changing the sky.

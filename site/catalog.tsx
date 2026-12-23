@@ -89,7 +89,7 @@ export function DownloadOptions() {
     <>
       <div className="platforms" aria-busy={loading}>
         {[...groups].map(([name, items]) => (
-          <article className="platform" key={name}>
+          <article className="platform" key={name} data-reveal>
             <div className="os-mark">
               <PlatformMark name={name} />
             </div>

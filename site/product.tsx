@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { ArrowRight, Maximize2, Bot, Blocks, WandSparkles } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { Editors, ModelPreview } from './showcase';
+import { Words } from './ui';
 import { StudioDemo } from './studio-demo';
 
 const project = [
@@ -15,13 +16,13 @@ export function Product() {
     <div className="product-page page-shell">
       <header className="panorama">
         <h1>
-          One project, <em>one workspace.</em>
+          <Words text="One project," quiet="one workspace." />
         </h1>
         <p>Fieldwork, a landscape series made in Runly.</p>
       </header>
       <div className="project-gallery">
         {project.map(({ id, title, copy }) => (
-          <article key={id}>
+          <article key={id} data-reveal>
             <img src={'/studios/' + id + '.webp'} width="1000" height="400" alt="" />
             <div className="project-text">
               <h2>{title}</h2>
@@ -98,10 +99,10 @@ export function Software() {
     <div className="software-page page-shell">
       <header className="panorama">
         <h1>
-          Inside <em>Runly.</em>
+          <Words text="Inside" quiet="Runly." />
         </h1>
       </header>
-      <section className="workspace-tour" aria-label="Workspace tour">
+      <section data-reveal className="workspace-tour" aria-label="Workspace tour">
         <div role="group" aria-label="Workspace features" className="tour-switch">
           {steps.map(({ name }, index) => (
             <button
@@ -151,7 +152,7 @@ export function Software() {
       </section>
       <section className="tool-list" aria-label="Workspace tools">
         {tools.map(({ name, icon: Icon, copy }) => (
-          <div key={name}>
+          <div key={name} data-reveal>
             <Icon size={22} />
             <h2>{name}</h2>
             <p>{copy}</p>
@@ -159,7 +160,7 @@ export function Software() {
         ))}
       </section>
       <Editors detailed />
-      <section className="try-studio">
+      <section className="try-studio" data-reveal>
         <div>
           <h2>
             Try a <em>quick edit.</em>
