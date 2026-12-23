@@ -17,8 +17,7 @@ function saved() {
 /** Fetch the other sky before it is needed, so the switch never shows an empty one. */
 function preload() {
   const time = read() === 'dark' ? '' : '-night';
-  for (const cloud of ['left', 'right', 'puff', 'deck'])
-    new Image().src = '/landing/cloud-' + cloud + time + '.webp';
+  for (const deck of ['near', 'far']) new Image().src = '/landing/cloud-' + deck + time + '.webp';
 }
 function apply(theme: Theme) {
   root().dataset.theme = theme;

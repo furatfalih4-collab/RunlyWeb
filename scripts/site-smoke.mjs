@@ -397,7 +397,18 @@ try {
   );
   assert.equal(await page.getByRole('button', { name: 'Play highlights' }).count(), 1);
   const part = page.getByRole('button', { name: 'Live preview' });
-  await part.click();
+  // Opening one part closes another by the same amount, so the panel never changes size.
+  const heights = await part.evaluate(async (button) => {
+    const stage = button.closest('.look-stage');
+    const seen = [stage.offsetHeight];
+    button.click();
+    for (const end = performance.now() + 900; performance.now() < end;) {
+      await new Promise(requestAnimationFrame);
+      seen.push(stage.offsetHeight);
+    }
+    return seen;
+  });
+  assert(Math.max(...heights) - Math.min(...heights) <= 2, 'closer look changed size');
   assert.equal(await part.getAttribute('aria-expanded'), 'true');
   await page.getByText('The real page, running beside the chat.').waitFor();
 

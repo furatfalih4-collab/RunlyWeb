@@ -220,6 +220,13 @@ const parts = [
 function CloserLook() {
   const [active, setActive] = useState(0);
   const [x, y, width, height] = parts[active].at;
+  const light = {
+    '--top': (y / 988) * 100 + '%',
+    '--right': (1 - (x + width) / 1580) * 100 + '%',
+    '--bottom': (1 - (y + height) / 988) * 100 + '%',
+    '--left': (x / 1580) * 100 + '%',
+  } as CSSProperties;
+  const sizes = '(max-width: 920px) 94vw, 900px';
   return (
     <section className="closer-look" aria-labelledby="closer-heading">
       <div className="page-shell">
@@ -236,8 +243,8 @@ function CloserLook() {
                   aria-controls={'part-' + index}
                   onClick={() => setActive(index)}
                 >
-                  <Plus size={18} aria-hidden />
                   {name}
+                  <Plus size={18} aria-hidden />
                 </button>
                 <div id={'part-' + index} inert={index !== active}>
                   <p>{text}</p>
@@ -245,24 +252,15 @@ function CloserLook() {
               </li>
             ))}
           </ul>
-          <div className="look-window">
+          {/* A dimmed picture with a bright copy on top; only the opening in the copy moves. */}
+          <div className="look-window" style={light}>
             <Shot
               name="runtime-chat-window"
-              sizes="(max-width: 920px) 94vw, 900px"
+              sizes={sizes}
               alt={'The Runly window with ' + parts[active].name.toLowerCase() + ' highlighted.'}
             />
-            <span
-              className="look-light"
-              aria-hidden
-              style={
-                {
-                  left: (x / 1580) * 100 + '%',
-                  top: (y / 988) * 100 + '%',
-                  width: (width / 1580) * 100 + '%',
-                  height: (height / 988) * 100 + '%',
-                } as CSSProperties
-              }
-            />
+            <span className="look-ring" aria-hidden />
+            <Shot name="runtime-chat-window" sizes={sizes} className="look-lit" />
           </div>
         </div>
       </div>

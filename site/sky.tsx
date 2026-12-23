@@ -1,16 +1,13 @@
 import { useLayoutEffect, type RefObject } from 'react';
 
-const clouds = ['puff-3', 'puff-1', 'puff-2', 'puff-4', 'bank-left', 'bank-right'];
-
-/** Renders of real cloud volumes. CSS sails them across the sky; nothing follows the pointer. */
+/** Two decks of cloud, the distant one first. CSS drifts each at its own pace; nothing follows the pointer. */
 export function Clouds() {
   return (
     <>
       <span className="stars" />
       <span className="moon" />
-      {clouds.map((place) => (
-        <span className={'cloud ' + place} key={place} />
-      ))}
+      <span className="deck-far" />
+      <span className="deck-near" />
     </>
   );
 }

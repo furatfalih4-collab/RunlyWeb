@@ -333,7 +333,7 @@
   background: var(--surface);
   box-shadow: 0 40px 70px -30px #0000006e;
   transform: perspective(1100px) rotateY(-16deg) rotateX(9deg) translate(2%, 6%);
-  transition: transform 0.9s var(--ease-smooth-out);
+  transition: transform 0.9s var(--ease-glide);
 }
 .project-tree strong {
   display: flex;
@@ -436,7 +436,7 @@
   background: light-dark(#fff, #4a4a4f);
   box-shadow: 0 12px 24px -12px #00000065;
   transform: rotateX(54deg) rotateZ(-32deg) translateZ(-26px);
-  transition: transform 0.7s var(--ease-smooth-out);
+  transition: transform 0.7s var(--ease-glide);
 }
 .sheets i:nth-child(1) {
   background: light-dark(#8fc1f4, #1f4d85);
@@ -461,7 +461,7 @@
   border-radius: 16px;
   background: light-dark(#e3eefb, #2f4a70);
   box-shadow: 0 14px 24px -12px #00000065;
-  transition: transform 0.7s var(--ease-smooth-out);
+  transition: transform 0.7s var(--ease-glide);
 }
 .cubes svg {
   position: relative;
@@ -575,8 +575,8 @@
   }
   [data-tilt] {
     transition:
-      transform 0.5s var(--ease-smooth-out),
-      translate 0.5s var(--ease-smooth-out),
+      transform 0.5s var(--ease-glide),
+      translate 0.5s var(--ease-glide),
       box-shadow 0.5s;
   }
   .orbit i {

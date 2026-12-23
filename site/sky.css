@@ -279,9 +279,9 @@
 }
 
 /*
- * Clouds. Each file is a render of a lit volume whose base thins to nothing,
- * so banks can overlap each other, the sky and the page without an edge.
- * They sail on their own: small ones cross the sky, banks roll in place.
+ * Clouds. Each file is one strip rendered from a volume of cloud, lit by the sun
+ * or the moon, whose ends meet. A deck repeats its strip and slides by exactly one
+ * length, so the sky moves forever without a jump and only a transform animates.
  */
 .sky {
   position: absolute;
@@ -300,85 +300,46 @@
   );
 }
 :root {
-  --cloud-left: url('/landing/cloud-left.webp');
-  --cloud-right: url('/landing/cloud-right.webp');
-  --cloud-puff: url('/landing/cloud-puff.webp');
-  --cloud-deck: url('/landing/cloud-deck.webp');
+  --cloud-near: url('/landing/cloud-near.webp');
+  --cloud-far: url('/landing/cloud-far.webp');
 }
 :root[data-theme='dark'] {
-  --cloud-left: url('/landing/cloud-left-night.webp');
-  --cloud-right: url('/landing/cloud-right-night.webp');
-  --cloud-puff: url('/landing/cloud-puff-night.webp');
-  --cloud-deck: url('/landing/cloud-deck-night.webp');
+  --cloud-near: url('/landing/cloud-near-night.webp');
+  --cloud-far: url('/landing/cloud-far-night.webp');
 }
-.cloud {
+:is(.deck-far, .deck-near),
+.cloud-floor::before {
   position: absolute;
-  background: var(--cloud-puff) center / 100% 100%;
-  aspect-ratio: 913 / 399;
-}
-[class*='puff-'] {
   left: 0;
-  transform: translateX(var(--at));
+  bottom: 0;
+  width: calc(100% + var(--strip));
+  height: calc(var(--strip) * var(--tall));
+  background: 0 100% / var(--strip) 100% repeat-x;
 }
-.puff-1 {
-  --at: 6cqw;
-  top: 17%;
-  width: max(9cqw, 86px);
-  opacity: 0.8;
+.deck-near,
+.cloud-floor::before {
+  --strip: clamp(1080px, 118vw, 2100px);
+  --tall: 0.2061;
+  background-image: var(--cloud-near);
+  mask-image: linear-gradient(#000 42%, transparent 96%);
 }
-.puff-2 {
-  --at: 78cqw;
-  top: 11%;
-  width: max(13cqw, 120px);
+.deck-far {
+  --strip: clamp(1000px, 108vw, 1900px);
+  --tall: 0.1051;
+  bottom: 23%;
+  background-image: var(--cloud-far);
+  opacity: 0.85;
 }
-.puff-3 {
-  --at: 42cqw;
-  top: 7%;
-  width: max(6cqw, 60px);
-  opacity: 0.6;
-}
-.puff-4 {
-  --at: -30cqw;
-  top: 27%;
-  width: max(17cqw, 150px);
-  opacity: 0.9;
-}
-.bank-left {
-  background-image: var(--cloud-left);
-  aspect-ratio: 1530 / 990;
-  left: -12%;
-  bottom: 4%;
-  width: max(64%, 620px);
-}
-.bank-right {
-  background-image: var(--cloud-right);
-  aspect-ratio: 1530 / 990;
-  right: -12%;
-  bottom: 7%;
-  width: max(68%, 660px);
-}
-.landing .bank-left {
-  bottom: 17%;
-}
-.landing .bank-right {
-  bottom: 21%;
-}
-@media (max-width: 760px) {
-  .bank-left {
-    left: -270px;
+@media (min-width: 921px) {
+  .deck-near {
+    bottom: -3%;
   }
-  .bank-right {
-    right: -260px;
-  }
-  [class*='puff-'] {
-    opacity: 0.55;
-  }
-  .landing .bank-left {
-    bottom: 26%;
-  }
-  .landing .bank-right {
-    bottom: 34%;
-  }
+}
+.landing .sky .deck-near {
+  bottom: 14%;
+}
+.landing .sky .deck-far {
+  bottom: 34%;
 }
 
 /* A bank of cloud along the foot of a section. */
@@ -389,10 +350,7 @@
 }
 .cloud-floor::before {
   content: '';
-  position: absolute;
   z-index: -1;
-  inset: 0 -9%;
-  background: var(--cloud-deck) center bottom -10px / max(100%, 1300px) auto no-repeat;
 }
 
 /* Night: the same clouds under a moon. */
@@ -431,14 +389,10 @@
   width: clamp(54px, 5.6vw, 84px);
   aspect-ratio: 1;
   border-radius: 50%;
-  background:
-    radial-gradient(circle at 30% 36%, #cfcfd4 0 9%, transparent 10%),
-    radial-gradient(circle at 62% 62%, #d4d4d9 0 13%, transparent 14%),
-    radial-gradient(circle at 58% 24%, #d8d8dc 0 6%, transparent 7%),
-    radial-gradient(circle at 36% 34%, #fbfaf5, #dcdce1 78%);
+  background: url('/landing/moon.webp') center / 100% 100%;
   box-shadow:
-    0 0 40px 6px #e6ecff59,
-    0 0 140px 40px #9db4ff2e;
+    0 0 36px 2px #dfe6ff3d,
+    0 0 150px 44px #9db4ff26;
 }
 [data-theme='dark'] :is(.stars, .moon) {
   opacity: 1;
@@ -454,49 +408,17 @@
   }
 }
 @media (prefers-reduced-motion: no-preference) {
-  [class*='puff-'] {
-    animation: sail 120s linear infinite;
-  }
-  /* A delay starts each cloud part-way across, so the sky is never empty. */
-  .puff-1 {
-    animation-delay: -28s;
-  }
-  .puff-2 {
-    animation-duration: 90s;
-    animation-delay: -62s;
-  }
-  .puff-3 {
-    animation-duration: 170s;
-    animation-delay: -86s;
-  }
-  .puff-4 {
-    animation-duration: 74s;
-  }
-  @keyframes sail {
-    from {
-      transform: translateX(-30cqw);
-    }
-    to {
-      transform: translateX(115cqw);
-    }
-  }
-  .bank-left {
-    animation: roll 26s ease-in-out infinite alternate;
-  }
-  .bank-right {
-    --roll: -9%;
-    animation: roll 32s ease-in-out infinite alternate;
-  }
+  :is(.deck-far, .deck-near),
   .cloud-floor::before {
-    --roll: 5%;
-    animation: roll 28s ease-in-out infinite alternate;
+    animation: drift 150s linear infinite;
+    will-change: transform;
   }
-  @keyframes roll {
-    from {
-      transform: translateX(calc(var(--roll, 9%) * -0.6));
-    }
+  .deck-far {
+    animation-duration: 210s;
+  }
+  @keyframes drift {
     to {
-      transform: translateX(var(--roll, 9%)) scale(1.04);
+      transform: translateX(calc(var(--strip) * -1));
     }
   }
   .stars::after {

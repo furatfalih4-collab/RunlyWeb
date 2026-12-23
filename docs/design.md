@@ -20,11 +20,12 @@ The static site (`site/`) has a day theme and a night theme. Each public page ha
 - Every color is a token in `site/styles.css` or `site/sky.css`, written as `light-dark(day, night)`. `public/theme.js` runs before the first paint and sets `data-theme` on the root from the visitor's choice, or from the system. `ThemeToggle` in `site/theme.tsx` changes it. Do not write a fixed color for a surface or its text.
 - Main buttons are neutral: black by day and white by night. Blue is for links, checks and meters only.
 - `site/motion.css` holds the motion: headline and scroll entrances and press feedback. Its animations sit behind `prefers-reduced-motion: no-preference`.
+- The header has no background at the top of a page. Its glass fades in once the page scrolls.
 - `site/header.css` holds the header, the full-screen menu below 921px, the footer and `.glide`, the single highlight used by every switch. `useGlide` in `site/motion.ts` measures the current control, so a highlight never leaves its track.
-- `site/scenes.css` holds the 3D scenes: the editor turntable, the workflow story and the toolkit cards. `data-tilt` makes a surface lean toward the pointer. Animate `transform`, `translate` and `opacity` here, and avoid blur on large surfaces.
+- `site/scenes.css` holds the 3D scenes: the editor turntable, the workflow story and the toolkit cards. `data-tilt` makes a surface lean toward the pointer. Animate `transform`, `translate` and `opacity` here, and avoid blur on large surfaces. Use `--ease-glide` for things that travel.
 - `site/tour.css` styles Product (`site/product.tsx`) and Software (`site/software.tsx`), and `site/pricing.css` styles Pricing. `site/pages.css` holds Download, sign-in, the closing sky and the phone sheet.
 - Plan allowances are always written in credits, through `credits()` in `site/ui.tsx`. Never show them as a dollar value.
 - `site/shots.tsx` renders every app picture. `Shot` serves a small and a large file by screen density, and `Detail` shows a close view of one part of a window. Pictures are not links and do not zoom.
-- `public/landing/cloud-*.webp` are renders of lit cloud volumes. Their bases fade to nothing, so they can overlap the page without an edge. Each has a `-night` copy lit by the moon. Clouds sail by themselves and never follow the pointer or the scroll.
+- `public/landing/cloud-near.webp` and `cloud-far.webp` are strips rendered from volumes of cloud, with `-night` copies of the same clouds lit by the moon. The ends of a strip meet, so a deck in `site/sky.css` can slide by exactly one length forever. Clouds never follow the pointer or the scroll.
 - `site/sky.tsx` renders the clouds and the `useReveal` hook. Add `data-reveal` to an element to give it an entrance. The entrance is CSS, so content stays visible without JavaScript.
 - Glass is used on navigation only. Text colors on the sky are `--on-sky` and `--on-sky-muted`; keep at least 4.5:1 when changing the sky.

@@ -119,7 +119,11 @@ function Question({ question, answer }: { question: string; answer: string }) {
     </details>
   );
 }
-const yes = <Check size={19} aria-label="Included" />;
+const yes = (
+  <span className="included">
+    <Check size={15} strokeWidth={3} aria-label="Included" />
+  </span>
+);
 const no = (
   <span className="none">
     <span className="sr-only">Not included</span>
@@ -129,17 +133,12 @@ const paid = (plan: Plan) => (plan.monthly_credits ? yes : no);
 const always = () => yes;
 const comparison: Array<[string, Array<[string, (plan: Plan) => ReactNode]>]> = [
   [
-    'Plan',
-    [
-      ['Monthly price', price],
-      ['Credits a month', (plan) => (plan.monthly_credits ? credits(plan.monthly_credits) : no)],
-    ],
-  ],
-  [
     'AI',
     [
-      ['Claude and ChatGPT models', paid],
       ['Basic models with Chips', always],
+      ['Claude and ChatGPT models', paid],
+      ['Effort control', paid],
+      ['Agents and skills', paid],
     ],
   ],
   [
@@ -159,6 +158,83 @@ const comparison: Array<[string, Array<[string, (plan: Plan) => ReactNode]>]> = 
     ],
   ],
 ];
+
+/** Plans as columns: a credit chart first, then what each plan can do. Roles are explicit because the rows use grid. */
+function Compare({ catalog, most }: { catalog: Plan[]; most: number }) {
+  return (
+    <section className="compare" aria-labelledby="compare-heading">
+      <h2 id="compare-heading" data-reveal>
+        Side by side.
+      </h2>
+      <table
+        role="table"
+        aria-labelledby="compare-heading"
+        style={{ '--plans': catalog.length } as CSSProperties}
+        data-reveal
+      >
+        <thead role="rowgroup">
+          <tr role="row">
+            <td role="cell" />
+            {catalog.map((plan) => (
+              <th role="columnheader" scope="col" key={plan.id}>
+                {plan.name}
+                <small>{price(plan)}</small>
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody role="rowgroup">
+          <tr role="row" className="compare-chart">
+            <th role="rowheader" scope="row">
+              Credits
+              <small>Every month</small>
+            </th>
+            {catalog.map((plan) => (
+              <td role="cell" key={plan.id}>
+                <span
+                  className="credit-bar"
+                  style={{ '--share': plan.monthly_credits / most } as CSSProperties}
+                >
+                  <b>
+                    {plan.monthly_credits ? (
+                      <>
+                        {Math.round(plan.monthly_credits / 1_000_000)} <small>million</small>
+                      </>
+                    ) : (
+                      <small>Chips only</small>
+                    )}
+                  </b>
+                  <i />
+                </span>
+              </td>
+            ))}
+          </tr>
+        </tbody>
+        {comparison.map(([group, rows]) => (
+          <tbody role="rowgroup" key={group}>
+            <tr role="row" className="compare-group">
+              <th role="rowheader" scope="rowgroup">
+                {group}
+              </th>
+            </tr>
+            {rows.map(([label, value]) => (
+              <tr role="row" key={label}>
+                <th role="rowheader" scope="row">
+                  {label}
+                </th>
+                {catalog.map((plan) => (
+                  <td role="cell" key={plan.id}>
+                    {value(plan)}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        ))}
+      </table>
+    </section>
+  );
+}
 
 function PlanFinder({ catalog }: { catalog: Plan[] }) {
   const most = Math.max(1, ...catalog.map((plan) => plan.monthly_credits / 1_000_000));
@@ -233,42 +309,7 @@ export function Pricing() {
           ))}
         </div>
         <PlanFinder catalog={catalog} />
-        <section className="compare" aria-labelledby="compare-heading">
-          <h2 id="compare-heading" data-reveal>
-            Side by side.
-          </h2>
-          <div className="compare-scroll" data-reveal tabIndex={0} role="group" aria-label="Plans">
-            <table>
-              <thead>
-                <tr>
-                  <td />
-                  {catalog.map((plan) => (
-                    <th scope="col" key={plan.id}>
-                      {plan.name}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              {comparison.map(([group, rows]) => (
-                <tbody key={group}>
-                  <tr className="compare-group">
-                    <th scope="rowgroup" colSpan={catalog.length + 1}>
-                      {group}
-                    </th>
-                  </tr>
-                  {rows.map(([label, value]) => (
-                    <tr key={label}>
-                      <th scope="row">{label}</th>
-                      {catalog.map((plan) => (
-                        <td key={plan.id}>{value(plan)}</td>
-                      ))}
-                    </tr>
-                  ))}
-                </tbody>
-              ))}
-            </table>
-          </div>
-        </section>
+        <Compare catalog={catalog} most={most} />
         <div className="faq" data-reveal>
           <div>
             <h2>Plan questions</h2>
