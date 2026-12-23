@@ -85,7 +85,7 @@
 .preview-frame {
   position: relative;
   margin: clamp(46px, 4.2vw, 74px) auto 0;
-  width: min(100%, 1110px);
+  width: 100%;
 }
 .preview-frame figcaption {
   display: flex;

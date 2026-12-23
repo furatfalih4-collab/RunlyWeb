@@ -59,7 +59,7 @@
   position: relative;
   margin: 0;
   isolation: isolate;
-  aspect-ratio: 2 / 1;
+  aspect-ratio: 2.7 / 1;
   container-type: inline-size;
 }
 .model-scene::before {
@@ -76,28 +76,21 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  transform: perspective(180cqw) rotateX(6deg) rotateY(-10deg) rotateZ(-4deg);
-  transform-style: preserve-3d;
 }
 .model-panels img {
   display: block;
   height: auto;
-  box-shadow:
-    0 2px 1px light-dark(#2c2c2e, #3a3a3c),
-    0 5px 1px light-dark(#1d1d1f, #2c2c2e),
-    0 20px 34px -12px #00000049;
+  box-shadow: 0 30px 60px -24px #0000006b;
   outline: 1px solid #ffffff27;
   outline-offset: -1px;
 }
 .model-panels img:first-child {
   width: 52%;
   border-radius: 5.3% / 7.6%;
-  transform: translateY(-4.5cqw);
 }
 .model-panels img:last-child {
   width: 45.6%;
   border-radius: 6% / 7.6%;
-  transform: translate3d(0, 4.5cqw, 2cqw);
 }
 .editors {
   text-align: center;
@@ -290,26 +283,23 @@
   }
 }
 @media (max-width: 600px) {
-  :is(.models-section, .model-block, .tour-float) .model-scene {
+  :is(.models-section, .model-block) .model-scene {
     width: min(96%, 414px);
-    aspect-ratio: 1 / 1.3;
+    aspect-ratio: 1 / 1.5;
   }
   .model-scene::before {
     inset: -12% -18%;
   }
   .model-panels {
     flex-direction: column;
-    transform: perspective(270cqw) rotateY(-6deg) rotateX(4deg) rotateZ(-3deg);
+    justify-content: center;
+    gap: 20px;
   }
   .model-panels img:first-child {
-    align-self: flex-start;
-    width: 89%;
-    transform: none;
+    width: 100%;
   }
   .model-panels img:last-child {
-    align-self: flex-end;
-    width: 79%;
-    transform: translateZ(1.5cqw);
+    width: 88%;
   }
 }
 @media (max-width: 540px) {
@@ -333,7 +323,7 @@
   @supports (animation-timeline: view()) {
     @keyframes studio-in {
       from {
-        transform: translateY(26px) rotateX(6deg) scale(0.94);
+        transform: translateY(26px) scale(0.96);
       }
     }
   }

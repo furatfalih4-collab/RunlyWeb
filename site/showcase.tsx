@@ -57,16 +57,12 @@ export function Hero() {
         </div>
       </div>
       <figure className="preview-frame" id="workspace">
-        <span className="art-glow" aria-hidden />
-        <img
+        <Shot
+          name="runtime-chat-window"
           className="workspace-art"
-          src="/studios/workspace.webp"
-          srcSet="/studios/workspace-small.webp 1460w, /studios/workspace.webp 3285w"
-          sizes="(max-width: 920px) 96vw, 1000px"
-          width="3285"
-          height="2001"
-          alt="Runly chat beside the Fieldwork portfolio, with a video timeline and image color controls."
-          fetchPriority="high"
+          sizes="(max-width: 920px) 94vw, 1216px"
+          alt="A Runly chat beside a live preview of the Fieldwork portfolio."
+          eager
         />
         <figcaption>
           <Link to="/product" className="inline-link">
@@ -179,21 +175,9 @@ export function Editors() {
         </p>
       </div>
       <div role="tabpanel" data-reveal aria-labelledby={'tab-' + editor.id} id="editor-view">
-        <div className="studio-landscape" aria-hidden>
-          {editors.map((item) => (
-            <span key={item.id} data-active={item.id === editor.id}>
-              <Shot name={item.id} sizes="100vw" />
-            </span>
-          ))}
-        </div>
         <div className="deck" role="img" aria-label={editor.alt}>
           {editors.map((item, index) => (
-            // A window at the back comes forward when clicked. The tabs do the same by keyboard.
-            <span
-              key={item.id}
-              data-place={['front', 'after', 'before'][(index - active + 3) % 3]}
-              onClick={() => select(index)}
-            >
+            <span key={item.id} data-front={index === active}>
               <StudioPreview studio={item.id} active={index === active} />
             </span>
           ))}

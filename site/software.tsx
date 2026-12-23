@@ -1,137 +1,24 @@
-import { useRef, useState } from 'react';
 import {
   ArrowRight,
   Blocks,
   Bot,
   Captions,
   Crop,
-  Eye,
   FileCode2,
   Film,
-  FolderClosed,
   GitCompare,
   Layers,
-  MonitorSmartphone,
   Music2,
   Palette,
   Save,
   Scissors,
-  Sparkles,
-  SquarePen,
   WandSparkles,
   type LucideIcon,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { useGlide } from './motion';
-import { ModelPreview } from './showcase';
-import { DeviceViews, Shot } from './shots';
+import { Shot } from './shots';
 import { StudioDemo } from './studio-demo';
 import { Words } from './ui';
-
-const features: Array<{
-  name: string;
-  title: string;
-  text: string;
-  icon: LucideIcon;
-  image?: string;
-  alt?: string;
-}> = [
-  {
-    name: 'Composer',
-    title: 'Start with a sentence.',
-    text: 'Write a prompt, add a reference or open an existing project.',
-    icon: SquarePen,
-    image: 'composer',
-    alt: 'A new conversation in the Runly desktop composer.',
-  },
-  {
-    name: 'Projects',
-    title: 'Everything in its place.',
-    text: 'Keep related chats and files together.',
-    icon: FolderClosed,
-    image: 'projects',
-    alt: 'Fieldwork in the project sidebar with its portfolio and artwork chats.',
-  },
-  {
-    name: 'AI models',
-    title: 'Pick the right model.',
-    text: 'Compare costs, check context limits and set effort.',
-    icon: Sparkles,
-  },
-  {
-    name: 'Live preview',
-    title: 'Watch it happen.',
-    text: 'See your work update beside the chat.',
-    icon: Eye,
-    image: 'runtime-chat-window',
-    alt: 'Chat alongside a live preview of the Fieldwork website.',
-  },
-  {
-    name: 'Device views',
-    title: 'Every screen, checked.',
-    text: 'See the layout on desktop and mobile.',
-    icon: MonitorSmartphone,
-  },
-];
-
-function Tour() {
-  const [active, choose] = useState(0);
-  const controls = useRef<HTMLDivElement>(null);
-  useGlide(controls, active);
-  const { title, text } = features[active];
-  return (
-    <section className="tour page-shell" aria-label="Workspace tour" data-reveal>
-      <div className="tour-tabs">
-        <div role="group" aria-label="Workspace features" ref={controls}>
-          <span className="glide" aria-hidden />
-          {features.map(({ name, icon: Icon }, index) => (
-            <button
-              type="button"
-              key={name}
-              aria-pressed={index === active}
-              aria-controls="feature-view"
-              onClick={(event) => {
-                choose(index);
-                event.currentTarget.scrollIntoView({ block: 'nearest', inline: 'center' });
-              }}
-            >
-              <Icon size={17} aria-hidden />
-              {name}
-            </button>
-          ))}
-        </div>
-      </div>
-      <div id="feature-view" className="tour-stage">
-        <div key={title} className="tour-copy" aria-live="polite">
-          <h2>{title}</h2>
-          <p>{text}</p>
-        </div>
-        <div className="tour-views">
-          {features.map((item, index) => (
-            <div
-              key={item.name}
-              aria-hidden={index !== active}
-              className={item.image ? undefined : 'tour-float'}
-            >
-              {item.image ? (
-                <Shot
-                  name={item.image}
-                  alt={item.alt}
-                  eager={index === 0}
-                  sizes="(max-width: 920px) 90vw, 1000px"
-                />
-              ) : item.name === 'AI models' ? (
-                <ModelPreview />
-              ) : (
-                <DeviceViews />
-              )}
-            </div>
-          ))}
-        </div>
-      </div>
-    </section>
-  );
-}
 
 const editors: Array<{
   id: string;
@@ -190,15 +77,11 @@ export function Software() {
     <div className="software-page">
       <header className="panorama page-shell">
         <h1>
-          <Words text="Inside" quiet="Runly." />
+          <Words text="Three editors." quiet="All included." />
         </h1>
         <p>One desktop app for the conversation, the preview and the finishing work.</p>
       </header>
-      <Tour />
-      <section className="suite page-shell" aria-labelledby="suite-heading">
-        <h2 id="suite-heading" data-reveal>
-          Three editors. <em>All included.</em>
-        </h2>
+      <section className="suite page-shell" aria-label="Editors">
         {editors.map(({ id, name, line, alt, facts }) => (
           <article key={id} className="suite-app" id={id}>
             <header data-reveal>
@@ -210,7 +93,7 @@ export function Software() {
                 alt=""
               />
               <div>
-                <h3>{name}</h3>
+                <h2>{name}</h2>
                 <p>{line}</p>
               </div>
             </header>
@@ -223,7 +106,7 @@ export function Software() {
               {facts.map(([Icon, title, text]) => (
                 <li key={title} data-reveal>
                   <Icon size={26} strokeWidth={1.8} aria-hidden />
-                  <h4>{title}</h4>
+                  <h3>{title}</h3>
                   <p>{text}</p>
                 </li>
               ))}

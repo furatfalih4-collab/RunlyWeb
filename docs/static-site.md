@@ -23,7 +23,7 @@ Set the public build variable VITE_FREELY_EXTENSION_URL to the official HTTPS li
 
 ## Product pages
 
-The main navigation routes are `/product`, `/software`, `/pricing`, `/download` and `/support`. The legacy `/features` route serves the software tour. The homepage uses `public/studios/workspace.webp`, a 3285 by 2001 raster of the standalone `public/studios/workspace.svg`; the raster stays smooth while it moves. Regenerate the SVG with `node scripts/studio-art.mjs`, then export `workspace.webp` and the 1460-pixel `workspace-small.webp` with transparency, after changing the desktop capture or the three studio landscapes. The illustration contains the original images and scalable overlays. The interactive timeline and color controls live on Software.
+The main navigation routes are `/product`, `/software`, `/pricing`, `/download` and `/support`. The legacy `/features` route serves the software tour. The homepage opens on `runtime-chat-window`, the same capture used elsewhere, shown straight with nothing over it. The interactive timeline and color controls live on Software.
 
 The downloads page groups RunlyServer releases by platform. Windows, macOS and Linux retain inactive placeholders until a valid installer is listed. Pricing pre-renders the original monthly plans from `shared/subscriptions.ts`, matching the published defaults in RunlyServer. A nonempty live catalog takes precedence. Only live plans enable checkout in billing.
 

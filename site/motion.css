@@ -79,7 +79,6 @@
     from {
       opacity: 0;
       translate: var(--from, 14%) 40px;
-      rotate: -4deg;
     }
   }
 

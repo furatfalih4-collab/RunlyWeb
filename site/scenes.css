@@ -41,21 +41,15 @@
   --button-light: light-dark(#ffffff40, #00000024);
 }
 
-/* Hero */
-.hero .preview-frame {
-  perspective: 1700px;
-}
+/* Hero: one window, straight on, with nothing over it. */
 .workspace-art {
-  position: relative;
+  display: block;
   width: 100%;
   height: auto;
-}
-.art-glow {
-  position: absolute;
-  inset: 4% 2% 12%;
-  border-radius: 40px;
-  background: radial-gradient(closest-side, light-dark(#ffffffd9, #7f9dff2e), transparent);
-  transform: scale(1.25);
+  border-radius: clamp(9px, 1.3vw, 20px);
+  box-shadow:
+    0 0 0 1px light-dark(#0b1c3a38, #ffffff30),
+    0 50px 100px -34px light-dark(#0a2a5c99, #000);
 }
 
 /* Statement: the sentence lights up as it is read. */
@@ -124,8 +118,8 @@
 @media (min-width: 921px) {
   .workflow-body {
     display: grid;
-    grid-template-columns: 0.72fr 1.28fr;
-    gap: 6%;
+    grid-template-columns: 0.5fr 1.5fr;
+    gap: 5%;
   }
   .workflow li {
     min-height: 74svh;
@@ -146,25 +140,15 @@
   .workflow-stage {
     display: block;
     position: sticky;
-    top: calc(50svh - 19vw + 30px);
-    height: 38vw;
-    max-height: 560px;
+    top: calc(50svh - min(23vw, 275px) + 34px);
+    height: min(46vw, 550px);
     border-radius: 36px;
     background: linear-gradient(var(--sky-high), var(--sky-low));
-    perspective: 1500px;
     overflow: clip;
-  }
-  .workflow-stage [data-place='next'] {
-    opacity: 0;
-    transform: translate3d(12%, -10%, -260px) rotateY(-46deg) rotateX(8deg);
-  }
-  .workflow-stage [data-place='past'] {
-    opacity: 0;
-    transform: translate3d(-16%, -62%, -340px) rotateY(24deg);
   }
 }
 
-/* Editors: three real windows on a turntable. */
+/* Editors: the chosen window, straight on. */
 .editor-tabs {
   position: relative;
   isolation: isolate;
@@ -209,29 +193,15 @@
 #tab-prism > img {
   background: linear-gradient(135deg, #c3a0ff, #6843be);
 }
-#editor-view {
-  position: relative;
-  isolation: isolate;
-  overflow: clip;
-}
 .landing #editor-view {
   margin-top: 28px;
-  padding: clamp(36px, 5.4vw, 80px) clamp(28px, 13vw, 190px);
+  padding: clamp(14px, 4.4vw, 64px);
   border-radius: var(--hero-radius);
-}
-.studio-landscape {
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  background: #101e36;
+  background: var(--tile);
 }
 .deck {
-  display: block;
   position: relative;
-  width: 100%;
-  transform-style: preserve-3d;
-}
-.deck {
+  display: block;
   aspect-ratio: 8 / 5;
 }
 .deck > span {
@@ -241,38 +211,14 @@
   border-radius: clamp(8px, 1.1vw, 16px);
   background: #171b23;
   box-shadow:
-    0 0 0 1px #ffffff29,
-    0 40px 70px -24px #00000081;
-  transition: transform 0.85s cubic-bezier(0.3, 0.75, 0.15, 1);
+    0 0 0 1px light-dark(#0000001f, #ffffff29),
+    0 40px 70px -28px #00000081;
 }
-/* Windows at the back sit in shade. */
-.deck > span::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: #07101e;
+.deck > [data-front='false'] {
+  visibility: hidden;
   opacity: 0;
-  transition: opacity 0.6s;
+  transform: translateY(18px) scale(0.97);
 }
-.deck [data-place='before']::after,
-.deck [data-place='after']::after {
-  opacity: 0.42;
-}
-.deck [data-place]:not([data-place='front']):hover::after {
-  opacity: 0.12;
-}
-.deck [data-place='front'] {
-  transform: translateZ(0.1px);
-}
-.deck [data-place='before'] {
-  transform: translate3d(-47%, 0, -420px) rotateY(42deg);
-}
-.deck [data-place='after'] {
-  transform: translate3d(47%, 0, -420px) rotateY(-42deg);
-}
-/* On the Software page the windows stack behind each other. */
-
-/* Software tour */
 
 /* Tilting surfaces */
 [data-tilt] {
@@ -324,16 +270,13 @@
   font-size: 19px;
 }
 .project-tree {
-  align-self: end;
-  width: min(100%, 500px);
+  width: 100%;
   display: grid;
   gap: 10px;
   padding: 24px;
   border-radius: 26px;
   background: var(--surface);
   box-shadow: 0 40px 70px -30px #0000006e;
-  transform: perspective(1100px) rotateY(-16deg) rotateX(9deg) translate(2%, 6%);
-  transition: transform 0.9s var(--ease-glide);
 }
 .project-tree strong {
   display: flex;
@@ -489,9 +432,6 @@
 .tile:hover .cubes i:nth-child(3) {
   transform: translate(0, 40px) rotate(0) scale(0.7);
 }
-.tile:hover .project-tree {
-  transform: perspective(1100px) rotateY(-6deg) rotateX(3deg) translate(0, 0);
-}
 
 /* Freely sits in the page; the closing sky belongs to the finale. */
 .landing .freely-section {
@@ -527,15 +467,6 @@
     padding: 4px;
     border-radius: 7px;
   }
-  .landing #editor-view {
-    padding: 44px 34px;
-  }
-  .deck [data-place='before'] {
-    transform: translate3d(-30%, 0, -300px) rotateY(38deg);
-  }
-  .deck [data-place='after'] {
-    transform: translate3d(30%, 0, -300px) rotateY(-38deg);
-  }
   .landing .freely-section {
     border-radius: 30px;
   }
@@ -553,7 +484,6 @@
   }
   .project-tree {
     padding: 16px;
-    transform: perspective(900px) rotateY(-9deg) rotateX(6deg);
   }
   .project-tree span {
     font-size: 15px;
@@ -565,13 +495,11 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  @keyframes turn {
-    from {
-      transform: translateY(-5px) rotateY(-30deg) rotateX(6deg);
-    }
-    to {
-      transform: translateY(6px) rotateY(30deg) rotateX(-6deg);
-    }
+  .deck > span {
+    transition:
+      transform 0.6s var(--ease-glide),
+      opacity 0.4s,
+      visibility 0.6s;
   }
   [data-tilt] {
     transition:
@@ -597,7 +525,7 @@
   }
   @supports (animation-timeline: view()) {
     .workspace-art {
-      transform-origin: 50% 100%;
+      transform-origin: 50% 0;
       animation: window-up linear both;
       animation-timeline: scroll();
       animation-range: 0 540px;
@@ -605,7 +533,7 @@
     }
     @keyframes window-up {
       from {
-        transform: rotateX(18deg) scale(0.94);
+        transform: scale(0.9);
       }
     }
     .statement p {
@@ -620,11 +548,6 @@
     @keyframes light-up {
       from {
         opacity: 0.16;
-      }
-    }
-    @keyframes settle {
-      from {
-        transform: rotateY(var(--turn)) rotateX(8deg) scale(0.9);
       }
     }
   }

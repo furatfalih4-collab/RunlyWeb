@@ -1,4 +1,4 @@
-/* Product and Software: the gallery, the closer look, the software tour and the editor suite. */
+/* Product and Software: the gallery, the closer look, and the editor suite. */
 .app-icon {
   --size: 56px;
   display: grid;
@@ -41,7 +41,6 @@ img.app-icon {
 .closer-look h2,
 .works h2,
 .model-block h2,
-.suite h2,
 .widgets h2 {
   color: var(--text);
   font-size: clamp(36px, 5vw, 68px);
@@ -400,100 +399,7 @@ img.app-icon {
   margin: 20px auto 0;
 }
 
-/* Software tour: one switch, one stage */
-.tour-tabs {
-  overflow-x: auto;
-  scrollbar-width: none;
-  border-radius: 99px;
-}
-.tour-tabs > div {
-  position: relative;
-  isolation: isolate;
-  display: flex;
-  width: max-content;
-  margin-inline: auto;
-  padding: 5px;
-  border-radius: 99px;
-  background: light-dark(#ffffff80, #2c2c2ecc);
-}
-.tour-tabs button {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 46px;
-  padding: 0 20px;
-  border-radius: 99px;
-  color: var(--on-sky);
-  font-size: 15px;
-  font-weight: 560;
-  letter-spacing: -0.015em;
-  white-space: nowrap;
-}
-.tour-tabs button:focus-visible {
-  outline-offset: -3px;
-}
-.tour-stage {
-  margin-top: 22px;
-  padding-top: clamp(36px, 5vw, 72px);
-  overflow: hidden;
-  border-radius: clamp(26px, 3vw, 40px);
-  background: var(--surface);
-  box-shadow: var(--lift);
-}
-.tour-copy {
-  padding-inline: 24px;
-  text-align: center;
-}
-.tour-copy h2 {
-  font-size: clamp(32px, 4.2vw, 58px);
-  font-weight: 620;
-  line-height: 1.06;
-  letter-spacing: -0.045em;
-}
-.tour-copy p {
-  margin-top: 12px;
-  color: var(--muted);
-  font-size: clamp(17px, 1.5vw, 21px);
-}
-.tour-views {
-  display: grid;
-  height: clamp(240px, 45vw, 580px);
-  margin-top: clamp(28px, 3.6vw, 52px);
-}
-.tour-views > div {
-  grid-area: 1 / 1;
-  min-width: 0;
-  min-height: 0;
-  width: min(84%, 1000px);
-  margin-inline: auto;
-}
-.tour-views > div[aria-hidden='true'] {
-  visibility: hidden;
-  opacity: 0;
-  transform: translateY(36px) scale(0.965);
-}
-.tour-views > div > img {
-  display: block;
-  width: 100%;
-  height: auto;
-  border-radius: clamp(8px, 1vw, 16px);
-  box-shadow:
-    0 0 0 1px light-dark(#0000001f, #ffffff29),
-    0 30px 70px -26px #00000080;
-}
-.tour-views > .tour-float {
-  display: grid;
-  place-items: start center;
-  width: 100%;
-  height: 100%;
-  padding-bottom: clamp(24px, 4vw, 56px);
-}
-.tour-float .model-scene {
-  width: min(760px, 86%);
-}
-
 /* Editor suite, set out like apps in a store */
-.suite h2,
 .widgets h2 {
   margin-bottom: clamp(36px, 4.4vw, 64px);
 }
@@ -509,7 +415,7 @@ img.app-icon {
 .suite-app > header .app-icon {
   --size: clamp(64px, 6vw, 84px);
 }
-.suite-app h3 {
+.suite-app h2 {
   font-size: clamp(28px, 2.9vw, 40px);
   font-weight: 620;
   letter-spacing: -0.04em;
@@ -524,12 +430,8 @@ img.app-icon {
   position: relative;
   isolation: isolate;
   overflow: hidden;
-  padding: clamp(24px, 5vw, 72px) clamp(20px, 10vw, 140px) 0;
+  padding: clamp(14px, 4.4vw, 64px);
   border-radius: clamp(26px, 3vw, 40px);
-}
-.suite-window {
-  perspective: 1500px;
-  height: clamp(200px, 47vw, 580px);
 }
 .suite-window img {
   display: block;
@@ -552,7 +454,7 @@ img.app-icon {
 .facts svg {
   color: var(--accent);
 }
-.facts h4 {
+.facts h3 {
   margin-top: 12px;
   font-size: 20px;
   letter-spacing: -0.03em;
@@ -687,16 +589,6 @@ img.app-icon {
   .suite-app > header {
     gap: 14px;
   }
-  .suite-stage {
-    padding: 28px 0 0 22px;
-  }
-  .suite-window {
-    height: 270px;
-  }
-  .suite-window img {
-    width: 480px;
-    max-width: none;
-  }
   .facts {
     grid-template-columns: 1fr;
     gap: 0;
@@ -718,7 +610,7 @@ img.app-icon {
     grid-row: span 2;
     align-self: center;
   }
-  .facts h4 {
+  .facts h3 {
     margin: 0;
     font-size: 17px;
   }
@@ -776,19 +668,6 @@ img.app-icon {
   .look-window :is(.look-lit, .look-ring) {
     transition: clip-path 0.75s var(--ease-glide);
   }
-  .tour-views > div {
-    transform-origin: 50% 0;
-    transition:
-      transform 0.6s var(--ease-glide),
-      opacity 0.4s,
-      visibility 0.6s;
-  }
-  .tour-copy {
-    animation: enter 0.45s var(--ease-smooth-out);
-  }
-  .tour-tabs {
-    scroll-behavior: smooth;
-  }
   .round-button {
     transition: scale 0.3s var(--ease-spring);
   }
@@ -803,7 +682,7 @@ img.app-icon {
     }
     @keyframes stand {
       from {
-        transform: rotateX(16deg) scale(0.93);
+        transform: scale(0.94);
       }
     }
     .suite-window img {
@@ -813,7 +692,7 @@ img.app-icon {
     }
     @keyframes stand-in {
       from {
-        transform: translateY(70px) rotateX(20deg) scale(0.92);
+        transform: translateY(40px) scale(0.95);
       }
     }
   }

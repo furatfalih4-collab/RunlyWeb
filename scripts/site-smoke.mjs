@@ -371,11 +371,7 @@ try {
   await page.waitForURL(/\/login/);
   assert.equal(await page.evaluate(() => sessionStorage.getItem('runly.web.session.v1')), null);
   await page.goto(origin + '/software');
-  for (const name of ['Composer', 'Projects', 'AI models', 'Live preview', 'Device views']) {
-    const step = page.getByRole('button', { name, exact: true });
-    await step.click();
-    assert.equal(await step.getAttribute('aria-pressed'), 'true');
-  }
+  assert.equal(await page.getByRole('group', { name: 'Workspace features' }).count(), 0);
   const position = page.getByRole('slider', { name: 'Preview position' });
   await page.getByRole('button', { name: 'Play sequence' }).click();
   await page.waitForFunction(() => document.querySelector('.strip input').valueAsNumber > 5.3);
