@@ -5,14 +5,13 @@ export function Clouds() {
   return (
     <>
       <span className="stars" />
-      <span className="moon" />
       <span className="deck-far" />
       <span className="deck-near" />
     </>
   );
 }
 
-/** The sky behind a page: blue by day, stars and a moon at night. */
+/** The sky behind a page: blue by day, stars at night. */
 export function Sky() {
   return (
     <div className="sky" aria-hidden>

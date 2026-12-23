@@ -290,7 +290,7 @@
   }
 }
 @media (max-width: 600px) {
-  :is(.models-section, .model-block, .desktop-float) .model-scene {
+  :is(.models-section, .model-block, .tour-float) .model-scene {
     width: min(96%, 414px);
     aspect-ratio: 1 / 1.3;
   }

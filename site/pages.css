@@ -442,42 +442,9 @@
   container-type: inline-size;
   background: linear-gradient(var(--sky-top), var(--sky-mid) 48%, var(--sky-low));
 }
-/* The name stands alone in the sky and is the way home. */
-.sign-nav {
-  display: contents;
-}
-.sign-sky,
-.sign-nav .wordmark {
-  grid-area: 1 / 1;
-}
-.sign-nav .wordmark {
-  z-index: 1;
-  place-self: center;
-  gap: 0.24em;
-  font-size: clamp(48px, 5.6vw, 92px);
-  translate: 0 -40%;
-}
-.sign-nav .wordmark img {
-  width: 0.98em;
-  height: 0.98em;
-}
-.sign-nav > a:last-child {
-  position: absolute;
-  z-index: 1;
-  top: calc(var(--inset) + 20px);
-  right: calc(var(--inset) + 24px);
-}
-.sign-sky .deck-near {
-  --strip: 1700px;
-  bottom: 0;
-}
-.sign-sky .deck-far {
-  --strip: 1500px;
-  bottom: 240px;
-}
-.sign-sky .moon {
-  top: 9%;
-  right: 12%;
+.sign-sky :is(.deck-near, .deck-far) {
+  --strip: 2300px;
+  top: 70px;
 }
 
 /* Closing sky on the home page */
@@ -565,16 +532,9 @@
   }
 }
 @media (max-width: 840px) {
-  .sign-nav .wordmark {
-    font-size: 44px;
-    translate: none;
-  }
-  .sign-sky .deck-near {
-    --strip: 1080px;
-    bottom: -110px;
-  }
-  .sign-sky :is(.deck-far, .moon) {
-    display: none;
+  .sign-sky :is(.deck-near, .deck-far) {
+    --strip: 900px;
+    top: -20px;
   }
 }
 @media (prefers-reduced-motion: no-preference) {
@@ -646,7 +606,7 @@
 
 /* Presses give a little, like a key. */
 @media (prefers-reduced-motion: no-preference) {
-  :is(.btn, .release-button, .intro-news, .theme-toggle, .capsule):active:not(:disabled) {
+  :is(.btn, .release-button, .intro-news, .theme-toggle):active:not(:disabled) {
     scale: 0.96;
   }
 }

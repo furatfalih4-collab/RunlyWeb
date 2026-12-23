@@ -3,12 +3,12 @@
  * space below it, and the sky again at the foot. Clouds are the only decoration.
  */
 :root {
-  --sky-top: light-dark(#4a8fe8, #03050d);
+  --sky-top: light-dark(#3f8fea, #03050d);
   --sky-high: light-dark(#64a0ec, #060b1b);
   --sky-mid: light-dark(#8fc1f4, #0d1833);
   --sky-low: light-dark(#c4e2fb, #1a2947);
   --on-sky: light-dark(#0a0a0c, #f5f5f7);
-  --on-sky-muted: light-dark(#26262b, #c7c7cf);
+  --on-sky-muted: light-dark(#26262b, #d8d8df);
   --glass: light-dark(#ffffffd1, #1c1c1eb8);
   --glass-edge: inset 0 0 0 1px light-dark(#ffffffa6, #ffffff1f);
   --lift:
@@ -279,8 +279,8 @@
 }
 
 /*
- * Clouds. Each file is one strip rendered from a volume of cloud, lit by the sun
- * or the moon, whose ends meet. A deck repeats its strip and slides by exactly one
+ * Clouds. Each file is one strip of clouds rendered as volumes, lit for day
+ * or night, whose ends meet. A deck repeats its strip and slides by exactly one
  * length, so the sky moves forever without a jump and only a transform animates.
  */
 .sky {
@@ -291,6 +291,7 @@
   overflow: hidden;
   container-type: inline-size;
   pointer-events: none;
+  mask-image: linear-gradient(#000 70%, transparent);
   background: linear-gradient(
     var(--sky-top),
     light-dark(#7db6f3, #0a1228) 34%,
@@ -313,36 +314,27 @@
   left: 0;
   bottom: 0;
   width: calc(100% + var(--strip));
-  height: calc(var(--strip) * var(--tall));
+  height: calc(var(--strip) * 0.4);
   background: 0 100% / var(--strip) 100% repeat-x;
 }
 .deck-near,
 .cloud-floor::before {
-  --strip: clamp(1080px, 118vw, 2100px);
-  --tall: 0.2061;
+  --strip: clamp(1500px, 122vw, 2500px);
   background-image: var(--cloud-near);
-  mask-image: linear-gradient(#000 42%, transparent 96%);
 }
 .deck-far {
-  --strip: clamp(1000px, 108vw, 1900px);
-  --tall: 0.1051;
-  bottom: 23%;
+  --strip: clamp(1300px, 104vw, 2200px);
   background-image: var(--cloud-far);
-  opacity: 0.85;
 }
-@media (min-width: 921px) {
-  .deck-near {
-    bottom: -3%;
-  }
+.sky :is(.deck-near, .deck-far) {
+  top: 0;
+  bottom: auto;
 }
-.landing .sky .deck-near {
-  bottom: 14%;
-}
-.landing .sky .deck-far {
-  bottom: 34%;
+.landing .sky :is(.deck-near, .deck-far) {
+  --strip: clamp(1500px, 160vw, 3000px);
 }
 
-/* A bank of cloud along the foot of a section. */
+/* The same clouds behind a section. */
 .cloud-floor {
   position: relative;
   isolation: isolate;
@@ -353,14 +345,12 @@
   z-index: -1;
 }
 
-/* Night: the same clouds under a moon. */
-.stars,
-.moon {
-  position: absolute;
-  opacity: 0;
-}
+/* Night: the same clouds, dimmed, under stars. */
 .stars {
+  position: absolute;
   inset: 0;
+  opacity: 0;
+  transition: opacity 0.6s;
   mask-image: linear-gradient(#000 30%, transparent 72%);
 }
 .stars::before,
@@ -383,29 +373,11 @@
   background-size: 530px 410px;
   background-position: 120px 70px;
 }
-.moon {
-  top: 118px;
-  right: 7%;
-  width: clamp(54px, 5.6vw, 84px);
-  aspect-ratio: 1;
-  border-radius: 50%;
-  background: url('/landing/moon.webp') center / 100% 100%;
-  box-shadow:
-    0 0 36px 2px #dfe6ff3d,
-    0 0 150px 44px #9db4ff26;
-}
-[data-theme='dark'] :is(.stars, .moon) {
+[data-theme='dark'] .stars {
   opacity: 1;
 }
 [data-theme='dark'] :is(.wordmark, .footer-brand) > img {
   filter: invert(1);
-}
-@media (max-width: 760px) {
-  .moon {
-    top: 88px;
-    right: 26px;
-    width: 40px;
-  }
 }
 @media (prefers-reduced-motion: no-preference) {
   :is(.deck-far, .deck-near),

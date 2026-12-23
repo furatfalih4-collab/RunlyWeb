@@ -26,6 +26,6 @@ The static site (`site/`) has a day theme and a night theme. Each public page ha
 - `site/tour.css` styles Product (`site/product.tsx`) and Software (`site/software.tsx`), and `site/pricing.css` styles Pricing. `site/pages.css` holds Download, sign-in, the closing sky and the phone sheet.
 - Plan allowances are always written in credits, through `credits()` in `site/ui.tsx`. Never show them as a dollar value.
 - `site/shots.tsx` renders every app picture. `Shot` serves a small and a large file by screen density, and `Detail` shows a close view of one part of a window. Pictures are not links and do not zoom.
-- `public/landing/cloud-near.webp` and `cloud-far.webp` are strips rendered from volumes of cloud, with `-night` copies of the same clouds lit by the moon. The ends of a strip meet, so a deck in `site/sky.css` can slide by exactly one length forever. Clouds never follow the pointer or the scroll.
+- `public/landing/cloud-near.webp` and `cloud-far.webp` are strips of separate clouds, rendered as volumes, with dimmed `-night` copies that keep small text readable on top. The ends of a strip meet, so a deck in `site/sky.css` can slide by exactly one length forever. Clouds never follow the pointer or the scroll.
 - `site/sky.tsx` renders the clouds and the `useReveal` hook. Add `data-reveal` to an element to give it an entrance. The entrance is CSS, so content stays visible without JavaScript.
 - Glass is used on navigation only. Text colors on the sky are `--on-sky` and `--on-sky-muted`; keep at least 4.5:1 when changing the sky.
