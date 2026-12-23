@@ -4,19 +4,16 @@ import {
   Download,
   ArrowUpRight,
   CodeXml,
-  Maximize2,
   MessageCircle,
   Puzzle,
   X,
-  ZoomIn,
-  ZoomOut,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { ActionLink, Words } from './ui';
 import { StudioPreview } from './studio-preview';
 import { safeExternalUrl } from './api';
 import { useGlide } from './motion';
-import { CloudMark } from './story';
+import { Shot } from './shots';
 
 const editors = [
   {
@@ -42,55 +39,10 @@ const editors = [
   },
 ] as const;
 
-function useStudioDialog(editor: (typeof editors)[number]) {
-  const [view, setView] = useState<'closed' | 'fit' | 'detail'>('closed');
-  const dialog = useRef<HTMLDialogElement>(null);
-  return {
-    open: () => {
-      setView('fit');
-      dialog.current?.showModal();
-    },
-    dialog: (
-      <dialog
-        ref={dialog}
-        aria-label={editor.name + ' desktop preview'}
-        className="editor-zoom"
-        onClose={() => setView('closed')}
-        onClick={(e) => {
-          if (e.target === e.currentTarget) dialog.current?.close();
-        }}
-      >
-        <div className="zoom-controls">
-          <strong>Runly {editor.name}</strong>
-          <button
-            className="zoom-toggle"
-            type="button"
-            aria-label={view === 'detail' ? 'Fit preview' : 'Zoom in'}
-            onClick={() => setView(view === 'detail' ? 'fit' : 'detail')}
-          >
-            {view === 'detail' ? <ZoomOut size={19} /> : <ZoomIn size={19} />}
-          </button>
-          <button aria-label="Close preview" onClick={() => dialog.current?.close()}>
-            <X size={19} />
-          </button>
-        </div>
-        {view !== 'closed' && (
-          <div className="zoom-canvas" data-view={view}>
-            <div role="img" aria-label={editor.alt}>
-              <StudioPreview studio={editor.id} />
-            </div>
-          </div>
-        )}
-      </dialog>
-    ),
-  };
-}
-
 export function Hero() {
   return (
     <section className="hero page-shell" aria-labelledby="landing-title">
       <div className="hero-copy">
-        <CloudMark className="hero-mark" />
         <h1 id="landing-title">
           <Words text="A studio for" quiet="every idea." />
         </h1>
@@ -109,15 +61,13 @@ export function Hero() {
         <img
           className="workspace-art"
           src="/studios/workspace.webp"
-          width="2190"
-          height="1335"
+          srcSet="/studios/workspace-small.webp 1460w, /studios/workspace.webp 3285w"
+          sizes="(max-width: 920px) 96vw, 1000px"
+          width="3285"
+          height="2001"
           alt="Runly chat beside the Fieldwork portfolio, with a video timeline and image color controls."
           fetchPriority="high"
         />
-        <span className="foreground-clouds" aria-hidden>
-          <span />
-          <span />
-        </span>
         <figcaption>
           <Link to="/product" className="inline-link">
             Explore Runly <ArrowRight size={16} aria-hidden />
@@ -188,7 +138,6 @@ export function Editors({ detailed = false }: { detailed?: boolean }) {
   const controls = useRef<HTMLDivElement>(null);
   const editor = editors[active];
   useGlide(controls, active);
-  const { open, dialog } = useStudioDialog(editor);
   return (
     <section
       className={'editors page-shell' + (detailed ? ' software-editors' : '')}
@@ -260,45 +209,25 @@ export function Editors({ detailed = false }: { detailed?: boolean }) {
         {!detailed && (
           <div className="studio-landscape" aria-hidden>
             {editors.map((item) => (
-              <img
-                key={item.id}
-                src={'/studios/' + item.id + '.webp'}
-                alt=""
-                loading="lazy"
-                data-active={item.id === editor.id}
-              />
+              <span key={item.id} data-active={item.id === editor.id}>
+                <Shot name={item.id} sizes="100vw" />
+              </span>
             ))}
           </div>
         )}
-        <button
-          type="button"
-          aria-label={'Enlarge ' + editor.name + ' preview'}
-          className="editor-shot"
-          onClick={(event) => {
-            // A window at the back comes forward; the front one opens full size.
-            const card = (event.target as Element).closest<HTMLElement>('[data-editor]');
-            const index = Number(card?.dataset.editor ?? active);
-            if (index === active) open();
-            else select(index);
-          }}
-        >
-          <span className="deck" role="img" aria-label={editor.alt}>
-            {editors.map((item, index) => (
-              <span
-                key={item.id}
-                data-editor={index}
-                data-place={['front', 'after', 'before'][(index - active + 3) % 3]}
-              >
-                <StudioPreview studio={item.id} active={index === active} />
-              </span>
-            ))}
-          </span>
-          <span className="expand-mark">
-            <Maximize2 size={16} />
-          </span>
-        </button>
+        <div className="deck" role="img" aria-label={editor.alt}>
+          {editors.map((item, index) => (
+            // A window at the back comes forward when clicked. The tabs do the same by keyboard.
+            <span
+              key={item.id}
+              data-place={['front', 'after', 'before'][(index - active + 3) % 3]}
+              onClick={() => select(index)}
+            >
+              <StudioPreview studio={item.id} active={index === active} />
+            </span>
+          ))}
+        </div>
       </div>
-      {dialog}
     </section>
   );
 }

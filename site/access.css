@@ -35,31 +35,6 @@
   background: linear-gradient(180deg, #3465a3, #5081bf 40%, #9ccafa 71%, #c5e3fa);
   mask-image: linear-gradient(black 76%, #000d 85%, transparent);
 }
-.sign-mark {
-  position: absolute;
-  left: 50%;
-  top: 44%;
-  transform: translate(-50%, -50%);
-  width: min(34%, 28svh);
-  filter: brightness(0) invert(1);
-}
-.sign-sky::before,
-.sign-sky::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-}
-.sign-sky::before {
-  background:
-    url('/landing/cirrus-0.webp') left -32% bottom 8% / min(75%, 65svh) auto no-repeat,
-    url('/landing/cirrus-2.webp') left 43% bottom -3% / min(48%, 44svh) auto no-repeat;
-  opacity: 0.79;
-}
-.sign-sky::after {
-  background: url('/landing/cirrus-1.webp') right -38% bottom 14% / min(71%, 62svh) auto no-repeat;
-  opacity: 0.84;
-}
 .sign-sheet {
   display: grid;
   place-items: center;
@@ -151,14 +126,6 @@
   text-decoration: underline;
 }
 @media (prefers-reduced-motion: no-preference) {
-  .sign-sky::before,
-  .sign-sky::after {
-    animation: sign-breeze 24s ease-in-out infinite alternate;
-  }
-  .sign-sky::after {
-    animation-duration: 32s;
-    animation-direction: alternate-reverse;
-  }
   @keyframes sign-breeze {
     to {
       transform: translate(5%, -1.5%);
@@ -184,17 +151,6 @@
     border-radius: 18px;
     background: linear-gradient(#3465a3 10%, #4576b2 33%, #9ccafa 76%, #c5e3fa);
   }
-  .sign-mark {
-    width: min(26%, 13svh);
-    top: 53%;
-  }
-  .sign-sky::before {
-    background: url('/landing/cirrus-0.webp') left -29% bottom -10vw / 64% auto no-repeat;
-  }
-  .sign-sky::after {
-    background-size: 56% auto;
-    background-position: right -24% bottom -5vw;
-  }
   .sign-sheet {
     padding: clamp(36px, 5svh, 64px) clamp(12px, 4.5vw, 32px);
     align-items: start;
@@ -209,10 +165,6 @@
 @media (max-height: 730px) and (max-width: 840px) {
   .sign-scene {
     grid-template-rows: 120px 1fr;
-  }
-  .sign-mark {
-    width: 64px;
-    top: 59%;
   }
   .sign-sheet {
     padding-block: 24px;

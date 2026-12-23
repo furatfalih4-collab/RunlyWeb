@@ -211,31 +211,12 @@
 .question summary {
   font-weight: 520;
 }
-.release-preview {
-  box-shadow: var(--paper-shadow);
-}
 .release-article section {
   margin: 80px auto 120px;
-}
-.expand-mark {
-  color: white;
 }
 .plans-grid {
   max-width: 100%;
   margin-inline: auto;
-}
-.price-page .plans-grid:has(> .plan-card:only-child) {
-  max-width: 420px;
-  grid-template-columns: 1fr;
-}
-.price-page .plans-grid:has(> .plan-card:nth-child(2):last-child) {
-  max-width: 760px;
-}
-.price-page .plan-card {
-  box-shadow: var(--shadow);
-}
-.price-page .plan-card .price {
-  font-size: clamp(30px, 3vw, 44px);
 }
 .plans-grid .plan-action {
   border-radius: 99px;
@@ -289,17 +270,6 @@
   mask-image: none;
   background: linear-gradient(#3973ba, #77b2fc 55%, #e2f2ff);
 }
-.sign-scene .sign-sky:before {
-  background: url('/landing/cirrus-0.webp') center 25% / 95% auto no-repeat;
-}
-.sign-scene .sign-sky:after {
-  background: url('/landing/cumulus-0.webp') left 112% / 126% auto no-repeat;
-}
-.sign-scene .sign-mark {
-  width: min(52%, 420px);
-  top: 43%;
-  filter: none;
-}
 .sign-sheet .field-stack input {
   background: var(--surface);
   border-color: var(--border);
@@ -337,15 +307,6 @@
   }
 }
 @media (max-width: 840px) {
-  .sign-scene .sign-mark {
-    top: 58%;
-    width: auto;
-    height: 52%;
-  }
-  .sign-scene .sign-sky:after {
-    background-size: 75%;
-    background-position: left -150px top 115%;
-  }
   .sign-nav > a:last-child:hover {
     color: white;
   }

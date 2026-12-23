@@ -29,7 +29,7 @@ const svg = `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.
    .join('')}
 </defs>
 <rect x="65" y="15" width="601" height="380" rx="16" fill="white" fill-opacity=".65"/>
-<image xlink:href="${art('runtime-chat-window')}" x="67" y="20" width="597" height="373.125" clip-path="url(#screen)"/>
+<image xlink:href="${art('runtime-chat-window')}" x="70.7" y="20.7" width="589.6" height="368.7" clip-path="url(#screen)"/>
 <g fill="#fcfdff" filter="url(#shade)">
  <rect x="17" y="272" width="210" height="141" rx="20"/>
  <rect x="541" y="122" width="172" height="149" rx="20"/>

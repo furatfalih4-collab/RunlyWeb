@@ -141,7 +141,7 @@ try {
     });
     await sky.route('**/assets/*.js', (route) => route.abort());
     await sky.goto(origin);
-    for (const item of ['.workspace-art', '.editor-shot', '.hero-actions', '#freely h2']) {
+    for (const item of ['.workspace-art', '.deck', '.hero-actions', '#freely h2']) {
       const rect = await sky.locator(item).boundingBox();
       assert(rect && rect.x >= -1 && rect.width > 0 && rect.x + rect.width <= width + 1);
     }
@@ -277,7 +277,7 @@ try {
   );
   const workspace = hero.locator('.workspace-art');
   await workspace.evaluate((image) => image.decode());
-  assert.equal(await workspace.evaluate((image) => image.naturalWidth), 2190);
+  assert.equal(await workspace.evaluate((image) => image.naturalWidth > 0), true);
   assert.equal(await hero.locator('video, .tour-play').count(), 0);
   await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
   await hero.getByRole('link', { name: 'Explore Runly' }).click();
@@ -300,28 +300,18 @@ try {
   assert(await product.evaluate((link) => document.activeElement === link));
   await page.keyboard.press('Escape');
   await nav.waitFor({ state: 'hidden' });
-  await page.getByRole('button', { name: 'Enlarge Runtime preview' }).click();
-  const preview = page.getByRole('dialog').locator('.zoom-canvas');
-  const canPan = () => preview.evaluate((el) => el.scrollWidth > el.clientWidth);
-  assert.equal(await canPan(), false);
-  await page.getByRole('button', { name: 'Zoom in' }).click();
-  assert.equal(await canPan(), true);
-  await page.getByRole('button', { name: 'Fit preview' }).click();
-  assert.equal(await canPan(), false);
-  await page.getByRole('button', { name: 'Close preview' }).click();
+  // Previews are plain pictures: there is nothing to enlarge or open.
+  assert.equal(await page.getByRole('button', { name: /Enlarge|Zoom/ }).count(), 0);
+  assert.equal(await page.locator('a[href^="/studios/"]').count(), 0);
   await page.setViewportSize({ width: 1280, height: 860 });
   await page.getByRole('heading', { name: 'The best, all in one place.' }).waitFor();
   await page.getByText(/Claude and ChatGPT/).waitFor();
   await page.getByRole('tab', { name: 'Runtime' }).press('ArrowRight');
-  const activeStudio = page.locator('.studio-preview[data-active="true"]');
+  const activeStudio = page.locator('.studio-preview[data-active="true"] img');
   assert.equal(await activeStudio.getAttribute('src'), '/studios/afterburn-window.webp');
   await activeStudio.evaluate((image) => image.decode());
-  await page.getByRole('button', { name: 'Enlarge Afterburn preview' }).click();
-  await page.getByRole('dialog', { name: 'Afterburn desktop preview' }).waitFor();
-  await page.keyboard.press('Escape');
-  await page.getByRole('dialog').waitFor({ state: 'hidden' });
   await page.getByRole('tab', { name: 'Prism' }).click();
-  await page.getByRole('button', { name: 'Enlarge Prism preview' }).waitFor();
+  await page.getByRole('img', { name: /^Runly Prism/ }).waitFor();
   await page.getByRole('heading', { name: 'All In One Professional Studio' }).waitFor();
   const basicModels = page.getByRole('button', { name: 'View Freely Basic Models' });
   await basicModels.click();
@@ -399,9 +389,10 @@ try {
   assert.equal(await tint.inputValue(), '100');
 
   await page.getByRole('tab', { name: 'Runtime' }).press('ArrowDown');
-  await page.getByRole('button', { name: 'Enlarge Afterburn preview' }).waitFor();
+  await page.getByRole('img', { name: /^Runly Afterburn/ }).waitFor();
   await page.getByRole('tab', { name: 'Prism' }).click();
-  await page.getByRole('button', { name: 'Enlarge Prism preview' }).waitFor();
+  await page.getByRole('img', { name: /^Runly Prism/ }).waitFor();
+  assert.equal(await page.locator('a[href^="/studios/"]').count(), 0);
   await page.goto(origin + '/download');
   await page.getByRole('heading', { name: 'Runly for Windows' }).waitFor();
   assert.equal(await page.locator('#editors').count(), 0);

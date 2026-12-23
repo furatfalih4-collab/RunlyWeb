@@ -1,19 +1,7 @@
 import { Bot, Blocks, Check, CloudOff, Download, Folder, WandSparkles } from 'lucide-react';
-import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { Shot } from './shots';
 import { ActionLink } from './ui';
-
-/** The Runly mark in cloud, stacked in layers so it has real thickness as it turns. */
-export function CloudMark({ className = '' }: { className?: string }) {
-  return (
-    <div className={'cloud-mark ' + className} aria-hidden>
-      <div>
-        {Array.from({ length: 9 }, (_, i) => (
-          <span key={i} style={{ '--z': i - 4 } as CSSProperties} />
-        ))}
-      </div>
-    </div>
-  );
-}
 
 const statement =
   'Runly is a desktop studio for making things with AI. Say what you want and watch it take shape beside the chat. Then open a real editor and finish it yourself. Your code, video and images stay together in one project, on your own computer.';
@@ -45,19 +33,19 @@ const steps = [
   {
     title: 'Describe it.',
     text: 'Start with a prompt, a reference or a project you already have. Pick the model and how much effort it should spend.',
-    image: 'composer.jpg',
+    image: 'composer',
     alt: 'A new conversation in the Runly composer.',
   },
   {
     title: 'Watch it take shape.',
     text: 'The live preview sits beside the conversation and changes as the work does. Switch to a phone size to check the small screen.',
-    image: 'runtime-chat-window.webp',
+    image: 'runtime-chat-window',
     alt: 'A conversation beside the live Fieldwork portfolio.',
   },
   {
     title: 'Finish it yourself.',
     text: 'Open the same project in an editor. Change the code, trim the clip or correct the color, and keep every last decision yours.',
-    image: 'afterburn-window.webp',
+    image: 'afterburn-window',
     alt: 'The Fieldwork film on the Afterburn timeline.',
   },
 ];
@@ -88,27 +76,15 @@ export function Workflow() {
             <li key={step.title} data-active={i === active}>
               <h3>{step.title}</h3>
               <p>{step.text}</p>
-              <img
-                src={'/studios/' + step.image}
-                width="1600"
-                height="1000"
-                alt={step.alt}
-                loading="lazy"
-                decoding="async"
-              />
+              <Shot name={step.image} alt={step.alt} />
             </li>
           ))}
         </ol>
         <div className="workflow-stage" aria-hidden>
           {steps.map((step, i) => (
-            <img
-              key={step.image}
-              src={'/studios/' + step.image}
-              alt=""
-              loading="lazy"
-              decoding="async"
-              data-place={i === active ? 'now' : i < active ? 'past' : 'next'}
-            />
+            <div key={step.image} data-place={i === active ? 'now' : i < active ? 'past' : 'next'}>
+              <Shot name={step.image} />
+            </div>
           ))}
         </div>
       </div>
@@ -134,7 +110,10 @@ export function Toolkit() {
             </strong>
             {['Cover artwork', 'Cut the trailer', 'Landscape portfolio'].map((name, i) => (
               <span key={name}>
-                <img src={'/studios/' + ['prism', 'afterburn', 'runtime'][i] + '.webp'} alt="" />
+                <img
+                  src={'/studios/' + ['prism', 'afterburn', 'runtime'][i] + '-small.webp'}
+                  alt=""
+                />
                 {name}
               </span>
             ))}
@@ -206,7 +185,6 @@ export function Toolkit() {
 export function Finale() {
   return (
     <section className="finale" aria-labelledby="finale-heading">
-      <CloudMark />
       <h2 id="finale-heading" data-reveal>
         Let your ideas run.
       </h2>

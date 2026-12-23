@@ -132,6 +132,8 @@ export function PlanCard({
   pending,
   disabled,
   onSelect,
+  fit,
+  share,
 }: {
   plan: Plan;
   current?: boolean;
@@ -139,6 +141,10 @@ export function PlanCard({
   pending?: boolean;
   disabled?: boolean;
   onSelect?: () => void;
+  /** The plan that matches the visitor's estimate. */
+  fit?: boolean;
+  /** This plan's AI usage next to the largest plan, from 0 to 1. */
+  share?: number;
 }) {
   const tier = ({ free: 1, starter: 2, studio: 3, pro: 4 } as Record<string, number>)[plan.id] ?? 1;
   const download = plan.id === 'free' && !current;
@@ -149,6 +155,7 @@ export function PlanCard({
     <article
       data-reveal
       data-tier={tier}
+      data-fit={fit}
       className={`plan-card${selected ? ' selected-plan' : ''}`}
     >
       <div className="plan-head">
@@ -171,6 +178,9 @@ export function PlanCard({
             ? 'No card required'
             : 'No monthly credits'}
       </p>
+      {share !== undefined && (
+        <i className="usage-meter" aria-hidden style={{ '--share': share } as CSSProperties} />
+      )}
       <ul className="feature-list">
         {features.map((feature, i) => (
           <li key={`${feature}-${i}`}>

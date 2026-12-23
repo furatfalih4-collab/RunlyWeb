@@ -42,39 +42,8 @@
 .public-wrap :is(.btn-primary, .release-button:not(.secondary, :disabled)) {
   --button-light: #4c9bffd9;
 }
-.price-page [data-tier='1'] .plan-action,
-.price-page [data-tier='1'] .plan-action:hover:not(:disabled) {
-  background: linear-gradient(#fff, #eaf3fd);
-  color: var(--on-sky);
-  box-shadow: 0 0 0 1px #1b4a851f;
-  --button-light: #a9d2ff99;
-}
 
 /* Runly's mark, built from layers of cloud. */
-.cloud-mark {
-  position: relative;
-  width: clamp(128px, 11.5vw, 172px);
-  aspect-ratio: 1;
-  perspective: 700px;
-}
-.cloud-mark > div,
-.cloud-mark span {
-  position: absolute;
-  inset: 0;
-  transform-style: preserve-3d;
-}
-.cloud-mark span {
-  background: url('/landing/runly-cloud.webp') center / contain no-repeat;
-  transform: translateZ(calc(var(--z) * 3.2px));
-}
-.cloud-mark::after {
-  content: '';
-  position: absolute;
-  inset: auto 14% -8%;
-  height: 12%;
-  border-radius: 50%;
-  background: radial-gradient(closest-side, #1d529647, transparent);
-}
 
 /* Hero */
 .hero .preview-frame {
@@ -110,8 +79,6 @@
 
 .workflow h2,
 .toolkit h2,
-.finale h2,
-.making > h2,
 .landing .editor-heading h2,
 .landing .freely-section h2 {
   color: var(--on-sky);
@@ -122,8 +89,7 @@
   text-wrap: balance;
 }
 .workflow h2,
-.toolkit h2,
-.making > h2 {
+.toolkit h2 {
   max-width: 15em;
   margin: 0 auto clamp(40px, 5vw, 72px);
   text-align: center;
@@ -135,13 +101,11 @@
   margin: 0;
   padding: 0;
 }
-.workflow h3,
-.making h3 {
+.workflow h3 {
   font-size: clamp(26px, 2.8vw, 40px);
   letter-spacing: -0.04em;
 }
-.workflow li p,
-.making article p {
+.workflow li p {
   margin-top: 14px;
   max-width: 36ch;
   color: var(--muted);
@@ -191,24 +155,10 @@
     max-height: 560px;
     border-radius: 36px;
     background:
-      url('/landing/cumulus-1.webp') right -120px bottom -50px / 460px auto no-repeat,
+      url('/landing/cloud-deck.webp') center bottom -40px / 170% auto no-repeat,
       linear-gradient(var(--sky-high), var(--sky-low));
     perspective: 1500px;
     overflow: clip;
-  }
-  .workflow-stage img {
-    position: absolute;
-    left: 8%;
-    top: 50%;
-    width: 98%;
-    max-width: none;
-    height: auto;
-    border-radius: 14px;
-    box-shadow: 0 40px 70px -24px #0b1f3da6;
-    transform: translateY(-50%) rotateY(-14deg) rotateX(4deg);
-    transition:
-      transform 0.9s var(--ease-smooth-out),
-      opacity 0.5s;
   }
   .workflow-stage [data-place='next'] {
     opacity: 0;
@@ -284,31 +234,11 @@
   z-index: -1;
   background: #101e36;
 }
-.studio-landscape img {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  transition:
-    opacity 0.7s,
-    scale 1.4s var(--ease-smooth-out);
-}
-.studio-landscape img[data-active='false'] {
-  opacity: 0;
-  scale: 1.12;
-}
-.editor-shot,
 .deck {
   display: block;
   position: relative;
   width: 100%;
   transform-style: preserve-3d;
-}
-.editor-shot {
-  perspective: 1600px;
-  cursor: pointer;
-  color: white;
 }
 .deck {
   aspect-ratio: 8 / 5;
@@ -348,12 +278,6 @@
 }
 .deck [data-place='after'] {
   transform: translate3d(47%, 0, -420px) rotateY(-42deg);
-}
-.editor-shot .expand-mark {
-  transform: translateZ(1px);
-}
-.editor-shot:is(:hover, :focus-visible) .expand-mark {
-  background: #323845;
 }
 /* On the Software page the windows stack behind each other. */
 .software-editors #editor-view {
@@ -665,70 +589,8 @@
   border-radius: 40px;
   background: linear-gradient(var(--sky-low), #edf6fe);
 }
-.finale {
-  position: relative;
-  isolation: isolate;
-  overflow: hidden;
-  display: grid;
-  justify-items: center;
-  gap: 20px;
-  padding: clamp(120px, 14vw, 210px) 20px clamp(110px, 12vw, 180px);
-  text-align: center;
-  background:
-    url('/landing/cumulus-0.webp') left max(-13vw, -190px) bottom -20px / max(48vw, 460px) auto
-      no-repeat,
-    url('/landing/cumulus-1.webp') right max(-14vw, -200px) bottom 16% / max(48vw, 460px) auto
-      no-repeat,
-    linear-gradient(var(--page), var(--sky-low) 40%, var(--sky-mid) 72%, var(--sky-high));
-}
-.landing main .finale {
-  margin-top: calc(-0.4 * clamp(120px, 20svh, 220px));
-}
-.finale h2 {
-  font-size: clamp(46px, 7.4vw, 112px);
-}
-.finale p {
-  color: var(--on-sky-muted);
-  font-size: clamp(18px, 1.5vw, 22px);
-}
-.finale .btn {
-  min-height: 56px;
-  margin-top: 8px;
-  padding-inline: 28px;
-  font-size: 17px;
-}
-.finale .cloud-mark {
-  width: clamp(170px, 19vw, 280px);
-}
 
 /* Product: how Fieldwork was made */
-.making {
-  margin-top: clamp(100px, 13vw, 190px);
-}
-.making article {
-  display: grid;
-  grid-template-columns: 0.8fr 1.35fr;
-  align-items: center;
-  gap: 7%;
-}
-.making article + article {
-  margin-top: clamp(64px, 8vw, 120px);
-}
-.making article:nth-of-type(even) > div:first-child {
-  order: 1;
-}
-.making article:nth-of-type(even) {
-  grid-template-columns: 1.35fr 0.8fr;
-}
-.making-view {
-  perspective: 1400px;
-}
-.making-view img {
-  width: 100%;
-  height: auto;
-  border-radius: 14px;
-  box-shadow: 0 40px 70px -30px #0b1f3d99;
-}
 @media (max-width: 920px) {
   .bento {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -743,13 +605,6 @@
   }
 }
 @media (max-width: 760px) {
-  .making article:nth-of-type(n) {
-    grid-template-columns: 1fr;
-    gap: 24px;
-  }
-  .making article:nth-of-type(n) > div:first-child {
-    order: 0;
-  }
   .editor-tabs button {
     gap: 7px;
     font-size: 14px;
@@ -801,12 +656,6 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .cloud-mark > div {
-    animation: turn 9s ease-in-out infinite alternate;
-  }
-  .hero-mark {
-    animation: mark-in 1.2s var(--ease-smooth-out) backwards;
-  }
   @keyframes turn {
     from {
       transform: translateY(-5px) rotateY(-30deg) rotateX(6deg);
@@ -863,15 +712,6 @@
       from {
         opacity: 0.16;
       }
-    }
-    .making-view img {
-      animation: settle linear both;
-      animation-timeline: view();
-      animation-range: entry 0% cover 48%;
-      --turn: -24deg;
-    }
-    .making article:nth-of-type(even) .making-view img {
-      --turn: 24deg;
     }
     @keyframes settle {
       from {

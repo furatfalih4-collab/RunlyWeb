@@ -1,6 +1,7 @@
 import {
   ArrowRight,
   ArrowUpRight,
+  Check,
   CircleHelp,
   KeyRound,
   Laptop2,
@@ -11,16 +12,18 @@ import {
   X,
   type LucideIcon,
 } from 'lucide-react';
-import { useRef, useState } from 'react';
+import { useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { Link, Outlet, useLocation, useMatch } from 'react-router-dom';
 import { Editors, Freely, Hero, Models } from './showcase';
 import { DownloadOptions, usePlans } from './catalog';
+import type { Plan } from './api';
+import { Shot } from './shots';
 import { useSession } from './session';
 import { SiteFooter, SiteHeader } from './header';
 import { usePointerDepth } from './motion';
 import { Sky, useReveal } from './sky';
 import { Finale, Statement, Toolkit, Workflow } from './story';
-import { PlanCard, Words } from './ui';
+import { number, PlanCard, price, Words } from './ui';
 
 export function PublicLayout() {
   const home = Boolean(useMatch('/'));
@@ -72,14 +75,13 @@ export function Announcement() {
           </Link>
         </div>
       </header>
-      <img
-        data-reveal
-        className="release-preview"
-        src="/studios/runtime-chat-window.webp"
-        width="1600"
-        height="1000"
-        alt="Runly for Windows with a live project preview beside the chat"
-      />
+      <div className="release-preview" data-reveal>
+        <Shot
+          name="runtime-chat-window"
+          eager
+          alt="Runly for Windows with a live project preview beside the chat"
+        />
+      </div>
       <section data-reveal>
         <h2>A workspace on your PC</h2>
         <p>
@@ -117,9 +119,24 @@ function Question({ question, answer }: { question: string; answer: string }) {
     </details>
   );
 }
+const budget = (plan: Plan) => plan.monthly_credits / 1_000_000;
+const included = <Check size={19} aria-label="Included" />;
+const rows: Array<[string, (plan: Plan) => ReactNode]> = [
+  ['Monthly price', price],
+  ['AI usage', (plan) => (plan.monthly_credits ? '$' + budget(plan) : 'Earn Chips')],
+  ['Credits', (plan) => (plan.monthly_credits ? number(plan.monthly_credits) : '–')],
+  ['AI models', (plan) => (plan.monthly_credits ? 'All' : 'Basic')],
+  ['Runtime, Afterburn and Prism', () => included],
+  ['Offline editing', () => included],
+];
 export function Pricing() {
   const { catalog } = usePlans();
   const { account } = useSession();
+  const [usage, setUsage] = useState(40);
+  const most = Math.max(1, ...catalog.map(budget));
+  const fit =
+    [...catalog].sort((a, b) => budget(a) - budget(b)).find((plan) => budget(plan) >= usage) ??
+    catalog[catalog.length - 1];
   return (
     <section className="price-page">
       <header className="panorama">
@@ -127,14 +144,71 @@ export function Pricing() {
           <h1>
             <Words text="Make room for" quiet="your ideas." />
           </h1>
+          <p>Every editor is free. Pay only when you want more AI.</p>
         </div>
       </header>
       <div className="page-shell">
+        <div className="plan-finder" data-reveal>
+          <label htmlFor="usage">How much AI will you use each month?</label>
+          <output htmlFor="usage">${usage}</output>
+          <input
+            id="usage"
+            type="range"
+            min={0}
+            max={most}
+            value={usage}
+            style={{ '--fill': (usage / most) * 100 + '%' } as CSSProperties}
+            onChange={(event) => setUsage(event.target.valueAsNumber)}
+          />
+          <p aria-live="polite">
+            <strong>{fit.name}</strong>{' '}
+            {fit.monthly_credits
+              ? 'covers it, with $' + budget(fit) + ' in AI usage.'
+              : 'has everything you need to edit by hand.'}
+          </p>
+        </div>
         <div className="plans-grid">
           {catalog.map((plan) => (
-            <PlanCard key={plan.id} plan={plan} current={plan.id === account?.plan_id} />
+            <PlanCard
+              key={plan.id}
+              plan={plan}
+              current={plan.id === account?.plan_id}
+              fit={plan.id === fit.id}
+              share={budget(plan) / most}
+            />
           ))}
         </div>
+        <section className="compare" aria-labelledby="compare-heading">
+          <h2 id="compare-heading" data-reveal>
+            Side by side.
+          </h2>
+          <div className="compare-scroll" data-reveal tabIndex={0} role="group" aria-label="Plans">
+            <table>
+              <thead>
+                <tr>
+                  <td />
+                  {catalog.map((plan) => (
+                    <th scope="col" key={plan.id} data-fit={plan.id === fit.id}>
+                      {plan.name}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map(([label, value]) => (
+                  <tr key={label}>
+                    <th scope="row">{label}</th>
+                    {catalog.map((plan) => (
+                      <td key={plan.id} data-fit={plan.id === fit.id}>
+                        {value(plan)}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
         <div className="faq" data-reveal>
           <div>
             <h2>Plan questions</h2>
@@ -159,8 +233,51 @@ export function Download() {
         <h1>
           <Words text="Download" quiet="Runly" />
         </h1>
+        <p>The app and every editor are free. Add AI when you need it.</p>
       </header>
       <DownloadOptions />
+      <div className="rising-window" data-reveal>
+        <Shot
+          name="runtime-window"
+          sizes="(max-width: 920px) 94vw, 1100px"
+          alt="Runly Runtime with the Fieldwork gallery open."
+        />
+      </div>
+      <section className="setup" aria-labelledby="setup-heading">
+        <h2 id="setup-heading" data-reveal>
+          Ready in <em>three steps.</em>
+        </h2>
+        <ol>
+          <li data-reveal data-tilt>
+            <div className="setup-install" aria-hidden>
+              <img src="/brand/runly-tab.svg" width="60" height="60" alt="" />
+              <i />
+            </div>
+            <h3>Install the app</h3>
+            <p>Choose the installer for your computer and open it.</p>
+          </li>
+          <li data-reveal data-tilt>
+            <div className="setup-open" aria-hidden>
+              {['runtime', 'prism', 'afterburn'].map((name) => (
+                <Shot key={name} name={name} sizes="200px" />
+              ))}
+            </div>
+            <h3>Open a project</h3>
+            <p>Start something new or bring in a folder. Editing works offline.</p>
+          </li>
+          <li data-reveal data-tilt>
+            <div className="setup-link" aria-hidden>
+              {Array.from({ length: 6 }, (_, i) => (
+                <i key={i} />
+              ))}
+            </div>
+            <h3>Link your account</h3>
+            <p>
+              Enter a one-time code from <Link to="/account/devices">Devices</Link> to use AI.
+            </p>
+          </li>
+        </ol>
+      </section>
     </section>
   );
 }

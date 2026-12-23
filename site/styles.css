@@ -9,6 +9,7 @@
 @import './sky.css';
 @import './header.css';
 @import './scenes.css';
+@import './pages.css';
 @import './motion.css';
 
 :root {

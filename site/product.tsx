@@ -1,86 +1,133 @@
 import { useRef, useState } from 'react';
-import { ArrowRight, Maximize2, Bot, Blocks, WandSparkles } from 'lucide-react';
+import { ArrowRight, Bot, Blocks, WandSparkles } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { Editors, ModelPreview } from './showcase';
 import { Words } from './ui';
 import { useGlide } from './motion';
+import { Detail, DeviceViews, Shot } from './shots';
 import { StudioDemo } from './studio-demo';
 
-const project = [
-  { id: 'runtime', title: 'Portfolio', copy: 'Build a gallery for the collection.' },
-  { id: 'afterburn', title: 'Short film', copy: 'Sync each cut to the music.' },
-  { id: 'prism', title: 'Cover art', copy: 'Adjust the colors and crop the image.' },
-];
-
-const making = [
+const chapters = [
   {
-    title: 'The site started as a chat',
-    copy: 'A prompt asked for a portfolio with the artwork front and center. The page appeared beside the conversation, ready to change.',
-    image: 'runtime-chat-window.webp',
+    art: 'afterburn',
+    title: 'The site began as a chat.',
+    copy: 'One prompt asked for a portfolio with the artwork front and center. The page appeared beside the conversation, ready to change.',
+    shot: 'runtime-chat-window',
     alt: 'The Fieldwork portfolio in the live preview beside the chat.',
   },
   {
-    title: 'The film is three landscapes long',
+    art: 'runtime',
+    title: 'The film is three landscapes long.',
     copy: 'Last Light, City and Stillwater sit on one Afterburn timeline. Each clip runs for six seconds.',
-    image: 'afterburn-window.webp',
+    shot: 'afterburn-window',
     alt: 'Three landscape clips on the Afterburn timeline.',
   },
   {
-    title: 'The cover was finished in Prism',
+    art: 'prism',
+    title: 'The cover was finished in Prism.',
     copy: 'Stillwater opened as a layer, with crop, blend and color controls beside the picture.',
-    image: 'prism-window.webp',
+    shot: 'prism-window',
     alt: 'Stillwater open in Prism with layer and blend controls.',
   },
 ];
 
 export function Product() {
   return (
-    <div className="product-page page-shell">
-      <header className="panorama">
+    <div className="product-page">
+      <header className="panorama page-shell">
         <h1>
           <Words text="One project," quiet="one workspace." />
         </h1>
-        <p>Fieldwork, a landscape series made in Runly.</p>
+        <p>
+          Fieldwork is a portfolio, a short film and a cover. All three were made in Runly, in the
+          same project.
+        </p>
       </header>
-      <div className="project-gallery">
-        {project.map(({ id, title, copy }) => (
-          <article key={id} data-reveal data-tilt>
-            <img src={'/studios/' + id + '.webp'} width="1000" height="400" alt="" />
-            <div className="project-text">
-              <h2>{title}</h2>
-              <p>{copy}</p>
-            </div>
-          </article>
-        ))}
+      <div className="window-fan page-shell" data-reveal>
+        <Shot name="prism-window" eager />
+        <Shot name="afterburn-window" eager />
+        <Shot
+          name="runtime-chat-window"
+          eager
+          sizes="(max-width: 920px) 94vw, 1000px"
+          alt="Runly with the Fieldwork site beside the chat, in front of its video and image editors."
+        />
       </div>
-      <section className="making" aria-labelledby="making-heading">
-        <h2 id="making-heading" data-reveal>
-          How it <em>came together.</em>
-        </h2>
-        {making.map(({ title, copy, image, alt }) => (
-          <article key={title} data-reveal>
-            <div>
-              <h3>{title}</h3>
-              <p>{copy}</p>
-            </div>
-            <div className="making-view">
-              <img
-                src={'/studios/' + image}
-                width="1600"
-                height="1000"
-                alt={alt}
-                loading="lazy"
-                decoding="async"
-              />
+      <section className="chapters" aria-label="How Fieldwork was made">
+        {chapters.map(({ art, title, copy, shot, alt }) => (
+          <article key={title}>
+            <div className="chapter-card">
+              <Shot name={art} className="chapter-art" sizes="100vw" />
+              <div className="chapter-copy">
+                <h2>{title}</h2>
+                <p>{copy}</p>
+              </div>
+              <div className="chapter-window">
+                <Shot name={shot} alt={alt} />
+              </div>
             </div>
           </article>
         ))}
       </section>
-      <div className="next-step">
-        <Link to="/software" className="btn btn-primary">
-          Explore the software <ArrowRight size={16} />
-        </Link>
-      </div>
+      <section className="closer page-shell" aria-labelledby="closer-heading">
+        <h2 id="closer-heading" data-reveal>
+          Real tools, <em>up close.</em>
+        </h2>
+        <div className="closer-grid">
+          <figure className="closer-wide" data-reveal>
+            <Detail
+              name="afterburn-window"
+              at={[4, 696, 1420, 252]}
+              alt="The Afterburn timeline with Last Light, City and Stillwater in order."
+            />
+            <figcaption>
+              <strong>Every cut on one timeline.</strong> Trim clips and sync the cuts to your
+              audio.
+            </figcaption>
+          </figure>
+          <figure data-reveal>
+            <Detail
+              name="prism-window"
+              at={[69, 120, 292, 536]}
+              alt="Prism’s layer panel with twelve blend modes."
+            />
+            <figcaption>
+              <strong>Twelve blend modes.</strong> Stack layers and see each change on the canvas.
+            </figcaption>
+          </figure>
+          <figure data-reveal>
+            <Detail
+              name="runtime-window"
+              at={[262, 60, 470, 588]}
+              alt="The gallery’s HTML open in Runtime."
+            />
+            <figcaption>
+              <strong>The code is yours.</strong> Open any file and edit it by hand.
+            </figcaption>
+          </figure>
+          <figure data-reveal>
+            <Detail
+              name="runtime-chat-window"
+              at={[294, 246, 592, 741]}
+              alt="A conversation about the opening image and title."
+            />
+            <figcaption>
+              <strong>Ask for the next change.</strong> Keep talking until it looks right.
+            </figcaption>
+          </figure>
+        </div>
+      </section>
+      <section className="page-end" data-reveal>
+        <h2>Start your own project.</h2>
+        <div>
+          <Link to="/download" className="btn btn-primary">
+            Get Runly <ArrowRight size={16} />
+          </Link>
+          <Link to="/software" className="btn btn-secondary">
+            Explore the software
+          </Link>
+        </div>
+      </section>
     </div>
   );
 }
@@ -89,13 +136,13 @@ const steps = [
   {
     name: 'Composer',
     text: 'Start with a prompt, a reference or an existing project.',
-    image: 'composer.jpg',
+    image: 'composer',
     alt: 'A new conversation in the Runly desktop composer.',
   },
   {
     name: 'Projects',
     text: 'Keep related chats and files together.',
-    image: 'projects.png',
+    image: 'projects',
     alt: 'Fieldwork in the project sidebar with its portfolio and artwork chats.',
   },
   {
@@ -105,14 +152,13 @@ const steps = [
   {
     name: 'Live preview',
     text: 'See your work update beside the chat.',
-    image: 'runtime-chat-window.webp',
+    image: 'runtime-chat-window',
     alt: 'Chat alongside a live preview of the Fieldwork website.',
   },
   {
     name: 'Device views',
     text: 'Check layouts on desktop and mobile.',
-    image: 'phone-preview.jpg',
-    alt: 'A phone-sized web app preview beside the code chat.',
+    devices: true,
   },
 ];
 const tools = [
@@ -125,18 +171,6 @@ const tools = [
   { name: 'Integrations', icon: Blocks, copy: 'Connect your tools.' },
 ];
 
-function NextStep() {
-  return (
-    <div className="next-step">
-      <Link to="/download" className="btn btn-primary">
-        Get Runly <ArrowRight size={16} />
-      </Link>
-      <Link to="/pricing" className="inline-link">
-        Compare plans <ArrowRight size={16} />
-      </Link>
-    </div>
-  );
-}
 export function Software() {
   const [active, choose] = useState(0);
   const step = steps[active];
@@ -148,6 +182,7 @@ export function Software() {
         <h1>
           <Words text="Inside" quiet="Runly." />
         </h1>
+        <p>One desktop app for the conversation, the preview and the finishing work.</p>
       </header>
       <section data-reveal className="workspace-tour" aria-label="Workspace tour">
         <div role="group" ref={switcher} aria-label="Workspace features" className="tour-switch">
@@ -175,24 +210,14 @@ export function Software() {
             {steps.map((item, index) => (
               <div key={item.name} aria-hidden={index !== active} className="feature-slide">
                 {item.image ? (
-                  <a
-                    href={'/studios/' + item.image}
-                    tabIndex={index === active ? 0 : -1}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    aria-label={'Open full-size ' + item.name + ' screenshot in a new tab'}
-                  >
-                    <img
-                      width="1600"
-                      height="1000"
-                      loading={index === 0 ? 'eager' : 'lazy'}
-                      src={'/studios/' + item.image}
-                      alt={item.alt}
-                    />
-                    <span className="expand-mark">
-                      <Maximize2 size={16} />
-                    </span>
-                  </a>
+                  <Shot
+                    name={item.image}
+                    alt={item.alt}
+                    eager={index === 0}
+                    sizes="(max-width: 920px) 90vw, 980px"
+                  />
+                ) : item.devices ? (
+                  <DeviceViews />
                 ) : (
                   <ModelPreview />
                 )}
@@ -220,7 +245,17 @@ export function Software() {
         </div>
         <StudioDemo />
       </section>
-      <NextStep />
+      <section className="page-end" data-reveal>
+        <h2>Ready when you are.</h2>
+        <div>
+          <Link to="/download" className="btn btn-primary">
+            Get Runly <ArrowRight size={16} />
+          </Link>
+          <Link to="/pricing" className="btn btn-secondary">
+            Compare plans
+          </Link>
+        </div>
+      </section>
     </div>
   );
 }

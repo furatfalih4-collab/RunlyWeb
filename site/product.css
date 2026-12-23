@@ -1,5 +1,4 @@
 /* Product, workspace tour and distribution use the shared public header and sky. */
-.public-wrap .product-page,
 .public-wrap .software-page,
 .public-wrap .download-intro {
   width: min(1120px, 100% - 2 * var(--gutter));
@@ -22,36 +21,11 @@
   color: var(--muted);
   letter-spacing: -0.015em;
 }
-.project-gallery,
-.platforms,
 .tool-list {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: clamp(16px, 2.1vw, 32px);
 }
-.project-gallery article,
-.platform {
-  min-width: 0;
-  border-radius: 22px;
-  overflow: hidden;
-  background: var(--surface);
-  box-shadow: var(--shadow);
-  border: 1px solid var(--border);
-}
-.project-gallery img {
-  width: 100%;
-  aspect-ratio: 1.74;
-  height: auto;
-  object-fit: cover;
-}
-.project-text {
-  padding: clamp(20px, 2vw, 30px);
-}
-.project-text h2 {
-  font-size: clamp(22px, 1.9vw, 28px);
-  margin: 0 auto 10px;
-}
-.project-text p,
 .tool-list p {
   font-size: 16px;
 }
@@ -71,20 +45,6 @@
   font-size: 17px;
   max-width: 38ch;
 }
-.next-step,
-.catalog-tools {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 16px 28px;
-  flex-wrap: wrap;
-}
-.next-step {
-  margin: clamp(48px, 5vw, 80px) auto clamp(80px, 10vw, 144px);
-}
-.next-step .btn {
-  padding: 14px 24px;
-}
 .studio-link {
   margin: 18px auto 0;
 }
@@ -98,54 +58,6 @@
   text-wrap: balance;
   font-size: 17px;
   animation: enter var(--duration-fast) var(--ease-smooth-out);
-}
-.feature-stage {
-  width: min(100%, 930px);
-  margin: auto;
-  position: relative;
-  aspect-ratio: 8/5;
-  border-radius: clamp(10px, 1.6vw, 22px);
-  background: linear-gradient(#e1eeff, #f3f7fc);
-  isolation: isolate;
-}
-.feature-slide {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  opacity: 1;
-  transition: opacity var(--duration-slow) var(--ease-smooth-out);
-  border-radius: inherit;
-}
-.feature-slide[aria-hidden='true'] {
-  opacity: 0;
-  pointer-events: none;
-}
-.feature-slide > a {
-  display: block;
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  cursor: zoom-in;
-}
-.feature-slide > a:hover .expand-mark {
-  background: var(--accent);
-}
-.feature-slide img {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-  background: #0c1626;
-  border-radius: inherit;
-  box-shadow: var(--paper-shadow);
-}
-.feature-stage .model-scene::before {
-  content: none;
-}
-.feature-stage .model-scene {
-  width: 82%;
-  max-width: 710px;
 }
 .tool-list {
   max-width: 930px;
@@ -204,60 +116,6 @@
 .try-studio .grade-control input {
   height: 36px;
 }
-.platforms {
-  max-width: 984px;
-  margin: auto;
-  gap: 20px;
-}
-.platform {
-  padding: clamp(22px, 2.4vw, 36px);
-  text-align: center;
-  overflow: visible;
-  background: #ffffffed;
-}
-.os-mark {
-  margin: 0 auto 20px;
-  width: 66px;
-  height: 66px;
-  display: grid;
-  place-items: center;
-  border-radius: 18px;
-  background: var(--accent-subtle);
-  color: var(--accent);
-}
-.platform:nth-child(2) .os-mark {
-  color: var(--text);
-  background: var(--surface-subtle);
-}
-.platform:nth-child(3) .os-mark {
-  color: #386f71;
-  background: #e8f6f6;
-}
-.platform h2 {
-  font-size: 28px;
-  line-height: 1.15;
-}
-.platform p {
-  margin: 6px auto 25px;
-  color: var(--muted);
-  font-size: 15px;
-  overflow-wrap: anywhere;
-}
-.platform .release-main {
-  display: block;
-}
-.platform .btn {
-  width: 100%;
-  min-height: 44px;
-  border-radius: 99px;
-  white-space: normal;
-}
-.platform .btn:disabled {
-  opacity: 1;
-  background: var(--surface-subtle);
-  border-color: var(--border);
-  color: var(--muted);
-}
 .installer + .installer {
   border-top: 1px solid var(--border);
   padding-top: 18px;
@@ -278,28 +136,13 @@
   overflow-wrap: anywhere;
   margin-top: 10px;
 }
-.catalog-tools {
-  margin: 24px auto 0;
-  font-size: 14px;
-  color: var(--muted);
-  letter-spacing: -0.01em;
-  gap: 6px 22px;
-  min-height: 38px;
-  text-align: center;
-}
 .download-intro {
   padding-bottom: clamp(68px, 10vw, 150px);
-}
-.platform .installer > .btn:disabled {
-  margin-top: clamp(16px, 2.4vw, 34px);
 }
 .account-placeholder .btn {
   margin-top: 24px;
 }
 @media (max-width: 960px) {
-  .platform {
-    padding-inline: 14px;
-  }
   .try-studio {
     grid-template-columns: 1fr;
     text-align: center;
@@ -316,44 +159,14 @@
   }
 }
 @media (max-width: 760px) {
-  .project-gallery,
-  .platforms,
   .tool-list {
     grid-template-columns: 1fr;
     max-width: 470px;
     margin-inline: auto;
   }
-  .platform {
-    display: grid;
-    grid-template-columns: auto 1fr;
-    align-items: center;
-    text-align: left;
-    padding: 20px;
-    gap: 0 18px;
-  }
-  .platform h2 {
-    font-size: 23px;
-  }
-  .platform p {
-    margin: 3px 0 12px;
-    font-size: 14px;
-  }
-  .platform .os-mark {
-    width: 52px;
-    height: 52px;
-    margin: 0;
-    grid-row: span 2;
-    align-self: start;
-  }
-  .platform .os-mark svg {
-    width: 24px;
-  }
   .installer {
     grid-column: 2;
     min-width: 0;
-  }
-  .platform .btn {
-    font-size: 14px;
   }
   .tool-list {
     margin-top: 38px;
@@ -376,23 +189,8 @@
     min-height: 4.68em;
     margin-bottom: 24px;
   }
-  .next-step {
-    margin-block: 48px 76px;
-  }
 }
 @media (max-width: 600px) {
-  .feature-stage .model-panels {
-    flex-direction: row;
-    align-items: center;
-  }
-  .feature-stage .model-panels img:first-child {
-    width: 52%;
-    align-self: center;
-  }
-  .feature-stage .model-panels img:last-child {
-    width: 46%;
-    align-self: center;
-  }
   .try-studio .studio-demo {
     max-width: 400px;
     grid-template-columns: 1fr;

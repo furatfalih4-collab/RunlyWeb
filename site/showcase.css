@@ -140,73 +140,6 @@
 .editor-caption {
   animation: enter var(--duration-fast) var(--ease-smooth-out);
 }
-.expand-mark {
-  display: grid;
-  place-items: center;
-  position: absolute;
-  bottom: 12px;
-  right: 12px;
-  width: 38px;
-  aspect-ratio: 1;
-  background: #101116e8;
-  border: 1px solid #ffffff33;
-  border-radius: 50%;
-  transition: background var(--duration-quick);
-}
-.editor-zoom {
-  position: fixed;
-  inset: 0;
-  margin: auto;
-  border: 0;
-  padding: 0;
-  max-width: 96%;
-  width: min(1440px, 143dvh);
-  background: transparent;
-  color: white;
-}
-.editor-zoom[open] {
-  animation: enter var(--duration-fast) var(--ease-smooth-out);
-}
-.editor-zoom::backdrop {
-  background: #030305f5;
-  backdrop-filter: blur(8px);
-}
-body:has(.editor-zoom[open], .basic-models[open]) {
-  overflow: hidden;
-}
-.zoom-controls {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 0 6px 8px;
-}
-.zoom-controls button {
-  width: 40px;
-  aspect-ratio: 1;
-  border-radius: 50%;
-  background: #ffffff14;
-  display: grid;
-  place-items: center;
-}
-.zoom-controls button:hover {
-  background: #ffffff30;
-}
-.zoom-controls .zoom-toggle {
-  display: none;
-}
-.zoom-canvas {
-  overflow: auto;
-  overscroll-behavior: contain;
-}
-@media (max-width: 1000px) and (max-aspect-ratio: 7/5) {
-  .zoom-controls .zoom-toggle {
-    display: grid;
-    margin: 0 8px 0 auto;
-  }
-  .zoom-canvas[data-view='detail'] > div {
-    min-width: min(1120px, 120dvh);
-  }
-}
 .freely-section,
 .download-intro {
   isolation: isolate;
@@ -244,11 +177,6 @@ body:has(.editor-zoom[open], .basic-models[open]) {
 }
 .freely-section .extension-action:hover:not(:disabled) {
   background: #0c1d36;
-}
-.landing .editor-zoom {
-  --muted: #c1c0bd;
-  --border: #333437;
-  --surface-hover: #2a2b2f;
 }
 @media (max-width: 760px) {
   .landing :is(.feature-copy, .editor-heading) h2 {
@@ -409,11 +337,6 @@ body:has(.editor-zoom[open], .basic-models[open]) {
     font-size: 14px;
     gap: 8px;
     padding-inline: 14px;
-  }
-  .expand-mark {
-    width: 32px;
-    right: 6px;
-    bottom: 6px;
   }
 }
 @media (max-width: 375px) {

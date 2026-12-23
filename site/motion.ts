@@ -33,8 +33,8 @@ export function useGlide(
       const edges = {
         left,
         top,
-        right: track.scrollWidth - left - offsetWidth,
-        bottom: track.scrollHeight - top - offsetHeight,
+        right: track.clientWidth - left - offsetWidth,
+        bottom: track.clientHeight - top - offsetHeight,
       };
       for (const [edge, value] of Object.entries(edges))
         track.style.setProperty('--glide-' + edge, value + 'px');

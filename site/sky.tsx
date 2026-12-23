@@ -1,14 +1,22 @@
 import { useEffect, useLayoutEffect, useRef, type RefObject } from 'react';
 
 const clouds = [
-  ['cirrus-1', 'far wisp-left'],
-  ['cirrus-2', 'far wisp-right'],
-  ['cumulus-2', 'mid drift-small'],
-  ['cumulus-0', 'near bank-left'],
-  ['cumulus-1', 'near bank-right'],
+  ['puff', 'far puff-high'],
+  ['puff', 'mid puff-low'],
+  ['left', 'near bank-left'],
+  ['right', 'near bank-right'],
 ] as const;
 
-/** Layered clouds. CSS drifts each one; the pointer and scroll position add depth. */
+/** Four renders of real cloud volumes, layered from far to near. */
+export function Clouds() {
+  return clouds.map(([image, place]) => (
+    <div className={'cloud ' + place} key={place}>
+      <img src={'/landing/cloud-' + image + '.webp'} alt="" draggable={false} />
+    </div>
+  ));
+}
+
+/** The sky behind a page. CSS drifts each cloud; the pointer and scroll position add depth. */
 export function Sky() {
   const sky = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -34,11 +42,7 @@ export function Sky() {
   }, []);
   return (
     <div className="sky" ref={sky} aria-hidden>
-      {clouds.map(([image, place]) => (
-        <div className={'cloud ' + place} key={image}>
-          <img src={'/landing/' + image + '.webp'} alt="" draggable={false} />
-        </div>
-      ))}
+      <Clouds />
     </div>
   );
 }

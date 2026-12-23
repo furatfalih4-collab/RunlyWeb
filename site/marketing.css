@@ -97,12 +97,6 @@
 .release-article {
   max-width: 960px;
 }
-.release-preview {
-  display: block;
-  width: 100%;
-  height: auto;
-  border-radius: 20px;
-}
 .release-article section {
   margin: 60px auto;
   max-width: 650px;
@@ -115,28 +109,6 @@
   font-size: 17px;
   line-height: 1.65;
   color: var(--muted);
-}
-.price-page .plan-card {
-  border-radius: 22px;
-  padding: clamp(22px, 2vw, 30px);
-  gap: 20px;
-}
-.price-page .plan-action {
-  border-radius: 10px;
-}
-.price-page [data-tier='1'] .plan-action {
-  color: var(--text);
-  background: var(--surface-hover);
-}
-.price-page [data-tier='1'] .plan-action:hover {
-  background: var(--border);
-}
-.price-page .plan-credit {
-  color: var(--muted);
-}
-.price-page .plan-card .price {
-  font-size: 39px;
-  color: var(--text);
 }
 .faq {
   display: grid;
@@ -237,16 +209,6 @@
 }
 .help-list .faq > div > svg {
   margin-bottom: 14px;
-}
-@media (min-width: 1120px) {
-  .price-page .plans-grid {
-    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-  }
-}
-@media (max-width: 1119px) and (min-width: 650px) {
-  .price-page .plans-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
 }
 @media (max-width: 700px) {
   .faq,

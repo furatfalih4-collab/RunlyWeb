@@ -14,11 +14,14 @@ Workflow credit: [Unslop](https://github.com/heydamir/unslop) by [Damir Sokolovs
 
 ## Website: daylight theme
 
-The static site (`site/`) uses a daylight sky at the top and foot of each public page, with white working space between. The Runly mark formed from cloud is the signature element; controls and content stay plain.
+The static site (`site/`) uses a daylight sky at the top and foot of each public page, with white working space between. Clouds and the app's own windows are the only decoration; controls and content stay plain.
 
 - `site/sky.css` holds the theme: sky and glass tokens, pills, cards and account surfaces. Type is San Francisco on Apple devices and Geist elsewhere.
 - `site/motion.css` holds the motion: headline and scroll entrances, cloud drift, scroll-linked depth and press feedback. Its animations sit behind `prefers-reduced-motion: no-preference`.
 - `site/header.css` holds the header, the full-screen menu below 921px, the footer and `.glide`, the single highlight used by every switch. `useGlide` in `site/motion.ts` measures the current control, so a highlight never leaves its track.
-- `site/scenes.css` holds the 3D scenes: the layered cloud mark, the editor turntable, the workflow story and the toolkit cards. `data-tilt` makes a surface lean toward the pointer. Animate `transform`, `translate` and `opacity` here, and avoid blur on large surfaces.
+- `site/scenes.css` holds the 3D scenes: the editor turntable, the workflow story and the toolkit cards. `data-tilt` makes a surface lean toward the pointer. Animate `transform`, `translate` and `opacity` here, and avoid blur on large surfaces.
+- `site/pages.css` holds the scenes for Product, Software, Pricing, Download, sign-in and the closing sky.
+- `site/shots.tsx` renders every app picture. `Shot` serves a small and a large file by screen density, and `Detail` shows a close view of one part of a window. Pictures are not links and do not zoom.
+- `public/landing/cloud-*.webp` are renders of lit cloud volumes. Their bases fade to nothing, so they can overlap the page without an edge.
 - `site/sky.tsx` renders the clouds and the `useReveal` hook. Add `data-reveal` to an element to give it an entrance. The entrance is CSS, so content stays visible without JavaScript.
 - Glass is used on navigation only. Text colors on the sky are `--on-sky` and `--on-sky-muted`; keep at least 4.5:1 when changing the sky.

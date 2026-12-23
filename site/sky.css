@@ -50,86 +50,6 @@
 }
 
 /* Sky */
-.sky {
-  position: absolute;
-  inset: 0 0 auto;
-  height: var(--horizon);
-  z-index: -1;
-  overflow: hidden;
-  pointer-events: none;
-  background: linear-gradient(
-    var(--sky-high),
-    var(--sky-mid) 38%,
-    var(--sky-low) 68%,
-    #edf7ff 86%,
-    var(--page)
-  );
-}
-.cloud {
-  position: absolute;
-  transform: translate3d(
-    calc(var(--look-x) * var(--depth) * -1),
-    calc(var(--look-y) * var(--depth) * -0.5),
-    0
-  );
-  transition: transform 1.2s var(--ease-smooth-out);
-}
-.cloud img {
-  width: 100%;
-  height: auto;
-  max-width: none;
-}
-.cloud.far {
-  --depth: 14px;
-  opacity: 0.55;
-}
-.cloud.mid {
-  --depth: 30px;
-  opacity: 0.8;
-}
-.cloud.near {
-  --depth: 56px;
-  opacity: 0.94;
-}
-.wisp-left {
-  left: 2%;
-  top: 6%;
-  width: 34%;
-}
-.wisp-right {
-  right: -2%;
-  top: 10%;
-  width: 36%;
-}
-.drift-small {
-  left: 84%;
-  top: 14%;
-  width: 11%;
-}
-.bank-left {
-  left: -19%;
-  top: 40%;
-  width: 52%;
-}
-.bank-right {
-  right: -20%;
-  top: 34%;
-  width: 54%;
-}
-.public-wrap:not(.landing) .bank-left {
-  top: 44%;
-  left: -24%;
-}
-.public-wrap:not(.landing) .bank-right {
-  top: 34%;
-  right: -26%;
-}
-
-.landing .drift-small {
-  left: 3%;
-  top: 31%;
-  width: 13%;
-}
 
 /* Navigation floats: clear over the sky, glass once content is under it. */
 .public-wrap {
@@ -209,50 +129,7 @@
     text-align: left;
   }
 }
-.project-gallery {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 20px;
-}
-.project-gallery article {
-  position: relative;
-  border: 0;
-  border-radius: 28px;
-  aspect-ratio: 1.5;
-  isolation: isolate;
-  color: white;
-}
-.project-gallery article:first-child {
-  grid-column: 1 / -1;
-  aspect-ratio: 2.35;
-}
-.project-gallery img {
-  position: absolute;
-  inset: 0;
-  height: 100%;
-  aspect-ratio: auto;
-  z-index: -2;
-}
-.project-gallery article::after {
-  content: '';
-  position: absolute;
-  inset: 40% 0 0;
-  z-index: -1;
-  background: linear-gradient(transparent, #07101ed9);
-}
-.project-text {
-  position: absolute;
-  inset: auto 0 0;
-}
-.project-text h2 {
-  font-size: clamp(24px, 2.4vw, 36px);
-  margin-bottom: 4px;
-}
-.product-page .project-text p {
-  color: #f1f6ff;
-  font-size: 17px;
-}
-.public-wrap .plan-card,
-.public-wrap .platform {
+.public-wrap .plan-card {
   border: 0;
   border-radius: 28px;
   box-shadow: var(--lift);
@@ -264,19 +141,6 @@
 .account-content .plan-card[data-tier] .feature-list svg {
   color: var(--accent);
   background: var(--accent-subtle);
-}
-.price-page [data-tier='1'] .plan-action {
-  background: #e9f1fa;
-}
-.price-page .plan-card .price {
-  font-size: clamp(38px, 3.6vw, 52px);
-  letter-spacing: -0.05em;
-}
-.os-mark,
-.platform:nth-child(n) .os-mark {
-  color: var(--on-sky);
-  background: linear-gradient(#dcedfd, #f3f9ff);
-  border-radius: 20px;
 }
 .help-search {
   border: 0;
@@ -302,9 +166,6 @@
 }
 .help-list .question:last-child {
   border-bottom: 0;
-}
-.catalog-tools .inline-link {
-  color: var(--on-sky);
 }
 .question {
   border-color: #dde7f2;
@@ -398,15 +259,6 @@
   border-radius: 32px;
   background: linear-gradient(var(--sky-high), var(--sky-mid) 55%, var(--sky-low));
 }
-.sign-scene .sign-sky::before,
-.sign-scene .sign-sky::after {
-  inset-inline: -14%;
-}
-.sign-scene .sign-sky::after {
-  background-size: 92% auto;
-  background-position: left 30% bottom -14svh;
-  inset-block-end: -8%;
-}
 .sign-scene .sign-nav :is(.wordmark, .brand-dot) {
   color: var(--on-sky);
 }
@@ -422,22 +274,7 @@
   .public-wrap {
   }
 }
-@media (min-width: 681px) and (max-width: 840px) {
-  .sign-scene .sign-sky::after {
-    background-size: 44% auto;
-    background-position: left 0 bottom -30px;
-  }
-}
 @media (max-width: 760px) {
-  .project-gallery {
-    grid-template-columns: 1fr;
-    max-width: none;
-    gap: 14px;
-  }
-  .project-gallery article:nth-child(n) {
-    aspect-ratio: 1.45;
-    border-radius: 24px;
-  }
   .tool-list {
     max-width: none;
     gap: 12px;
@@ -450,15 +287,6 @@
   .public-wrap.landing {
     --horizon: 920px;
   }
-  .sign-scene .sign-sky::after {
-    background-size: 66% auto;
-    background-position: left -10px bottom -16px;
-  }
-  .landing .drift-small {
-    left: 4%;
-    top: 14%;
-    width: 30%;
-  }
   .hero h1 {
     font-size: clamp(46px, 13.4vw, 72px);
     line-height: 1;
@@ -470,29 +298,117 @@
   .hero-actions > * {
     min-width: 236px;
   }
-  .bank-left,
-  .public-wrap:not(.landing) .bank-left {
-    width: 100%;
-    left: -56%;
-    top: 47%;
-  }
-  .bank-right,
-  .public-wrap:not(.landing) .bank-right {
-    width: 104%;
-    right: -60%;
-    top: 34%;
-  }
-  .wisp-left,
-  .wisp-right {
-    width: 80%;
-  }
 }
 @media (prefers-contrast: more) {
   .public-wrap {
     --muted: #2c3a50;
     --on-sky-muted: var(--on-sky);
   }
-  .cloud {
-    opacity: 0.4;
+}
+
+/*
+ * Clouds. Each file is a render of a lit volume whose base thins to nothing,
+ * so banks can overlap each other, the sky and the page without an edge.
+ */
+.sky {
+  position: absolute;
+  inset: 0 0 auto;
+  height: var(--horizon);
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+  background: linear-gradient(#4a8fe8, #7db6f3 34%, #b9dcfa 62%, #eaf5fe 84%, var(--page));
+}
+.cloud {
+  position: absolute;
+  transform: translate3d(
+    calc(var(--look-x, 0) * var(--depth) * -1),
+    calc(var(--look-y, 0) * var(--depth) * -0.5),
+    0
+  );
+  transition: transform 1.2s var(--ease-smooth-out);
+}
+.cloud img {
+  display: block;
+  width: 100%;
+  max-width: none;
+  height: auto;
+}
+.cloud.far {
+  --depth: 12px;
+  opacity: 0.8;
+}
+.cloud.mid {
+  --depth: 26px;
+  opacity: 0.92;
+}
+.cloud.near {
+  --depth: 50px;
+}
+.puff-high {
+  left: 8%;
+  top: 17%;
+  width: max(9%, 90px);
+}
+.puff-low {
+  right: 13%;
+  top: 12%;
+  width: max(12%, 110px);
+}
+.bank-left {
+  left: -10%;
+  bottom: 4%;
+  width: max(62%, 620px);
+}
+.bank-right {
+  right: -9%;
+  bottom: 7%;
+  width: max(66%, 660px);
+}
+.landing .bank-left {
+  bottom: 17%;
+}
+.landing .bank-right {
+  bottom: 21%;
+}
+@media (max-width: 760px) {
+  .bank-left {
+    left: -270px;
+  }
+  .bank-right {
+    right: -260px;
+  }
+  .puff-high {
+    left: 2%;
+  }
+  .puff-low {
+    right: 3%;
+    top: 9%;
+  }
+  .landing .bank-left {
+    bottom: 26%;
+  }
+  .landing .bank-right {
+    bottom: 34%;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .cloud img {
+    animation: drift 40s ease-in-out infinite alternate;
+  }
+  .cloud:nth-child(even) img {
+    animation-duration: 56s;
+    animation-direction: alternate-reverse;
+  }
+  @supports (animation-timeline: scroll()) {
+    .public-wrap .cloud {
+      animation: part linear both;
+      animation-timeline: scroll();
+      animation-range: 0 1100px;
+      --rise: 120px;
+    }
+    .public-wrap .cloud.near {
+      --rise: -50px;
+    }
   }
 }

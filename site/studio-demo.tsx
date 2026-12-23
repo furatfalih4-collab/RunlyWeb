@@ -8,7 +8,7 @@ const waveform = Array.from({ length: 84 }, (_, i) => {
   const h = Math.round(1 + Math.abs(Math.sin(i * 13.1) * Math.sin(i * 0.23)) * 10);
   return 'M' + (i * 3 + 1) + ' ' + (12 - h) + 'v' + 2 * h;
 }).join(' ');
-const art = (clip: string) => 'url(/studios/' + clip + '.webp)';
+const art = (clip: string) => 'url(/studios/' + clip + '-small.webp)';
 
 // A local, silent storyboard. Only render motion while the visitor plays it.
 export function StudioDemo() {

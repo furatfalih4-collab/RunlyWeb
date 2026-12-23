@@ -1,6 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Check, Copy, Download, Terminal } from 'lucide-react';
-import { Link } from 'react-router-dom';
 import { api, safeExternalUrl, type Plan, type Release } from './api';
 import { monthlyBudget, subscriptions } from '../shared/subscriptions';
 import { useResource } from './ui';
@@ -71,6 +70,13 @@ function platformName(platform: string) {
 }
 export function DownloadOptions() {
   const { value, loading } = useResource((signal) => api.releases(signal));
+  // Known only in the browser, so the static page starts without a match.
+  const [own, setOwn] = useState('');
+  useEffect(() => {
+    const agent = navigator.userAgent;
+    if (/android|iphone|ipad|mobile/i.test(agent)) return;
+    setOwn(/windows/i.test(agent) ? 'Windows' : /mac os/i.test(agent) ? 'macOS' : 'Linux');
+  }, []);
   const groups = new Map(
     platforms.map(({ name }) => [name, [] as Array<{ release: Release; url: string }>]),
   );
@@ -89,7 +95,8 @@ export function DownloadOptions() {
     <>
       <div className="platforms" aria-busy={loading}>
         {[...groups].map(([name, items]) => (
-          <article className="platform" key={name} data-reveal>
+          <article className="platform" key={name} data-own={name === own} data-reveal data-tilt>
+            {name === own && <span className="own-label">Your computer</span>}
             <div className="os-mark">
               <PlatformMark name={name} />
             </div>
@@ -114,11 +121,6 @@ export function DownloadOptions() {
             )}
           </article>
         ))}
-      </div>
-      <div className="catalog-tools">
-        <Link className="inline-link" to="/software">
-          Explore Runly
-        </Link>
       </div>
     </>
   );
