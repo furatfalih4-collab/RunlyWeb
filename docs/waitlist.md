@@ -1,6 +1,6 @@
 # Waitlist
 
-While the waitlist is on, visitors see only the waitlist page and the policies. They join with a name and an email address, confirm the address with a code, and get a number. The page follows Supabase live, so the count moves as people join and the door opens the moment an administrator lets someone in or stops the waitlist.
+While the waitlist is on, visitors see only the waitlist page and the policies. They join with a name and an email address, confirm the address with a code, and get a number. The visible page checks RunlyServer every five seconds for changes to the queue and access.
 
 Try it without Supabase:
 
@@ -10,20 +10,11 @@ npm run dev:waitlist
 
 Any email works and the code is `123456`. An address that starts with `admin` opens the admin desk. The line starts empty, counts only people who join in that browser, and never sends email. Tabs share it: open an invite link in a second tab, join with another address, and the first tab moves ahead.
 
-## The Runly project
+## Production
 
-The database, the invites and the email function are installed in the Supabase project **Runly** (`qrszzhqhtanugmdmwjng`). What is left:
+A production build always asks RunlyServer at `POST /v1/waitlist` for the current state. The desk controls access at runtime. If RunlyServer is unavailable, new visits stay on the retry screen. Local samples are separate.
 
-1. Set up custom SMTP and the code template (step 2 below).
-2. Add the two email secrets (step 3 below). `SITE_URL` is optional and defaults to `https://runly-ai.xyz`.
-3. Build the site with these values. Both are public by design.
-
-   ```sh
-   VITE_SUPABASE_URL=https://qrszzhqhtanugmdmwjng.supabase.co
-   VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_jfMN-ZoXzqGnkHzF7pNeyw_968Pwte8
-   ```
-
-Do step 1 before step 3. Once built with these values the site is locked, and without a working email sender nobody can get a code, administrators included.
+Run the waitlist profile in the Runly-Server repository. Only that process needs `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY`. It holds the Supabase access token in memory and returns an opaque HttpOnly cookie with a lifetime under an hour. Restarting the process signs waitlist visitors out. Product sessions use separate RunlyServer endpoints. No Supabase configuration goes into Vite.
 
 ## Set it up
 
@@ -51,7 +42,7 @@ You need a Supabase project and an account with an email sender. These steps use
    insert into runly_private.waitlist_admins (email) values ('you@your-domain');
    ```
 
-5. **The site.** Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` when building. The publishable key is meant to be public. Never use the secret or service role key here. Without these two values the build has no waitlist and the site is open.
+5. **The site.** Serve the static build and forward only `/v1/waitlist` to the waitlist profile over loopback. See the sample Caddyfile in Runly-Server. The queue updates while the tab is visible.
 
 ## Run it
 

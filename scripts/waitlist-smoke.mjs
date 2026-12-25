@@ -1,4 +1,4 @@
-// Builds the site with a pretend Supabase project and checks that the waitlist
+// Builds the site with a simulated RunlyServer and checks that the waitlist
 // keeps people out, lets them join and opens the door when they are let in.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
@@ -7,17 +7,11 @@ import { createServer } from 'node:http';
 import path from 'node:path';
 import { chromium } from 'playwright';
 
-const supabase = 'https://waitlist.example.test';
 const output = path.resolve('dist/waitlist-smoke');
 const build = spawnSync(
   'npx',
   ['vite', 'build', '--config', 'vite.site.config.ts', '--outDir', output, '--logLevel', 'error'],
   {
-    env: {
-      ...process.env,
-      VITE_SUPABASE_URL: supabase,
-      VITE_SUPABASE_PUBLISHABLE_KEY: 'test-key',
-    },
     stdio: 'inherit',
     shell: process.platform === 'win32',
   },
@@ -43,11 +37,12 @@ const server = createServer(async (request, response) => {
 await new Promise((done) => server.listen(0, '127.0.0.1', done));
 const origin = `http://127.0.0.1:${server.address().port}`;
 
-const state = { active: true, joined: 41, access_revision: 0 };
+const state = { active: true, joined: 41, revision: 0 };
+let signedIn = false;
 let entry = null;
 let admin = false;
 const calls = [];
-const browser = await chromium.launch();
+const browser = await chromium.launch({ channel: process.env.RUNLY_BROWSER_CHANNEL });
 try {
   const context = await browser.newContext({ reducedMotion: 'reduce', colorScheme: 'light' });
   const page = await context.newPage();
@@ -59,32 +54,27 @@ try {
       ? route.fulfill({ status: 401, json: {} })
       : route.fallback(),
   );
-  await context.route(supabase + '/**', async (route) => {
+  const endpoint = origin + '/v1/waitlist';
+  context.on('request', (req) => {
+    if (req.url().includes('supabase.co')) problems.push('Unexpected direct Supabase request');
+  });
+  await context.route(endpoint, async (route) => {
     const request = route.request();
-    const { pathname } = new URL(request.url());
-    const headers = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*' };
-    if (request.method() === 'OPTIONS') return route.fulfill({ status: 204, headers });
-    const reply = (json, status = 200) => route.fulfill({ status, json, headers });
-    const data = request.postData() ? request.postDataJSON() : null;
-    calls.push([pathname, data]);
-    if (pathname === '/rest/v1/waitlist_state') return reply(state);
-    if (pathname === '/auth/v1/otp') return reply({});
-    if (pathname === '/auth/v1/verify') {
-      if (data.token !== '246810')
-        return reply({ code: 403, error_code: 'otp_expired', msg: 'Expired' }, 403);
-      const part = (value) => Buffer.from(JSON.stringify(value)).toString('base64url');
-      const exp = Math.floor(Date.now() / 1000) + 3600;
-      return reply({
-        access_token: `${part({ alg: 'HS256' })}.${part({ sub: 'user', exp })}.sig`,
-        token_type: 'bearer',
-        expires_in: 3600,
-        expires_at: exp,
-        refresh_token: 'refresh',
-        user: { id: 'user', email: data.email, user_metadata: {} },
-      });
+    assert.equal(request.method(), 'POST');
+    assert.equal(request.headers()['x-runly-request'], 'waitlist');
+    const reply = (json, status = 200) =>
+      route.fulfill({ status, json, headers: { 'Access-Control-Allow-Origin': '*' } });
+    const data = request.postDataJSON();
+    calls.push([data.action, data]);
+    if (data.action === 'state') return reply({ ...state, signedIn });
+    if (data.action === 'sendCode') return reply({});
+    if (data.action === 'checkCode') {
+      if (data.code !== '246810') return reply({ error: 'code' }, 400);
+      signedIn = true;
+      return reply({ ok: true });
     }
-    if (pathname === '/rest/v1/rpc/waitlist_me') return reply({ admin, entry });
-    if (pathname === '/rest/v1/rpc/waitlist_join') {
+    if (data.action === 'me') return reply({ admin, entry });
+    if (data.action === 'join') {
       entry = {
         name: data.display_name,
         number: 42,
@@ -98,9 +88,6 @@ try {
     }
     return reply({ message: 'Fixture endpoint missing' }, 404);
   });
-
-  // No live connection here, so the page falls back to asking now and then.
-  await context.routeWebSocket(/waitlist\.example\.test/, (socket) => socket.close());
 
   // Every page of the site leads to the waitlist, except the policies.
   for (const route of ['/pricing', '/account/admin', '/download']) {
@@ -135,7 +122,7 @@ try {
   await page.getByLabel('Name').fill('Ada Rider');
   await page.getByLabel('Email').fill('ada@example.test');
   await page.getByRole('button', { name: 'Join the waitlist' }).click();
-  assert(!calls.some(([route]) => route === '/auth/v1/otp'), 'The terms come first');
+  assert(!calls.some(([route]) => route === 'sendCode'), 'The terms come first');
   await page.getByLabel(/I agree/).check();
   await page.getByRole('button', { name: 'Join the waitlist' }).click();
   await page.getByLabel('Code').fill('111111');
@@ -144,15 +131,15 @@ try {
   await page.getByLabel('Code').fill('246810');
   await page.getByRole('button', { name: 'Confirm and join' }).click();
   await page.getByRole('heading', { name: 'Your place in line 8' }).waitFor();
-  const [, otp] = calls.find(([route]) => route === '/auth/v1/otp');
-  assert.equal(otp.data.waitlist_name, 'Ada Rider');
-  const [, join] = calls.find(([route]) => route.endsWith('waitlist_join'));
+  const [, otp] = calls.find(([route]) => route === 'sendCode');
+  assert.equal(otp.name, 'Ada Rider');
+  const [, join] = calls.find(([route]) => route === 'join');
   assert.equal(join.invite, 'friendcode');
   assert.equal(
     await page.getByLabel('Your invite link').inputValue(),
     'runly-ai.xyz/?invite=mycode',
   );
-  assert.match(join.agreed_version, /^\d{4}-\d{2}-\d{2}$/);
+  assert.match(join.version, /^\d{4}-\d{2}-\d{2}$/);
 
   // Still waiting after a reload, and inside once someone lets them in.
   await page.goto(origin + '/pricing');
@@ -199,9 +186,9 @@ try {
   assert.equal(await inside.getByRole('button', { name: 'Allow all' }).count(), 0);
   await guest.close();
 
-  // When Supabase cannot be reached the site stays shut.
-  await context.unroute(supabase + '/**');
-  await context.route(supabase + '/**', (route) => route.abort());
+  // When RunlyServer cannot be reached the site stays shut.
+  await context.unroute(endpoint);
+  await context.route(endpoint, (route) => route.abort());
   await page.goto(origin + '/pricing');
   await page.getByRole('button', { name: 'Retry' }).waitFor();
   assert.equal(await page.getByRole('heading', { name: 'Make room' }).count(), 0);

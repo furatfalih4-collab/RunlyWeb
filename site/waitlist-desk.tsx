@@ -48,7 +48,7 @@ export function WaitlistDesk() {
         <div className="empty-state compact">
           <DoorOpen size={26} aria-hidden />
           <h3>The waitlist isn’t connected yet</h3>
-          <p>Everyone can open the site until this build is connected to Supabase.</p>
+          <p>This preview has no waitlist service.</p>
         </div>
       </section>
     );
@@ -87,7 +87,7 @@ function DeskSignIn({ client }: { client: Waitlist }) {
       <form className="field-stack" onSubmit={submit}>
         <h2>Confirm it’s you</h2>
         {me && !me.admin && (
-          <p>This email isn’t a waitlist admin. Use the one that was set up in Supabase.</p>
+          <p>This email isn’t a waitlist admin. Use your waitlist administrator email.</p>
         )}
         <label>
           Admin email

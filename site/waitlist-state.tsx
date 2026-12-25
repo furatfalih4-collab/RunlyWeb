@@ -104,7 +104,7 @@ export function WaitlistProvider({ children }: { children: ReactNode }) {
       );
     };
     setLive(true);
-    const stop = client.watch(take);
+    const stop = client.watch(take, () => void load().catch(() => take(null)));
     return () => {
       clearTimeout(timer);
       stop();

@@ -6,16 +6,47 @@ import { spawnSync } from 'node:child_process';
 import { readFile, stat } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import path from 'node:path';
+import { randomUUID } from 'node:crypto';
+import { tsImport } from 'tsx/esm/api';
 import { chromium } from 'playwright';
 
 const { SUPABASE_URL, SUPABASE_ANON_KEY, MAILPIT_URL } = process.env;
 assert(SUPABASE_URL && SUPABASE_ANON_KEY && MAILPIT_URL, 'Start a local Supabase first');
 assert(['127.0.0.1', 'localhost'].includes(new URL(SUPABASE_URL).hostname), 'Local Supabase only');
 
+// Staging runs this public repository alone. Stand in for the private Rust service
+// on loopback, keeping credentials in Node even in this disposable browser test.
+const { supabaseWaitlist } = await tsImport('./local-supabase-adapter.ts', import.meta.url);
+Object.assign(globalThis, { location: new URL('http://127.0.0.1:3000') });
+const clients = new Map();
+const fixture = async (request, response) => {
+  const chunks = [];
+  for await (const part of request) chunks.push(part);
+  const body = JSON.parse(Buffer.concat(chunks).toString());
+  let id = request.headers.cookie?.match(/runly-test=([a-f0-9-]+)/)?.[1];
+  if (!clients.has(id)) {
+    id = randomUUID();
+    clients.set(id, supabaseWaitlist(SUPABASE_URL, SUPABASE_ANON_KEY));
+    response.setHeader('Set-Cookie', 'runly-test=' + id + '; HttpOnly; SameSite=Strict; Path=/');
+  }
+  const client = clients.get(id);
+  const actions = {
+    state: async () => ({ ...(await client.state()), signedIn: await client.signedIn() }),
+    sendCode: () => client.sendCode(body.email, body.name, body.invite),
+    checkCode: () => client.checkCode(body.email, body.code),
+    join: () => client.join(body.name, body.version, body.invite),
+    me: () => client.me(),
+    pending: () => client.pending(),
+  };
+  assert(Object.hasOwn(actions, body.action));
+  response.setHeader('Content-Type', 'application/json');
+  response.end(JSON.stringify((await actions[body.action]()) ?? null));
+};
 const output = path.resolve('dist/waitlist-live');
 const types = { '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml' };
 const server = createServer(async (request, response) => {
   const { pathname } = new URL(request.url, 'http://127.0.0.1');
+  if (pathname === '/v1/waitlist' && request.method === 'POST') return fixture(request, response);
   if (pathname.startsWith('/v1/')) return response.writeHead(401).end('{}');
   let file = path.join(output, path.normalize(pathname));
   if (!file.startsWith(output) || !(await stat(file).catch(() => null))?.isFile())
@@ -31,8 +62,6 @@ const build = spawnSync(
   {
     env: {
       ...process.env,
-      VITE_SUPABASE_URL: SUPABASE_URL,
-      VITE_SUPABASE_PUBLISHABLE_KEY: SUPABASE_ANON_KEY,
       VITE_SITE_URL: origin,
     },
     stdio: 'inherit',

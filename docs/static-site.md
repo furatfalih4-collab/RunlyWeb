@@ -13,7 +13,7 @@ npm run preview:site
 
 ## Waitlist
 
-The site can sit behind a waitlist. See [Waitlist](waitlist.md). With `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` set, the static pages hold only a splash, so the site behind them is not published in the HTML.
+Production builds check the [waitlist](waitlist.md) through RunlyServer on the same origin. The static host must proxy `/v1/waitlist`. Keep provider configuration out of the browser.
 
 ## Local account
 

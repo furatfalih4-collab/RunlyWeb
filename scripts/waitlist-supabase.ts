@@ -3,7 +3,7 @@
  * and live updates. The staging workflow starts one and calls this.
  */
 import assert from 'node:assert/strict';
-import { supabaseWaitlist } from '../site/waitlist-supabase';
+import { supabaseWaitlist } from './local-supabase-adapter';
 import type { Waitlist, WaitlistState } from '../site/waitlist-types';
 
 const { SUPABASE_URL: url, SUPABASE_ANON_KEY: key, MAILPIT_URL: mail } = process.env;

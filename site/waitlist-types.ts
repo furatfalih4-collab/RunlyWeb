@@ -1,4 +1,4 @@
-/** What the waitlist pages need from a server. Supabase provides it; local mode has a sample. */
+/** What the waitlist pages need from a server. RunlyServer owns the session. Local mode has a sample. */
 export type WaitlistState = {
   /** While true, only people with access can open the site. */
   active: boolean;
@@ -40,9 +40,12 @@ export type WaitlistShow = 'all' | 'waiting' | 'approved';
 export type Waitlist = {
   state: () => Promise<WaitlistState>;
   /** Calls back on every change, and with null when the live connection drops. */
-  watch: (changed: (state: WaitlistState | null) => void) => () => void;
+  watch: (
+    changed: (state: WaitlistState | null) => void,
+    sessionChanged?: () => void,
+  ) => () => void;
   signedIn: () => Promise<boolean>;
-  /** The name and invite come along in case the person opens the emailed link instead. */
+  /** Keep signup details available if verification is interrupted. */
   sendCode: (email: string, name?: string, invite?: string) => Promise<void>;
   checkCode: (email: string, code: string) => Promise<void>;
   signOut: () => Promise<void>;

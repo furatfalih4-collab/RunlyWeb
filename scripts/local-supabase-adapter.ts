@@ -6,7 +6,7 @@ import {
   type WaitlistOverview,
   type WaitlistPerson,
   type WaitlistState,
-} from './waitlist-types';
+} from '../site/waitlist-types';
 
 type StateRow = { active: boolean; joined: number; access_revision: number };
 const fromRow = (row: StateRow): WaitlistState => ({
@@ -34,6 +34,8 @@ function explainSignIn(error: unknown) {
 }
 
 export function supabaseWaitlist(url: string, key: string): Waitlist {
+  if (!['127.0.0.1', 'localhost'].includes(new URL(url).hostname))
+    throw new Error('The database fixture is for local Supabase tests only.');
   const client = createClient(url, key, {
     auth: { storageKey: 'runly-waitlist', persistSession: true, detectSessionInUrl: true },
   });
