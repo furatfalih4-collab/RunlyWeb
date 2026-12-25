@@ -111,7 +111,7 @@ const cookies: Policy = {
           <b>runly_consent</b> remembers your cookie choice for 180 days.
         </li>
         <li>
-          <b>runly-waitlist</b> keeps you signed in to the waitlist until you sign out.
+          <b>__Host-runly-waitlist</b> keeps you signed in to the waitlist for up to one hour.
         </li>
         <li>
           <b>The Runly session cookie</b> keeps you signed in to your account.
