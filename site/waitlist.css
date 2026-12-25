@@ -1070,6 +1070,9 @@ body:has([data-riding='true']) .cookie-notice {
 [data-season='christmas'] .waitlist-bar {
   margin-top: 26px;
 }
+[data-season='christmas'] .landing-header[data-scrolled='false'] .nav-shell {
+  translate: 0 20px;
+}
 .garland::before,
 .garland::after {
   content: '';
@@ -1307,6 +1310,9 @@ body:has([data-riding='true']) .cookie-notice {
 }
 
 @media (prefers-reduced-motion: no-preference) {
+  .nav-shell {
+    transition: translate 0.5s var(--ease-smooth-out);
+  }
   .garland::before,
   .garland::after {
     animation: twinkle 2.4s ease-in-out infinite alternate;
