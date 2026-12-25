@@ -10,6 +10,21 @@ npm run dev:waitlist
 
 Any email works and the code is `123456`. An address that starts with `admin` opens the admin desk. The line starts empty, counts only people who join in that browser, and never sends email. Tabs share it: open an invite link in a second tab, join with another address, and the first tab moves ahead.
 
+## The Runly project
+
+The database, the invites and the email function are installed in the Supabase project **Runly** (`qrszzhqhtanugmdmwjng`). What is left:
+
+1. Set up custom SMTP and the code template (step 2 below).
+2. Add the two email secrets (step 3 below). `SITE_URL` is optional and defaults to `https://runly-ai.xyz`.
+3. Build the site with these values. Both are public by design.
+
+   ```sh
+   VITE_SUPABASE_URL=https://qrszzhqhtanugmdmwjng.supabase.co
+   VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_jfMN-ZoXzqGnkHzF7pNeyw_968Pwte8
+   ```
+
+Do step 1 before step 3. Once built with these values the site is locked, and without a working email sender nobody can get a code, administrators included.
+
 ## Set it up
 
 You need a Supabase project and an account with an email sender. These steps use [Resend](https://resend.com). Supabase's built-in email is only for testing and sends a few messages an hour.

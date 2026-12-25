@@ -9,10 +9,11 @@ const need = (name: string) => {
   return value;
 };
 
+const site = Deno.env.get('SITE_URL') || 'https://runly-ai.xyz';
+
 Deno.serve(async (request) => {
-  const site = Deno.env.get('SITE_URL') ?? '';
   const headers = {
-    'Access-Control-Allow-Origin': site ? new URL(site).origin : 'null',
+    'Access-Control-Allow-Origin': new URL(site).origin,
     'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
     'Content-Type': 'application/json',
     Vary: 'Origin',
@@ -64,7 +65,7 @@ Deno.serve(async (request) => {
         pause: () => new Promise((done) => setTimeout(done, 600)),
       },
       from,
-      need('SITE_URL'),
+      site,
     );
     return reply(200, result);
   } catch (error) {

@@ -340,14 +340,17 @@ function JoinCard({
   );
 }
 
-/** Your place in line, as something worth keeping. It leans toward the pointer. */
+/** Your place in line on top, and a stub below the tear for what to do next. */
 function Ticket({
   entry,
   admin,
+  onRide,
   children,
 }: {
   entry: WaitlistEntry | null;
   admin: boolean;
+  /** Set when there is a ride to take again. */
+  onRide?: () => void;
   children: ReactNode;
 }) {
   function lean(event: PointerEvent<HTMLElement>) {
@@ -362,19 +365,35 @@ function Ticket({
   }
   return (
     <article className="ticket" onPointerMove={lean} onPointerLeave={rest}>
-      <div className="ticket-top">
-        <img src="/brand/runly-tab.svg" width="34" height="34" alt="" />
-        <span>{admin && !entry ? 'Admin pass' : 'Runly waitlist'}</span>
-      </div>
-      {entry ? (
-        <>
-          <h2>
-            <span className="sr-only">Your place in line: </span>
-            <small>No.</small>{' '}
-            <span className="rolling" key={entry.ahead}>
-              {number(entry.ahead + 1)}
-            </span>
-          </h2>
+      <div className="ticket-main">
+        <div className="ticket-top">
+          <img src="/brand/runly-tab.svg" width="40" height="40" alt="" />
+          {onRide && (
+            <button type="button" onClick={onRide}>
+              <RotateCcw size={16} aria-hidden /> Ride again
+            </button>
+          )}
+        </div>
+        {!entry ? (
+          <h2 className="ticket-name">{admin ? 'All access' : 'Doors open'}</h2>
+        ) : entry.approved ? (
+          <h2 className="ticket-name">You’re in, {entry.name.split(' ')[0]}</h2>
+        ) : (
+          <>
+            <h2>
+              Your place in line{' '}
+              <b className="rolling" key={entry.ahead}>
+                {number(entry.ahead + 1)}
+              </b>
+            </h2>
+            <p>
+              {entry.ahead
+                ? `${number(entry.ahead)} ${entry.ahead === 1 ? 'person goes' : 'people go'} before you`
+                : 'You’re at the front'}
+            </p>
+          </>
+        )}
+        {entry && (
           <dl>
             <div>
               <dt>Name</dt>
@@ -389,17 +408,15 @@ function Ticket({
               </dd>
             </div>
             <div>
-              <dt>{entry.approved ? 'Status' : 'Friends'}</dt>
-              <dd className="rolling" key={entry.approved ? 'in' : entry.invites}>
-                {entry.approved ? 'You’re in' : number(entry.invites)}
+              <dt>Friends</dt>
+              <dd className="rolling" key={entry.invites}>
+                {number(entry.invites)}
               </dd>
             </div>
           </dl>
-        </>
-      ) : (
-        <h2 className="ticket-name">{admin ? 'All access' : 'Doors open'}</h2>
-      )}
-      <div className="ticket-tear">{children}</div>
+        )}
+      </div>
+      <div className="ticket-stub">{children}</div>
     </article>
   );
 }
@@ -423,8 +440,8 @@ function Invite({ entry }: { entry: WaitlistEntry }) {
       <h3 id="invite-heading">Skip ahead</h3>
       <p>
         {entry.invites
-          ? `${number(entry.invites)} ${entry.invites === 1 ? 'friend' : 'friends'} joined with your link. Each one puts you ahead of everyone with fewer.`
-          : 'Invite a friend. When they join, you pass everyone who hasn’t.'}
+          ? `${number(entry.invites)} ${entry.invites === 1 ? 'friend' : 'friends'} joined with your link. Each one moves you ahead.`
+          : 'Give a friend this link. When they join, you pass everyone who hasn’t brought one.'}
       </p>
       <div>
         <input
@@ -570,9 +587,13 @@ export function WaitlistPage() {
           </div>
           {holds ? (
             <div className="ticket-side">
-              <Ticket entry={entry} admin={me?.admin ?? false}>
+              <Ticket
+                entry={entry}
+                admin={me?.admin ?? false}
+                onRide={ready && !arrived ? () => void joined() : undefined}
+              >
                 {arrived ? (
-                  <>
+                  <div className="ticket-actions">
                     <button type="button" className="btn btn-primary" onClick={open}>
                       Enter Runly <ArrowRight size={18} aria-hidden />
                     </button>
@@ -581,22 +602,9 @@ export function WaitlistPage() {
                         Manage waitlist
                       </Link>
                     )}
-                  </>
+                  </div>
                 ) : (
-                  <>
-                    <Link className="btn btn-secondary" to="/blog/how-the-line-works">
-                      How it works
-                    </Link>
-                    {ready && (
-                      <button
-                        type="button"
-                        className="btn btn-secondary"
-                        onClick={() => void joined()}
-                      >
-                        <RotateCcw size={17} aria-hidden /> Ride again
-                      </button>
-                    )}
-                  </>
+                  entry && <Invite entry={entry} />
                 )}
               </Ticket>
               {move && entry && !arrived && (
@@ -607,9 +615,11 @@ export function WaitlistPage() {
                   onDone={() => setMove(null)}
                 />
               )}
-              {entry && !arrived && <Invite entry={entry} />}
               {entry && !arrived && (
-                <p>Keep this page open and it changes the moment you’re in. We’ll email you too.</p>
+                <p>
+                  Leave this open and it changes the moment you’re in. We’ll email you too.{' '}
+                  <Link to="/blog/how-the-line-works">How the line works</Link>
+                </p>
               )}
             </div>
           ) : (

@@ -132,7 +132,7 @@ try {
   await page.getByText('That code is wrong or has expired').waitFor();
   await page.getByLabel('Code').fill('246810');
   await page.getByRole('button', { name: 'Confirm and join' }).click();
-  await page.getByRole('heading', { name: 'Your place in line: No. 8' }).waitFor();
+  await page.getByRole('heading', { name: 'Your place in line 8' }).waitFor();
   const [, otp] = calls.find(([route]) => route === '/auth/v1/otp');
   assert.equal(otp.data.waitlist_name, 'Ada Rider');
   const [, join] = calls.find(([route]) => route.endsWith('waitlist_join'));
@@ -145,13 +145,13 @@ try {
 
   // Still waiting after a reload, and inside once someone lets them in.
   await page.goto(origin + '/pricing');
-  await page.getByRole('heading', { name: 'Your place in line: No. 8' }).waitFor();
+  await page.getByRole('heading', { name: 'Your place in line 8' }).waitFor();
   entry.approved = true;
   await page.goto(origin + '/pricing');
   await page.getByRole('heading', { name: 'Make room for your ideas.' }).waitFor();
   entry.approved = false;
   await page.reload();
-  await page.getByRole('heading', { name: 'Your place in line: No. 8' }).waitFor();
+  await page.getByRole('heading', { name: 'Your place in line 8' }).waitFor();
   state.active = false;
   await page.goto(origin + '/pricing');
   await page.getByRole('heading', { name: 'Make room for your ideas.' }).waitFor();

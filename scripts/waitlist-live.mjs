@@ -73,7 +73,7 @@ try {
     await page.getByRole('heading', { name: /^Your place in line/ }).waitFor();
   };
   const place = (page, number) =>
-    page.getByRole('heading', { name: 'Your place in line: No. ' + number, exact: true });
+    page.getByRole('heading', { name: 'Your place in line ' + number, exact: true });
 
   const early = await open();
   await early.goto(origin);

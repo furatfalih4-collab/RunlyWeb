@@ -304,125 +304,128 @@ body:has([data-riding='true']) .cookie-notice {
   line-height: 1.5;
   text-align: center;
 }
-.ticket {
-  --turn-x: calc((var(--x, 0.5) - 0.5) * 16deg);
-  --turn-y: calc((0.5 - var(--y, 0.5)) * 12deg);
-  position: relative;
-  padding: 26px 28px;
-  border-radius: 34px;
-  background: light-dark(#fff, #0b0b0d);
-  color: light-dark(#0b0b0d, #fff);
-  transform: perspective(1000px) rotateX(var(--turn-y)) rotateY(var(--turn-x));
-  filter: drop-shadow(0 34px 44px light-dark(#0b3a7042, #0000005c));
-  /* Two bites where the ticket tears. */
-  mask:
-    radial-gradient(circle 13px at 0 calc(100% - 112px), #0000 98%, #000) 0 0 / 51% 100% no-repeat,
-    radial-gradient(circle 13px at 100% calc(100% - 112px), #0000 98%, #000) 100% 0 / 51% 100%
-      no-repeat;
+.ticket-side > p a {
+  color: inherit;
+  text-decoration: underline;
 }
-.ticket::before {
+/* Two pieces of the same card, with a bite out of each side where they meet. */
+.ticket {
+  --bite: 12px;
+  transform: perspective(1200px) rotateX(calc((0.5 - var(--y, 0.5)) * 6deg))
+    rotateY(calc((var(--x, 0.5) - 0.5) * 8deg));
+  filter: drop-shadow(0 30px 40px light-dark(#0b3a7038, #00000066));
+}
+.ticket-main,
+.ticket-stub {
+  position: relative;
+  padding: clamp(24px, 2.4vw, 32px);
+  background: light-dark(#fff, #1c1c1e);
+  color: var(--text);
+}
+.ticket-main {
+  border-radius: 34px 34px 0 0;
+  mask:
+    radial-gradient(circle var(--bite) at 0 100%, #0000 97%, #000) 0 0 / 51% 100% no-repeat,
+    radial-gradient(circle var(--bite) at 100% 100%, #0000 97%, #000) 100% 0 / 51% 100% no-repeat;
+}
+.ticket-stub {
+  margin-top: -0.5px;
+  border-radius: 0 0 34px 34px;
+  mask:
+    radial-gradient(circle var(--bite) at 0 0, #0000 97%, #000) 0 0 / 51% 100% no-repeat,
+    radial-gradient(circle var(--bite) at 100% 0, #0000 97%, #000) 100% 0 / 51% 100% no-repeat;
+}
+.ticket-stub::before {
   content: '';
   position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  background:
-    radial-gradient(
-      circle at calc(var(--x, 0.8) * 100%) calc(var(--y, 0) * 100%),
-      light-dark(#ffffffe6, #ffffff3d),
-      #0000 46%
-    ),
-    linear-gradient(
-      calc(105deg + var(--x, 0.5) * 60deg),
-      light-dark(#54b4f47a, #54b4f459),
-      #0000 34%,
-      light-dark(#c3a0ff70, #c3a0ff42) 62%,
-      light-dark(#ff9b4f70, #ff9b4f52)
-    );
-  pointer-events: none;
-}
-.ticket > * {
-  position: relative;
+  inset: 0 26px auto;
+  border-top: 2px dashed var(--border);
 }
 .ticket-top {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  min-height: 42px;
+}
+.ticket-top button {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 42px;
+  padding: 0 16px;
+  border-radius: 99px;
+  background: var(--fill-soft);
+  color: var(--text);
   font-size: 15px;
   font-weight: 560;
 }
-.ticket-top img {
-  border-radius: 10px;
+.ticket-top button:hover {
+  background: var(--surface-hover);
 }
 .ticket h2 {
-  margin-top: 34px;
-  font-size: clamp(74px, 8vw, 112px);
+  margin-top: 26px;
+  color: var(--muted);
+  font-size: 17px;
+  font-weight: 540;
+  letter-spacing: -0.02em;
+}
+.ticket h2 b {
+  display: block;
+  margin: 2px 0 0 -0.04em;
+  color: var(--text);
+  font-size: clamp(88px, 9vw, 128px);
   font-weight: 660;
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.065em;
-  line-height: 0.95;
+  line-height: 0.98;
 }
 .ticket h2.ticket-name {
-  font-size: clamp(50px, 5vw, 68px);
+  color: var(--text);
+  font-size: clamp(42px, 4.4vw, 60px);
+  font-weight: 650;
+  letter-spacing: -0.055em;
+  line-height: 1.02;
+  overflow-wrap: anywhere;
 }
-.ticket h2 small {
-  margin-right: -0.4em;
-  font-size: 0.3em;
-  letter-spacing: -0.03em;
-  vertical-align: 1.35em;
+.ticket-main > p {
+  margin-top: 8px;
+  font-size: 18px;
+  font-weight: 540;
+  letter-spacing: -0.025em;
 }
 .ticket dl {
-  display: flex;
-  justify-content: space-between;
-  gap: 16px;
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) auto auto;
+  gap: 24px;
   margin: 26px 0 0;
 }
-.ticket dl > div {
-  min-width: 0;
-}
 .ticket dt {
-  color: light-dark(#4b4b52, #c6c6cc);
-  font-size: 13px;
+  color: var(--muted);
+  font-size: 14px;
 }
 .ticket dd {
+  display: block;
   overflow: hidden;
-  margin: 1px 0 0;
+  margin: 0;
   font-size: 18px;
-  font-weight: 580;
+  font-weight: 600;
   letter-spacing: -0.025em;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.ticket dd.rolling {
-  display: block;
-}
-.ticket-tear {
+.ticket-actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 10px;
-  height: 112px;
-  margin: 26px 0 -26px;
-  padding-block: 32px 28px;
-  border-top: 2px dashed light-dark(#00000033, #ffffff4d);
 }
-.ticket-tear .btn {
+.ticket-actions .btn {
   flex: 1;
-  min-height: 52px;
-  padding-inline: 14px;
-  background: light-dark(#00000014, #ffffff2e);
-  color: inherit;
-  font-size: 16px;
+  min-height: 54px;
+  border-radius: 99px;
+  font-size: 17px;
   white-space: nowrap;
 }
-.ticket-tear .btn-primary {
-  background: var(--button) !important;
-  color: var(--on-button) !important;
-}
 
-.invite {
-  padding: 22px 24px 24px;
-  border-radius: 28px;
-  background: light-dark(#ffffffeb, #1c1c1eeb);
-  box-shadow: var(--glass-edge), var(--lift);
-}
 .invite h3 {
   font-size: 22px;
   font-weight: 640;
@@ -431,29 +434,30 @@ body:has([data-riding='true']) .cookie-notice {
 .invite p {
   margin-top: 3px;
   color: var(--muted);
-  font-size: 15px;
+  font-size: 16px;
   line-height: 1.42;
 }
 .invite > div {
   display: flex;
   gap: 8px;
-  margin-top: 14px;
+  margin-top: 16px;
 }
 .invite input {
   flex: 1;
   min-width: 0;
-  min-height: 48px;
-  padding: 0 16px;
+  min-height: 52px;
+  padding: 0 18px;
   border: 0;
   border-radius: 99px;
   background: light-dark(#e9e9ee, #3a3a3d);
   color: var(--text);
-  font-size: 15px;
+  font-size: 16px;
   text-overflow: ellipsis;
 }
 .invite .btn {
-  min-height: 48px;
-  min-width: 108px;
+  min-width: 112px;
+  min-height: 52px;
+  font-size: 16px;
 }
 
 /* Moving up. The others slide down past you. */
@@ -471,8 +475,8 @@ body:has([data-riding='true']) .cookie-notice {
   padding: 24px;
   overflow: clip;
   border-radius: 34px;
-  background: light-dark(#0a6fe0, #0b4da0);
-  color: #fff;
+  background: light-dark(#fff, #1c1c1e);
+  color: var(--text);
   text-align: center;
 }
 .climb-line {
@@ -484,7 +488,7 @@ body:has([data-riding='true']) .cookie-notice {
 .climb-line i {
   height: 50px;
   border-radius: 17px;
-  background: #ffffff2b;
+  background: var(--surface-subtle);
 }
 .climb-line i::before {
   content: '';
@@ -493,7 +497,7 @@ body:has([data-riding='true']) .cookie-notice {
   height: 26px;
   margin: 12px;
   border-radius: 50%;
-  background: #ffffff52;
+  background: var(--fill-soft);
 }
 .climb-you {
   position: absolute;
@@ -505,9 +509,9 @@ body:has([data-riding='true']) .cookie-notice {
   height: 78px;
   padding: 0 22px;
   border-radius: 25px;
-  background: #fff;
-  box-shadow: 0 24px 44px -12px #00000080;
-  color: #0b0b0d;
+  background: var(--button);
+  box-shadow: 0 24px 44px -14px #00000073;
+  color: var(--on-button);
 }
 .climb-you b {
   min-width: 2.2ch;
@@ -524,14 +528,11 @@ body:has([data-riding='true']) .cookie-notice {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.climb-you svg {
-  color: #0a6fe0;
-}
 .climb strong {
   position: relative;
   padding: 10px 20px;
   border-radius: 99px;
-  background: light-dark(#0a6fe0, #0b4da0);
+  background: light-dark(#fff, #1c1c1e);
   font-size: 19px;
   font-weight: 640;
   letter-spacing: -0.03em;
@@ -1383,9 +1384,6 @@ body:has([data-riding='true']) .cookie-notice {
       opacity: 0;
       transform: perspective(1000px) translateY(46px) rotateX(-9deg) scale(0.86);
     }
-  }
-  [data-riding='false'] .invite {
-    animation: reveal 1.3s var(--ease-smooth-out) 0.9s backwards;
   }
   .price-page .plan-card::after {
     transition: opacity 0.35s;
