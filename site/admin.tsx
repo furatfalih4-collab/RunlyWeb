@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties, type FormEven
 import {
   Activity,
   CircleCheck,
+  DoorOpen,
   Download,
   Flag,
   LoaderCircle,
@@ -19,7 +20,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { useSearchParams } from 'react-router-dom';
-import { Heading, initials, normalizeDate } from './account-parts';
+import { download, Heading, initials, normalizeDate } from './account-parts';
 import {
   api,
   ApiError,
@@ -37,12 +38,14 @@ import { useGlide } from './motion';
 import { useSession } from './session';
 import { credits, ErrorState, number, Spinner, useResource } from './ui';
 import { BarChart } from './usage-chart';
+import { WaitlistDesk } from './waitlist-desk';
 
 const views: Array<{ id: string; label: string; icon: LucideIcon }> = [
   { id: 'monitor', label: 'Monitor', icon: Activity },
   { id: 'chats', label: 'Chats', icon: MessagesSquare },
   { id: 'models', label: 'Models', icon: Sparkles },
   { id: 'accounts', label: 'Accounts', icon: Users },
+  { id: 'waitlist', label: 'Waitlist', icon: DoorOpen },
   { id: 'log', label: 'Admin log', icon: ScrollText },
 ];
 const refreshEvery = 8000;
@@ -84,6 +87,7 @@ function Administration() {
       <div className="admin-view" key={view}>
         {view === 'accounts' && <Accounts onChats={(email) => go('chats', email)} />}
         {view === 'chats' && <Chats key={search} credential={credential!} find={search} />}
+        {view === 'waitlist' && <WaitlistDesk />}
         {view === 'log' && <AdminLog credential={credential!} />}
         {(view === 'monitor' || view === 'models') &&
           (live.value ? (
@@ -408,24 +412,6 @@ function Models({
       <ul className="model-list">{data.models.map(row)}</ul>
     </section>
   );
-}
-
-function download(name: string, rows: Array<Array<string | number>>) {
-  // A leading = + - or @ would run as a formula in a spreadsheet.
-  const cell = (value: string | number) =>
-    '"' +
-    String(value)
-      .replace(/^[=+\-@\t\r]/, "'$&")
-      .replace(/"/g, '""') +
-    '"';
-  const url = URL.createObjectURL(
-    new Blob([rows.map((row) => row.map(cell).join(',')).join('\r\n')], { type: 'text/csv' }),
-  );
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = name;
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 const chatStatus = { running: 'Running', done: 'Done', failed: 'Failed', stopped: 'Stopped' };

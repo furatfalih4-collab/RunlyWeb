@@ -11,6 +11,10 @@ npm run build:site
 npm run preview:site
 ```
 
+## Waitlist
+
+The site can sit behind a waitlist. See [Waitlist](waitlist.md). With `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` set, the static pages hold only a splash, so the site behind them is not published in the HTML.
+
 ## Local account
 
 `npm run dev:account` starts the site with a stand-in account service on `127.0.0.1:8080`, so the signed-in pages work without RunlyServer. Open `http://127.0.0.1:5173/login` and sign in with `local@runly.test` and `local-account`. Stop RunlyServer first, because both use port 8080.

@@ -1,5 +1,6 @@
 import { Moon, Sun } from 'lucide-react';
 import { useEffect, useRef, useState, useSyncExternalStore, type MouseEvent } from 'react';
+import { forget, recall, remember } from './consent';
 import { useGlide } from './motion';
 
 type Theme = 'light' | 'dark';
@@ -8,13 +9,7 @@ const listeners = new Set<() => void>();
 const root = () => document.documentElement;
 const read = (): Theme => (root().dataset.theme === 'dark' ? 'dark' : 'light');
 
-function saved() {
-  try {
-    return localStorage.getItem(key);
-  } catch {
-    return null;
-  }
-}
+const saved = () => recall(key);
 /** Fetch the other sky before it is needed, so the switch never shows an empty one. */
 function preload() {
   const time = read() === 'dark' ? '' : '-night';
@@ -39,6 +34,10 @@ function subscribe(listener: () => void) {
   };
 }
 
+/** For things drawn by hand, which cannot read the color tokens. */
+export const useNight = () =>
+  useSyncExternalStore<Theme>(subscribe, read, () => 'light') === 'dark';
+
 /** Settings offers the full choice, including following the system. */
 export function ThemeChoice() {
   const theme = useSyncExternalStore<Theme>(subscribe, read, () => 'light');
@@ -48,12 +47,8 @@ export function ThemeChoice() {
   const choice = auto ? 'auto' : theme;
   useGlide(track, choice);
   function choose(next: Theme | 'auto') {
-    try {
-      if (next === 'auto') localStorage.removeItem(key);
-      else localStorage.setItem(key, next);
-    } catch {
-      /* The choice still applies to this visit. */
-    }
+    if (next === 'auto') forget(key);
+    else remember(key, next);
     setAuto(next === 'auto');
     const system = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
     apply(next === 'auto' ? system : next);
@@ -85,11 +80,7 @@ export function ThemeToggle() {
   const theme = useSyncExternalStore<Theme>(subscribe, read, () => 'light');
   function toggle(event: MouseEvent<HTMLButtonElement>) {
     const next = theme === 'dark' ? 'light' : 'dark';
-    try {
-      localStorage.setItem(key, next);
-    } catch {
-      /* The choice still applies to this visit. */
-    }
+    remember(key, next);
     const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (still || !document.startViewTransition) return apply(next);
     // Night spreads out from the button.

@@ -1,12 +1,17 @@
 import { createRoot, hydrateRoot } from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
 import { App } from './routes';
+import { provideWaitlist } from './waitlist-api';
 import '@fontsource-variable/geist';
 import '@fontsource-variable/geist-mono';
 import './styles.css';
 
 const root = document.getElementById('root');
 if (!root) throw new Error('Missing application root');
+// `npm run dev:waitlist` only. The build drops this together with the sample it loads.
+if (import.meta.env.MODE === 'waitlist-sample') {
+  provideWaitlist((await import('../scripts/local-waitlist')).localWaitlist());
+}
 const app = (
   <BrowserRouter>
     <App />

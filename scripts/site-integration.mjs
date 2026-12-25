@@ -39,6 +39,8 @@ try {
     headless: true,
   });
   const page = await browser.newPage({ viewport: { width: 1280, height: 850 } });
+  // The cookie question is already answered. waitlist-smoke.mjs covers it.
+  await page.context().addCookies([{ name: 'runly_consent', value: 'necessary', url: origin }]);
   const applicationErrors = [];
   page.on('pageerror', (error) => applicationErrors.push(error.message));
   // Prevent external assets or an accidental payment-site navigation.

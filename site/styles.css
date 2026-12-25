@@ -12,6 +12,7 @@
 @import './tour.css';
 @import './pricing.css';
 @import './members.css';
+@import './waitlist.css';
 @import './motion.css';
 
 :root {

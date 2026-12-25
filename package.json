@@ -9,6 +9,7 @@
   "scripts": {
     "dev": "concurrently -k -n api,web \"tsx watch server/index.ts\" \"vite --host 127.0.0.1\"",
     "dev:site": "vite --config vite.site.config.ts",
+    "dev:waitlist": "vite --config vite.site.config.ts --mode waitlist-sample",
     "dev:account": "concurrently -k -n account,web \"tsx scripts/site-local-server.ts\" \"vite --config vite.site.config.ts\"",
     "build": "tsc --noEmit && vite build && tsup server/index.ts server/postgres-worker.ts --format esm --platform node --target node24 --out-dir dist/server --external e2b",
     "build:site": "npm run typecheck:site && vite build --config vite.site.config.ts && vite build --config vite.site.config.ts --ssr entry-server.tsx --outDir ../dist/site-render && node scripts/prerender-site.mjs",
@@ -16,6 +17,7 @@
     "preview:site": "vite preview --config vite.site.config.ts",
     "typecheck:site": "tsc -p tsconfig.site.json",
     "smoke:site": "node scripts/site-smoke.mjs",
+    "smoke:waitlist": "node scripts/waitlist-smoke.mjs",
     "smoke:site:integration": "node scripts/site-integration.mjs",
     "smoke:site:cookie": "node scripts/site-cookie-integration.mjs",
     "start": "node dist/server/index.js",
@@ -65,6 +67,7 @@
     "remark-gfm": "4.0.1",
     "remotion": "4.0.550",
     "stripe": "23.2.0",
+    "three": "0.188.0",
     "zod": "4.6.7"
   },
   "devDependencies": {
@@ -79,6 +82,7 @@
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
     "@types/supertest": "7.2.1",
+    "@types/three": "0.188.0",
     "@vitejs/plugin-react": "6.3.1",
     "concurrently": "10.1.0",
     "daisyui": "5.8.3",

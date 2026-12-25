@@ -174,6 +174,12 @@ export function AuthPage({ register = false }: { register?: boolean }) {
           </>
         )}
       </button>
+      {register && (
+        <p>
+          By creating an account you agree to the <Link to="/terms">Terms</Link> and confirm you
+          have read the <Link to="/privacy">Privacy Policy</Link>.
+        </p>
+      )}
       <p className="auth-switch">
         {register ? 'Already have an account?' : 'New to Runly?'}{' '}
         <Link to={`${register ? '/login' : '/register'}?next=${encodeURIComponent(next)}`}>

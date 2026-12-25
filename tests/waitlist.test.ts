@@ -1,184 +1,208 @@
-import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
-import request from 'supertest';
-import { linkDesktop } from './linkDesktop.js';
-import { randomBytes } from 'node:crypto';
-Object.assign(process.env, {
-  NODE_ENV: 'test',
-  WAITLIST_ENABLED: 'true',
-  DATABASE_PATH: ':memory:',
-  AUTH_BACKEND: 'local',
-  LOCAL_MODE: 'false',
-  TOKEN_ENCRYPTION_KEY: randomBytes(32).toString('base64'),
-});
-const { app } = await import('../server/app.js');
-const { db, run, one } = await import('../server/db.js');
-after(() => db.close());
-import { policyVersion } from '../shared/access.js';
-const password = 'test-only-password';
-const account = (name: string) => ({
-  acceptedPolicies: policyVersion,
-  name,
-  email: name.toLowerCase() + '@example.test',
-  password,
-});
-test('stable positions, private roster, restricted workspace, audited beta transitions and support', async () => {
-  const first = request.agent(app),
-    second = request.agent(app),
-    admin = request.agent(app);
-  await request(app).get('/api/waitlist').expect(401);
-  await request(app).post('/api/waitlist/name').send({ name: 'Guest' }).expect(401);
-  process.env.RUNLY_HELP_EMAILS = 'support@example.test,not-an-email';
-  assert.deepEqual((await request(app).get('/api/public/help')).body.emails, [
-    'support@example.test',
-  ]);
-  delete process.env.RUNLY_HELP_EMAILS;
-  assert.deepEqual((await request(app).get('/api/public/help')).body.emails, []);
-  await request(app).get('/api/public/demo/download').expect(403);
-  await request(app).post('/api/auth/local').send({}).expect(404);
-  await first
-    .post('/api/auth/register')
-    .send({ ...account('Nora'), acceptedPolicies: undefined })
-    .expect(400);
-  await first
-    .post('/api/auth/register')
-    .send({ ...account('Nora'), acceptedPolicies: 'stale' })
-    .expect(400);
-  await first.post('/api/auth/register').send(account('Nora')).expect(201);
-  assert.equal(one('SELECT name FROM waitlist_aliases WHERE position=1'), undefined);
-  assert.equal(one('SELECT version FROM policy_acceptances')?.version, policyVersion);
-  const firstSession = (await first.get('/api/session')).body;
-  assert.equal(firstSession.waiting, true);
-  const firstAlias = firstSession.queue.members[0].name;
-  assert.match(firstAlias, /^[A-Z][a-z]+ [A-Z][a-z]+$/);
-  assert.equal(one('SELECT name FROM waitlist_aliases WHERE position=1')?.name, firstAlias);
-  await first.post('/api/auth/logout').send({}).expect(200);
-  await first.get('/api/waitlist').expect(401);
-  await first.post('/api/auth/login').send(account('Nora')).expect(200);
-  await second.post('/api/auth/register').send(account('James')).expect(201);
-  const roster = async () => (await second.get('/api/waitlist').expect(200)).body;
-  assert.equal((await roster()).position, 2);
-  await request(app).get('/api/waitlist/activity').expect(401);
-  const activity = (await second.get('/api/waitlist/activity').expect(200)).body;
-  assert.equal(activity.length, 7);
-  assert.deepEqual(activity.at(-1), {
-    day: Math.floor(Date.now() / 86400000) * 86400000,
-    joined: 2,
+import { readFile } from 'node:fs/promises';
+import test, { after, before } from 'node:test';
+import { PGlite } from '@electric-sql/pglite';
+import {
+  compose,
+  deliver,
+  type Mailer,
+  type Message,
+} from '../supabase/functions/waitlist-mail/mail';
+
+// The real migration on a real Postgres engine, with the few parts of Supabase it leans on.
+const db = await PGlite.create();
+const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+const policy = '2026-12-25';
+type Caller = number | 'anon' | 'service_role';
+
+async function as<T = unknown>(caller: Caller, sql: string, values: unknown[] = []) {
+  const role = typeof caller === 'number' ? 'authenticated' : caller;
+  return db.transaction(async (tx) => {
+    await tx.query("select set_config('request.uid', $1, true)", [
+      typeof caller === 'number' ? id(caller) : '',
+    ]);
+    await tx.exec('set local role ' + role);
+    return (await tx.query<{ value: T }>(sql, values)).rows[0]?.value;
   });
-  await second.post('/api/waitlist/name').send({ name: 'Reader', user_id: 'any' }).expect(400);
-  await second.post('/api/waitlist/name').send({ name: 'somebody@example.test' }).expect(400);
-  await second.post('/api/waitlist/name').send({ name: 'Reader' }).expect(200);
-  const profile = (await second.get('/api/session')).body;
-  assert.equal(profile.user.name, 'Reader');
-  assert.equal(profile.queue.position, 2);
-  const [privateFirst, privateSecond] = (await roster()).members;
-  assert.equal(privateFirst.name, firstAlias);
-  assert.match(privateSecond.name, /^[A-Z][a-z]+ [A-Z][a-z]+$/);
-  assert.notEqual(privateSecond.name, firstAlias);
-  assert.equal(profile.queue.members[1].name, privateSecond.name);
-  await first
-    .post('/api/waitlist/name')
-    .send({ name: 'Nora', avatar: 'http://example.test' })
-    .expect(400);
-  await first.post('/api/waitlist/name').send({ name: 'Nora', avatar: 'luna' }).expect(200);
-  assert.equal((await first.get('/api/waitlist')).body.avatar, 'luna');
-  assert.equal((await roster()).members[0].avatar, null);
-  assert.equal((await first.get('/api/waitlist')).body.position, 1);
-  await first.post('/api/waitlist/visibility').send({ visible: true }).expect(200);
-  assert.equal((await roster()).members[0].name, 'Nora');
-  assert.equal((await roster()).members[0].avatar, 'luna');
-  assert.ok(!JSON.stringify(await roster()).includes('@'));
-  await first.post('/api/waitlist/visibility').send({ visible: false }).expect(200);
-  assert.equal((await roster()).members[0].name, firstAlias);
-  for (const path of [
-    'admin',
-    'admin/waitlist/requests',
-    'projects',
-    'config',
-    'chats',
-    'admin/operations',
-    'me',
-  ]) {
-    assert.equal((await first.get('/api/' + path).expect(403)).body.code, 'WAITLIST');
+}
+const state = () =>
+  as<{ active: boolean; joined: number; access_revision: number }>(
+    'anon',
+    'select to_jsonb(s) as value from public.waitlist_state s',
+  );
+const join = (who: number, name = 'Person ' + who) =>
+  as<{ entry: { number: number; ahead: number; approved: boolean; name: string } }>(
+    who,
+    'select public.waitlist_join($1,$2) as value',
+    [name, policy],
+  );
+const me = (who: number) =>
+  as<{ admin: boolean; entry: { approved: boolean; ahead: number } | null }>(
+    who,
+    'select public.waitlist_me() as value',
+  );
+
+before(async () => {
+  await db.exec(`
+    create role anon; create role authenticated; create role service_role;
+    create schema auth;
+    create table auth.users(id uuid primary key, email text, email_confirmed_at timestamptz);
+    create function auth.uid() returns uuid language sql stable as
+      $$ select nullif(current_setting('request.uid', true), '')::uuid $$;
+    grant usage on schema auth to anon, authenticated, service_role;
+    create publication supabase_realtime;
+    -- Supabase grants these to every new table and function by default.
+    alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
+    alter default privileges in schema public grant execute on functions to anon, authenticated, service_role;
+  `);
+  await db.exec(
+    await readFile(
+      new URL('../supabase/migrations/202612250001_waitlist.sql', import.meta.url),
+      'utf8',
+    ),
+  );
+  for (let n = 1; n <= 9; n++)
+    await db.query('insert into auth.users values($1,$2,$3)', [
+      id(n),
+      n === 1 ? 'Admin@example.test' : `p${n}@example.test`,
+      n === 9 ? null : new Date(),
+    ]);
+  await db.query("insert into runly_private.waitlist_admins(email) values('admin@example.test')");
+});
+after(() => db.close());
+
+test('joining needs a confirmed email, a plain name and the terms', async () => {
+  await assert.rejects(join(9), /Confirm your email/);
+  await assert.rejects(as('anon', "select public.waitlist_join('A','2026-12-25') as value"));
+  for (const name of ['', '   ', 'a@b.test', '<b>x</b>', 'see https://x.test', 'x'.repeat(61)])
+    await assert.rejects(join(2, name), /Enter a name/);
+  await assert.rejects(as(2, "select public.waitlist_join('Two', '') as value"), /terms/);
+
+  const first = await join(2, '  Two   People ');
+  assert.equal(first!.entry.name, 'Two People');
+  assert.equal(first!.entry.ahead, 0);
+  const second = await join(3);
+  assert.equal(second!.entry.ahead, 1);
+  const again = await join(3, 'Changed');
+  assert.equal(again!.entry.number, second!.entry.number);
+  const next = await join(4);
+  assert.equal(next!.entry.number, second!.entry.number + 1, 'repeat visits use up no number');
+  assert.equal((await state())!.joined, 3);
+});
+
+test('nobody can read or change the list directly', async () => {
+  for (const caller of ['anon', 2] as Caller[]) {
+    for (const table of ['waitlist', 'waitlist_admins', 'waitlist_mail', 'waitlist_log'])
+      await assert.rejects(as(caller, `select 1 as value from runly_private.${table}`));
+    await assert.rejects(as(caller, 'update public.waitlist_state set active=false'));
+    await assert.rejects(as(caller, 'delete from public.waitlist_state'));
+    await assert.rejects(as(caller, 'select public.waitlist_mail_claim() as value'));
+    await assert.rejects(as(caller, "select public.waitlist_mail_finish('{1}') as value"));
   }
-  await first.post('/api/billing/checkout').send({ plan: 'pro' }).expect(403);
-  await first.post('/api/waitlist/enter').send({}).expect(403);
-  await first.post('/api/admin/waitlist/release').send({ open: true }).expect(403);
-  await first
-    .post('/api/waitlist/requests')
-    .send({ category: 'Privacy', message: 'Send me my data' })
-    .expect(201);
-  const owner = (await admin.post('/api/auth/register').send(account('Owner')).expect(201)).body;
-  run("UPDATE users SET role='admin' WHERE id=?", owner.id);
-  assert.equal((await admin.get('/api/session')).body.waiting, false);
-  await linkDesktop(admin);
-  await admin.get('/api/projects').expect(200);
-  assert.equal((await admin.get('/api/waitlist')).body.members[0].name, 'Nora');
-  const inbox = (await admin.get('/api/admin/waitlist/requests').expect(200)).body;
-  assert.equal(inbox[0].email, account('Nora').email);
-  await admin.post('/api/admin/waitlist/resolve').send({ id: inbox[0].id }).expect(200);
-  assert.deepEqual((await admin.get('/api/admin/waitlist/requests')).body, []);
-  const access = (approved: boolean) =>
-    admin.post('/api/admin/waitlist/access').send({ position: 1, approved }).expect(200);
-  await admin.post('/api/admin/waitlist/release').send({ open: true }).expect(404);
-  await first.post('/api/admin/waitlist/access').send({ position: 1, approved: true }).expect(403);
-  await first.get('/api/config').expect(403);
-  run('UPDATE waitlist SET admitted_at=1 WHERE position=1');
-  await first.get('/api/projects').expect(403);
-  await access(true);
-  assert.equal((await roster()).open, false);
-  assert.equal((await first.get('/api/waitlist')).body.open, true);
-  assert.equal((await roster()).members[0].email, undefined);
-  await first.post('/api/waitlist/enter').send({}).expect(200);
-  await first.get('/api/projects').expect(403);
-  await linkDesktop(first);
-  await first.get('/api/projects').expect(200);
-  await first.post('/api/auth/logout').send({}).expect(200);
-  await first.post('/api/auth/login').send({ email: 'nora@example.test', password }).expect(200);
-  const returning = (await first.get('/api/session')).body;
-  assert.equal(returning.user.avatar, 'luna');
-  assert.equal(returning.user.id, firstSession.user.id);
-  assert.equal(returning.waiting, false);
-  await linkDesktop(first);
-  await first.get('/api/config').expect(200);
-  await first.post('/api/admin/waitlist/access').send({ position: 2, approved: true }).expect(403);
-  await second.get('/api/projects').expect(403);
-  await second.post('/api/waitlist/enter').send({}).expect(403);
-  await access(false);
-  await first.get('/api/config').expect(403);
-  await first.get('/api/projects').expect(403);
-  assert.equal((await first.get('/api/waitlist')).body.position, 1);
-  assert.equal(one("SELECT COUNT(*) n FROM audit WHERE action LIKE 'admin.beta.%'")!.n, 2);
 });
 
-test('local passwords cannot unlock hosted admin access', async () => {
-  process.env.RUNLY_ADMIN_EMAILS = 'first@example.test';
-  const agent = request.agent(app);
-  await agent.post('/api/auth/register').send(account('First')).expect(201);
-  assert.equal((await agent.get('/api/session')).body.queue.adminAccess, false);
-  await agent.post('/api/waitlist/admin-access').send({ code: 'test' }).expect(403);
-  delete process.env.RUNLY_ADMIN_EMAILS;
+test('only admins can use the desk', async () => {
+  for (const call of [
+    'waitlist_admin_overview()',
+    'waitlist_admin_people()',
+    "waitlist_admin_access('{1}', true)",
+    'waitlist_admin_next(1)',
+    'waitlist_admin_switch(false)',
+    'waitlist_admin_retry_mail()',
+  ]) {
+    await assert.rejects(as(2, `select public.${call} as value`), /Administrator access/);
+    await assert.rejects(as('anon', `select public.${call} as value`), /permission denied/);
+  }
+  assert.equal((await me(1))!.admin, true);
+  assert.equal((await me(2))!.admin, false);
+  assert.equal((await state())!.active, true);
 });
 
-test('an admin without a queue entry can opt in, go private and keep admin access', async () => {
-  const owner = request.agent(app),
-    member = request.agent(app);
-  const { body } = await owner.post('/api/auth/register').send(account('OwnerProfile')).expect(201);
-  await member.post('/api/auth/register').send(account('ProfileReader')).expect(201);
-  run("UPDATE users SET role='admin' WHERE id=?", body.id);
-  run('DELETE FROM waitlist WHERE user_id=?', body.id);
-  await owner.post('/api/waitlist/visibility').send({ visible: false }).expect(200);
-  assert.equal((await owner.get('/api/waitlist')).body.position, null);
-  await owner.post('/api/waitlist/visibility').send({ visible: true }).expect(200);
-  const position = (await owner.get('/api/waitlist')).body.position;
-  const profile = async () =>
-    (await member.get('/api/waitlist')).body.members.find(
-      (r: { position: number }) => r.position === position,
-    );
-  assert.equal((await profile()).name, 'OwnerProfile');
-  assert.equal((await profile()).email, undefined);
-  assert.equal((await owner.get('/api/config')).body.waitlistVisible, 1);
-  await owner.post('/api/waitlist/visibility').send({ visible: false }).expect(200);
-  assert.notEqual((await profile()).name, 'OwnerProfile');
-  await owner.get('/api/admin/operations').expect(200);
+test('admins find people, let them in and take it back', async () => {
+  const found = await as<{ total: number; people: Array<{ number: number; email: string }> }>(
+    1,
+    "select public.waitlist_admin_people('P3@') as value",
+  );
+  assert.deepEqual([found!.total, found!.people[0].email], [1, 'p3@example.test']);
+  const before = (await state())!.access_revision;
+  const { number } = found!.people[0];
+  const set = (approve: boolean) =>
+    as<number>(1, 'select public.waitlist_admin_access($1,$2) as value', [[number], approve]);
+  assert.equal(await set(true), 1);
+  assert.equal(await set(true), 0);
+  assert.equal((await me(3))!.entry!.approved, true);
+  assert.equal((await me(4))!.entry!.ahead, 1, 'approved people no longer count as ahead');
+  assert.equal((await state())!.access_revision, before + 1);
+  assert.equal(await set(false), 1);
+  assert.equal((await me(3))!.entry!.approved, false);
+  assert.equal(await as(1, 'select public.waitlist_admin_next(1) as value'), 1);
+  assert.equal((await me(2))!.entry!.approved, true, 'next in line is the lowest number');
+});
+
+test('stopping the waitlist queues one launch email for everyone waiting', async () => {
+  const flip = (on: boolean) =>
+    as(1, 'select public.waitlist_admin_switch($1,true) as value', [on]);
+  await flip(false);
+  assert.equal((await state())!.active, false);
+  await flip(false);
+  const claimed = await as<Message[]>(
+    'service_role',
+    'select public.waitlist_mail_claim() as value',
+  );
+  assert.deepEqual(
+    claimed!.map(({ kind, email }) => [kind, email]),
+    [
+      ['access', 'p2@example.test'],
+      ['launch', 'p3@example.test'],
+      ['launch', 'p4@example.test'],
+    ],
+  );
+  const again = await as('service_role', 'select public.waitlist_mail_claim() as value');
+  assert.deepEqual(again, [], 'a claimed message is not handed out twice');
+  await as('service_role', 'select public.waitlist_mail_finish($1) as value', [
+    claimed!.map((message) => message.id),
+  ]);
+  await flip(true);
+  assert.equal((await state())!.active, true);
+  await flip(false);
+  assert.deepEqual(await as('service_role', 'select public.waitlist_mail_claim() as value'), []);
+  const desk = await as<{ mail: { sent: number }; log: unknown[]; days: unknown[] }>(
+    1,
+    'select public.waitlist_admin_overview() as value',
+  );
+  assert.equal(desk!.mail.sent, 3);
+  assert.equal(desk!.days.length, 14);
+  assert.equal(desk!.log.length, 6);
+});
+
+test('leaving removes the record', async () => {
+  await as(4, 'select public.waitlist_leave() as value');
+  assert.equal((await me(4))!.entry, null);
+  assert.equal((await state())!.joined, 2);
+});
+
+test('emails escape names, link to the site and stop on trouble', async () => {
+  const message: Message = { id: 1, kind: 'access', name: '<b>Ann</b>', email: 'ann@example.test' };
+  const mail = compose(message, 'Runly <hello@example.test>', 'https://runly.test/anything');
+  assert.match(mail.html, /&lt;b&gt;Ann/);
+  assert.match(mail.html, /href="https:\/\/runly\.test\/enter"/);
+  const queue = [[message, { ...message, id: 2 }], [{ ...message, id: 3 }]];
+  const done: unknown[] = [];
+  const mailer: Mailer = {
+    claim: async () => queue.shift() ?? [],
+    finish: async (ids, problem) => void done.push([ids, problem]),
+    send: async (emails) => {
+      if (emails.length === 1) throw new Error('refused');
+    },
+    pause: async () => {},
+  };
+  assert.deepEqual(await deliver(mailer, 'a@b.test', 'https://runly.test'), {
+    sent: 2,
+    more: false,
+    problem: 'refused',
+  });
+  assert.deepEqual(done, [
+    [[1, 2], undefined],
+    [[3], 'refused'],
+  ]);
 });

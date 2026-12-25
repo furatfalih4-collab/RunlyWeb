@@ -102,96 +102,6 @@
   color: var(--accent);
 }
 
-.plan-finder {
-  display: grid;
-  grid-template-columns: 1.45fr 1fr;
-  gap: clamp(28px, 5vw, 80px);
-  align-items: center;
-  margin-top: clamp(90px, 10vw, 150px);
-  padding: clamp(26px, 4vw, 60px);
-  border-radius: clamp(28px, 3vw, 40px);
-  background: var(--tile);
-}
-.plan-finder h2 {
-  font-size: clamp(34px, 4vw, 54px);
-  font-weight: 620;
-  letter-spacing: -0.045em;
-}
-.plan-finder label {
-  display: block;
-  margin-top: 10px;
-  color: var(--muted);
-  font-size: 18px;
-}
-.plan-finder output {
-  display: block;
-  margin-top: 30px;
-  font-size: clamp(34px, 3.6vw, 48px);
-  font-weight: 640;
-  font-variant-numeric: tabular-nums;
-  line-height: 1.1;
-  letter-spacing: -0.045em;
-}
-.plan-finder input {
-  appearance: none;
-  width: 100%;
-  height: 44px;
-  margin: 8px 0 0;
-  border-radius: 99px;
-  background: linear-gradient(90deg, var(--accent) var(--fill), var(--fill-soft) var(--fill))
-    center / 100% 6px no-repeat;
-  cursor: grab;
-}
-.plan-finder input:active {
-  cursor: grabbing;
-}
-.plan-finder input::-webkit-slider-thumb {
-  appearance: none;
-  width: 32px;
-  height: 32px;
-  border: 0;
-  border-radius: 50%;
-  background: white;
-  box-shadow:
-    0 0 0 0.5px #0000001f,
-    0 3px 10px #00000040;
-}
-.plan-finder input::-moz-range-thumb {
-  width: 32px;
-  height: 32px;
-  border: 0;
-  border-radius: 50%;
-  background: white;
-  box-shadow: 0 3px 10px #00000040;
-}
-.finder-result {
-  display: grid;
-  justify-items: start;
-  align-content: center;
-  padding: clamp(24px, 2.8vw, 40px);
-  border-radius: 28px;
-  background: light-dark(#fff, #2c2c2e);
-}
-.finder-result strong {
-  font-size: clamp(40px, 4.4vw, 60px);
-  font-weight: 640;
-  line-height: 1;
-  letter-spacing: -0.05em;
-}
-.finder-result p {
-  min-height: 2.9em;
-  margin-top: 12px;
-  color: var(--muted);
-  font-size: 17px;
-  line-height: 1.45;
-}
-.finder-result .btn {
-  min-height: 48px;
-  margin-top: 18px;
-  padding-inline: 22px;
-  font-size: 16px;
-}
-
 .compare {
   margin-top: clamp(100px, 12vw, 170px);
 }
@@ -343,9 +253,6 @@
 }
 
 @media (max-width: 860px) {
-  .plan-finder {
-    grid-template-columns: 1fr;
-  }
 }
 @media (max-width: 760px) {
   .plan-line {
@@ -448,14 +355,5 @@
     transition:
       transform 0.45s var(--ease-glide),
       opacity 0.3s;
-  }
-  .plan-finder input::-webkit-slider-thumb {
-    transition: scale 0.25s var(--ease-smooth-out);
-  }
-  .plan-finder input:active::-webkit-slider-thumb {
-    scale: 1.2;
-  }
-  .finder-result strong {
-    animation: enter 0.35s var(--ease-smooth-out);
   }
 }

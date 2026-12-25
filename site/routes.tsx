@@ -15,8 +15,14 @@ import { Product } from './product';
 import { Software } from './software';
 import { AccountFrame } from './account-frame';
 import { SessionProvider } from './session';
+import { CookieNotice } from './cookie-notice';
+import { policies, PolicyPage } from './policies';
+import { WaitlistPage, WaitlistSplash } from './waitlist';
+import { WaitlistDeskPage } from './waitlist-desk';
+import { waitlistConfigured } from './waitlist-api';
+import { useWaitlist, WaitlistProvider } from './waitlist-state';
 
-export const publicPages = [
+const sitePages = [
   {
     path: '/',
     title: 'Runly — A studio for every idea',
@@ -57,7 +63,23 @@ export const publicPages = [
     title: 'Support — Runly',
     description: 'Get help with desktop installation, account settings, credits and billing.',
   },
-] as const;
+];
+const policyPages = policies.map(({ path, name, intro }) => ({
+  path,
+  title: name + ' — Runly',
+  description: intro,
+}));
+/** Pages with static HTML. While a waitlist is set up they never describe the site behind it. */
+export const publicPages = [
+  ...(waitlistConfigured()
+    ? sitePages.map(({ path }) => ({
+        path,
+        title: 'Join the waitlist — Runly',
+        description: 'Get in line for Runly, one desktop studio for code, video and images.',
+      }))
+    : sitePages),
+  ...policyPages,
+];
 
 export const privatePaths = [
   '/login',
@@ -71,6 +93,9 @@ export const privatePaths = [
   '/admin',
   '/help',
   '/signup',
+  '/enter',
+  '/waitlist',
+  '/waitlist/admin',
 ];
 
 function MissingPage() {
@@ -92,11 +117,15 @@ function LocationEffects() {
       publicPages.find((page) => page.path === pathname)?.title ??
       (pathname === '/login'
         ? 'Sign in — Runly'
-        : pathname === '/register'
-          ? 'Create account — Runly'
-          : pathname.startsWith('/account')
-            ? 'Your account — Runly'
-            : 'Runly');
+        : pathname === '/enter'
+          ? 'Enter — Runly'
+          : pathname === '/waitlist/admin'
+            ? 'Waitlist — Runly'
+            : pathname === '/register'
+              ? 'Create account — Runly'
+              : pathname.startsWith('/account')
+                ? 'Your account — Runly'
+                : 'Runly');
     const target = hash && document.getElementById(hash.slice(1));
     if (target) target.scrollIntoView();
     else window.scrollTo(0, 0);
@@ -104,10 +133,9 @@ function LocationEffects() {
   return null;
 }
 
-export function App() {
+function Site() {
   return (
     <SessionProvider>
-      <LocationEffects />
       <Routes>
         <Route element={<PublicLayout />}>
           <Route index element={<Home />} />
@@ -133,11 +161,50 @@ export function App() {
           <Route path="admin" element={<AdministrationPage />} />
           <Route path="*" element={<MissingPage />} />
         </Route>
+        <Route path="/enter" element={<Navigate to="/" replace />} />
+        <Route path="/waitlist" element={<Navigate to="/" replace />} />
         <Route path="/help" element={<Navigate to="/support" replace />} />
         <Route path="/signup" element={<Navigate to="/register" replace />} />
         <Route path="/usage" element={<Navigate to="/account/usage" replace />} />
         <Route path="/admin" element={<Navigate to="/account/admin" replace />} />
       </Routes>
     </SessionProvider>
+  );
+}
+
+/** Policies are open to everyone. The rest of the site waits for the waitlist to say yes. */
+function Doors() {
+  const { status } = useWaitlist();
+  const closed = <Route path="*" element={<Navigate to="/" replace />} />;
+  return (
+    <Routes>
+      {policies.map((policy) => (
+        <Route key={policy.path} path={policy.path} element={<PolicyPage policy={policy} />} />
+      ))}
+      {status !== 'checking' && <Route path="/waitlist/admin" element={<WaitlistDeskPage />} />}
+      {status === 'checking' ? (
+        <Route path="*" element={<WaitlistSplash />} />
+      ) : status === 'closed' ? (
+        <>
+          <Route element={<WaitlistPage />}>
+            <Route index element={null} />
+            <Route path="enter" element={null} />
+          </Route>
+          {closed}
+        </>
+      ) : (
+        <Route path="*" element={<Site />} />
+      )}
+    </Routes>
+  );
+}
+
+export function App() {
+  return (
+    <WaitlistProvider>
+      <LocationEffects />
+      <Doors />
+      <CookieNotice />
+    </WaitlistProvider>
   );
 }

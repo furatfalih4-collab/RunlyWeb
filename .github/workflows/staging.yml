@@ -4,6 +4,9 @@ on:
   pull_request:
     paths:
       - 'server/supabase.ts'
+      - 'supabase/**'
+      - 'site/waitlist-*.ts'
+      - 'scripts/waitlist-supabase.ts'
       - 'scripts/staging.mjs'
       - '.github/workflows/staging.yml'
   push:
@@ -47,6 +50,38 @@ jobs:
           export SUPABASE_URL=$(jq -er '.API_URL' <<< "$status")
           export SUPABASE_ANON_KEY=$(jq -er '.PUBLISHABLE_KEY // .ANON_KEY' <<< "$status")
           node scripts/staging.mjs --local-supabase
+
+  waitlist:
+    name: Waitlist with local Supabase
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - uses: supabase/setup-cli@v1
+        with:
+          version: '3.5.0'
+      - run: npm ci
+      - name: Join, approve and stop the waitlist on a real Supabase
+        shell: bash
+        run: |
+          supabase init
+          supabase config convert --to toml
+          for kind in magic_link confirmation; do
+            printf '\n[auth.email.template.%s]\nsubject = "Your Runly code"\ncontent_path = "./supabase/templates/code.html"\n' "$kind" >> supabase/config.toml
+          done
+          sed -i '/^\[auth.email\]$/,/^\[/s/^enable_confirmations = false/enable_confirmations = true/; s/^email_sent = .*/email_sent = 100/' supabase/config.toml
+          trap 'supabase stop --no-backup >/dev/null 2>&1' EXIT
+          supabase start -x storage-api,imgproxy,postgres-meta,studio,edge-runtime,logflare,vector,supavisor >/dev/null
+          status=$(supabase status -o json)
+          psql "$(jq -er '.DB_URL' <<< "$status")" -v ON_ERROR_STOP=1 -qc "insert into runly_private.waitlist_admins(email) values('admin@example.test')"
+          export SUPABASE_URL=$(jq -er '.API_URL' <<< "$status")
+          export SUPABASE_ANON_KEY=$(jq -er '.PUBLISHABLE_KEY // .ANON_KEY' <<< "$status")
+          export MAILPIT_URL=$(jq -er '.MAILPIT_URL // .INBUCKET_URL' <<< "$status")
+          npx tsx scripts/waitlist-supabase.ts
 
   live:
     name: Hosted integrations

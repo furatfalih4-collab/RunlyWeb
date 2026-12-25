@@ -37,6 +37,8 @@ try {
     headless: true,
   });
   const page = await browser.newPage();
+  // The cookie question is already answered. waitlist-smoke.mjs covers it.
+  await page.context().addCookies([{ name: 'runly_consent', value: 'necessary', url: origin }]);
   const errors = [];
   page.on('pageerror', (error) => errors.push(error.message));
   await page.route('**/*', (route) =>

@@ -155,6 +155,8 @@ try {
     await sky.close();
   }
   const page = await browser.newPage({ viewport: { width: 1280, height: 860 } });
+  // The cookie question is already answered. waitlist-smoke.mjs covers it.
+  await page.context().addCookies([{ name: 'runly_consent', value: 'all', url: origin }]);
   const errors = [];
   page.on('pageerror', (error) => errors.push(error.message));
   page.on('console', (message) => {
@@ -513,12 +515,12 @@ try {
     ['108', 'Ultra'],
   ]) {
     await slider.fill(amount);
-    await page.locator('.finder-result').getByText(plan, { exact: true }).waitFor();
+    await page.locator('.jar-fit').getByText(plan, { exact: true }).waitFor();
   }
   assert(
     await page.evaluate(
       () =>
-        document.querySelector('.plan-finder').getBoundingClientRect().top >
+        document.querySelector('.credit-jar').getBoundingClientRect().top >
         document.querySelector('.plans-grid').getBoundingClientRect().bottom,
     ),
   );

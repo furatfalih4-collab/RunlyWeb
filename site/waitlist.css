@@ -1,0 +1,956 @@
+/* The waitlist, the credit jar, the policies and the cookie notice. */
+
+/* Waitlist */
+.waitlist-bar {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 84px;
+}
+.waitlist-bar .wordmark {
+  color: var(--on-sky);
+  font-size: 25px;
+}
+.waitlist-bar .brand-dot {
+  color: inherit;
+}
+.waitlist-splash {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 24px;
+  min-height: 100svh;
+}
+.waitlist-splash .wordmark {
+  color: var(--on-sky);
+  font-size: 40px;
+}
+.waitlist-stage {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  min-height: 100svh;
+  overflow: clip;
+  background: linear-gradient(var(--sky-top), var(--sky-mid) 60%, var(--sky-low));
+}
+.waitlist-stage > canvas,
+.waitlist-sky {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  width: 100%;
+  height: 100%;
+}
+/* The ride fills one screen, however tall the form makes the page. */
+.waitlist-stage > canvas {
+  height: 100svh;
+  opacity: 0;
+  mask: linear-gradient(#000 calc(100% - 130px), transparent);
+}
+[data-ready='true'] .waitlist-stage > canvas {
+  opacity: 1;
+}
+[data-ready='true'] .waitlist-sky {
+  visibility: hidden;
+}
+/* The ride dissolves into the page below it. */
+.waitlist-stage::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  z-index: -1;
+  height: 130px;
+  background: linear-gradient(transparent, var(--page));
+}
+.waitlist-stage > main {
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 420px);
+  gap: 32px clamp(32px, 5vw, 90px);
+  align-items: center;
+  padding-block: 8px 90px;
+}
+.waitlist-copy {
+  align-self: start;
+  padding-top: clamp(0px, 5svh, 64px);
+}
+.waitlist-copy h1 {
+  color: var(--on-sky);
+  font-size: clamp(46px, 6.3vw, 96px);
+  font-weight: 640;
+  line-height: 1;
+  letter-spacing: -0.055em;
+}
+.waitlist-copy h1 em {
+  display: block;
+}
+.waitlist-copy > p:not(.line-count) {
+  max-width: 30em;
+  margin-top: 20px;
+  color: var(--on-sky-muted);
+  font-size: clamp(17px, 1.5vw, 21px);
+  font-weight: 480;
+  line-height: 1.42;
+  letter-spacing: -0.02em;
+}
+.line-count {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 24px;
+  padding: 11px 18px;
+  border-radius: 99px;
+  background: var(--glass);
+  box-shadow: var(--glass-edge), var(--lift);
+  color: var(--on-sky);
+  font-size: 16px;
+  font-weight: 520;
+  letter-spacing: -0.02em;
+}
+.line-count b {
+  font-weight: 680;
+  font-variant-numeric: tabular-nums;
+}
+.line-count span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: 6px;
+  font-size: 14px;
+}
+.line-count span::before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--success);
+}
+.rolling {
+  display: inline-block;
+}
+.join-card {
+  display: grid;
+  gap: 16px;
+  padding: clamp(24px, 2.6vw, 36px);
+  border-radius: 34px;
+  background: light-dark(#ffffffeb, #1c1c1eeb);
+  box-shadow:
+    var(--glass-edge),
+    0 40px 90px -30px #00000070;
+  backdrop-filter: blur(22px) saturate(1.5);
+}
+.join-card h2 {
+  font-size: 32px;
+  font-weight: 640;
+  letter-spacing: -0.045em;
+  line-height: 1.1;
+}
+.join-card p {
+  margin: -8px 0 4px;
+  color: var(--muted);
+  font-size: 16px;
+  line-height: 1.42;
+  overflow-wrap: anywhere;
+}
+.join-card p b {
+  color: var(--text);
+}
+.join-card label:not(.agree) {
+  display: grid;
+  gap: 7px;
+  font-size: 14px;
+  font-weight: 560;
+}
+.join-card input:not([type='checkbox']) {
+  width: 100%;
+  min-height: 54px;
+  padding: 0 18px;
+  border: 1.5px solid transparent;
+  border-radius: 17px;
+  background: light-dark(#e9e9ee, #3a3a3d);
+  color: var(--text);
+  font-size: 17px;
+  font-weight: 450;
+}
+.join-card input:not([type='checkbox']):focus {
+  border-color: var(--focus);
+  outline: none;
+}
+.join-card .code-field {
+  min-height: 68px;
+  font: 600 30px/1 var(--mono);
+  letter-spacing: 0.24em;
+  text-align: center;
+}
+.join-card .agree {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 12px;
+  align-items: start;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.45;
+  cursor: pointer;
+}
+.agree a {
+  text-decoration: underline;
+}
+.join-card .btn {
+  min-height: 56px;
+  font-size: 17px;
+}
+.join-more {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 22px;
+}
+.join-more button,
+.ticket-side > p button {
+  min-height: 32px;
+  color: var(--accent);
+  font-size: 15px;
+  font-weight: 520;
+}
+.join-more button:disabled {
+  color: var(--muted);
+  opacity: 1;
+}
+.waitlist-page .btn-secondary {
+  background: var(--fill-soft);
+  border: 0;
+}
+.skip-ride.btn {
+  position: fixed;
+  right: 0;
+  bottom: max(34px, env(safe-area-inset-bottom));
+  left: 0;
+  z-index: 45;
+  width: fit-content;
+  min-height: 48px;
+  margin-inline: auto;
+  padding: 0 24px;
+  border: 0;
+  background: var(--glass);
+  box-shadow: var(--glass-edge), var(--lift);
+  color: var(--on-sky);
+  font-size: 16px;
+}
+.waitlist-stage > :is(main, header) {
+  transition:
+    opacity 0.7s,
+    translate 0.9s var(--ease-smooth-out),
+    visibility 0.7s;
+}
+html:has([data-riding='true']) {
+  overflow: hidden;
+}
+/* The question about cookies can wait until the ride is over. */
+body:has([data-riding='true']) .cookie-notice {
+  display: none;
+}
+[data-riding='true'] .waitlist-stage > :is(main, header) {
+  opacity: 0;
+  visibility: hidden;
+}
+
+/* Ticket */
+.ticket-side {
+  display: grid;
+  gap: 18px;
+}
+.ticket-side > p {
+  color: var(--on-sky);
+  font-size: 15px;
+  line-height: 1.5;
+  text-align: center;
+}
+.ticket-side > p button {
+  color: inherit;
+  text-decoration: underline;
+}
+.ticket {
+  --turn-x: calc((var(--x, 0.5) - 0.5) * 16deg);
+  --turn-y: calc((0.5 - var(--y, 0.5)) * 12deg);
+  position: relative;
+  padding: 26px 28px;
+  border-radius: 34px;
+  background: #0b0b0d;
+  color: #fff;
+  transform: perspective(1000px) rotateX(var(--turn-y)) rotateY(var(--turn-x));
+  filter: drop-shadow(0 34px 44px #0000005c);
+  /* Two bites where the ticket tears. */
+  mask:
+    radial-gradient(circle 13px at 0 calc(100% - 112px), #0000 98%, #000) 0 0 / 51% 100% no-repeat,
+    radial-gradient(circle 13px at 100% calc(100% - 112px), #0000 98%, #000) 100% 0 / 51% 100%
+      no-repeat;
+}
+.ticket::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background:
+    radial-gradient(
+      circle at calc(var(--x, 0.8) * 100%) calc(var(--y, 0) * 100%),
+      #ffffff3d,
+      #0000 46%
+    ),
+    linear-gradient(
+      calc(105deg + var(--x, 0.5) * 60deg),
+      #54b4f459,
+      #0000 34%,
+      #c3a0ff42 62%,
+      #ff9b4f52
+    );
+  pointer-events: none;
+}
+.ticket > * {
+  position: relative;
+}
+.ticket-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 15px;
+  font-weight: 560;
+}
+.ticket-top img {
+  border-radius: 10px;
+}
+.ticket h2 {
+  margin-top: 34px;
+  font-size: clamp(74px, 8vw, 112px);
+  font-weight: 660;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.065em;
+  line-height: 0.95;
+}
+.ticket h2.ticket-name {
+  font-size: clamp(50px, 5vw, 68px);
+}
+.ticket h2 small {
+  margin-right: -0.4em;
+  font-size: 0.3em;
+  letter-spacing: -0.03em;
+  vertical-align: 1.35em;
+}
+.ticket dl {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  margin: 26px 0 0;
+}
+.ticket dl > div {
+  min-width: 0;
+}
+.ticket dt {
+  color: #c6c6cc;
+  font-size: 13px;
+}
+.ticket dd {
+  overflow: hidden;
+  margin: 1px 0 0;
+  font-size: 18px;
+  font-weight: 580;
+  letter-spacing: -0.025em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ticket dd.rolling {
+  display: block;
+}
+.ticket-tear {
+  display: flex;
+  gap: 10px;
+  height: 112px;
+  margin: 26px 0 -26px;
+  padding-block: 32px 28px;
+  border-top: 2px dashed #ffffff4d;
+}
+.ticket-tear .btn {
+  flex: 1;
+  min-height: 52px;
+  padding-inline: 14px;
+  background: #ffffff2e;
+  color: #fff;
+  font-size: 16px;
+  white-space: nowrap;
+}
+.ticket-tear .btn-primary {
+  background: #fff !important;
+  color: #000 !important;
+}
+
+/* Below the ride */
+.waitlist-more {
+  display: grid;
+  gap: clamp(90px, 11vw, 160px);
+  padding-block: clamp(60px, 7vw, 110px) clamp(80px, 9vw, 140px);
+}
+.waitlist-more h2 {
+  font-size: clamp(36px, 5vw, 68px);
+  font-weight: 640;
+  letter-spacing: -0.05em;
+  line-height: 1.05;
+}
+.waitlist-more > section:first-child {
+  text-align: center;
+}
+.line-apps {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 16px;
+  margin: clamp(30px, 4vw, 56px) 0 0;
+  padding: 0;
+  list-style: none;
+}
+.line-apps li {
+  display: grid;
+  justify-items: center;
+  padding: clamp(24px, 3.4vw, 46px) 12px;
+  border-radius: 34px;
+  background: var(--tile);
+}
+.line-apps strong {
+  margin-top: 18px;
+  font-size: clamp(18px, 2vw, 26px);
+  font-weight: 620;
+  letter-spacing: -0.035em;
+}
+.line-apps span {
+  color: var(--muted);
+  font-size: 16px;
+}
+.waitlist-foot,
+.footer-policies {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 24px;
+}
+.waitlist-foot {
+  justify-content: center;
+  padding-bottom: 44px;
+}
+.footer-policies {
+  gap: 4px 16px;
+  margin-top: 16px;
+}
+:is(.waitlist-foot, .footer-policies) :is(a, button) {
+  min-height: 30px;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 30px;
+}
+:is(.waitlist-foot, .footer-policies) :is(a, button):hover {
+  color: var(--text);
+}
+
+/* Credit jar */
+.credit-jar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.12fr);
+  gap: clamp(28px, 5vw, 84px);
+  align-items: center;
+  padding: clamp(20px, 3.4vw, 52px);
+  border-radius: clamp(32px, 3.4vw, 48px);
+  background: var(--tile);
+}
+.price-page .credit-jar {
+  margin-top: clamp(90px, 10vw, 150px);
+}
+.jar-glass {
+  position: relative;
+}
+.jar {
+  display: block;
+  width: 100%;
+  height: clamp(340px, 38vw, 500px);
+  border-radius: 34px 34px 84px 84px;
+  background: linear-gradient(
+    100deg,
+    light-dark(#ffffff, #3a3a3e),
+    light-dark(#ffffffa8, #242427) 24% 74%,
+    light-dark(#ffffff, #38383c)
+  );
+  box-shadow:
+    inset 0 0 0 2px light-dark(#ffffff, #ffffff2b),
+    inset 0 -30px 50px -30px light-dark(#0000001f, #00000080),
+    0 30px 60px -34px #00000059;
+  cursor: grab;
+}
+.jar:active {
+  cursor: grabbing;
+}
+.jar-glass p {
+  margin-top: 14px;
+  color: var(--muted);
+  font-size: 15px;
+  text-align: center;
+}
+.jar-glass b {
+  color: var(--text);
+}
+.jar-side h2 {
+  font-size: clamp(34px, 4.2vw, 58px);
+  font-weight: 640;
+  letter-spacing: -0.05em;
+  line-height: 1.05;
+}
+.jar-side > label {
+  display: block;
+  margin-top: 12px;
+  color: var(--muted);
+  font-size: 17px;
+}
+.jar-side output {
+  display: block;
+  margin-top: 26px;
+  font-size: clamp(40px, 5vw, 68px);
+  font-weight: 660;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.055em;
+  line-height: 1.05;
+}
+.jar-side input {
+  appearance: none;
+  width: 100%;
+  height: 48px;
+  margin: 6px 0 12px;
+  border-radius: 99px;
+  background: linear-gradient(90deg, var(--accent) var(--fill), var(--fill-soft) var(--fill))
+    center / 100% 8px no-repeat;
+  cursor: grab;
+}
+.jar-side input::-webkit-slider-thumb {
+  appearance: none;
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow:
+    0 0 0 0.5px #0000001f,
+    0 4px 12px #00000047;
+}
+.jar-side input::-moz-range-thumb {
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 4px 12px #00000047;
+}
+.jar-plans button {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 44px;
+  padding: 0 10px;
+}
+.jar-plans i {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
+.jar-fit {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2px 16px;
+  margin: 26px 0 22px;
+}
+.jar-fit strong {
+  font-size: 34px;
+  font-weight: 640;
+  letter-spacing: -0.045em;
+}
+.jar-fit > span {
+  font-size: 20px;
+  font-weight: 560;
+  letter-spacing: -0.025em;
+}
+.jar-fit p {
+  width: 100%;
+  color: var(--muted);
+  font-size: 17px;
+}
+.jar-side > .btn {
+  width: 100%;
+  min-height: 54px;
+  border-radius: 99px;
+  font-size: 17px;
+}
+.price-page .panorama .live-mark {
+  display: inline-flex;
+  margin-top: 20px;
+}
+.price-page .plan-card::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: radial-gradient(
+    circle 260px at var(--x, 50%) var(--y, 0),
+    light-dark(#0a84ff1f, #6db4ff2b),
+    transparent
+  );
+  opacity: 0;
+  pointer-events: none;
+}
+.price-page .plan-card:hover::after {
+  opacity: 1;
+}
+
+/* Policies */
+.policy-page {
+  min-height: 100svh;
+}
+.policy-page main {
+  display: grid;
+  justify-items: center;
+  gap: 30px;
+  padding-block: clamp(20px, 5vw, 70px) 100px;
+}
+.policy-page main > header {
+  text-align: center;
+}
+.policy-page h1 {
+  color: var(--on-sky);
+  font-size: clamp(42px, 6vw, 80px);
+  font-weight: 640;
+  letter-spacing: -0.055em;
+  line-height: 1.02;
+}
+.policy-page main > header p {
+  margin-top: 14px;
+  color: var(--on-sky-muted);
+  font-size: clamp(17px, 1.6vw, 21px);
+}
+.policy-tabs {
+  display: flex;
+  max-width: 100%;
+  padding: 4px;
+  border-radius: 99px;
+  background: var(--glass);
+  box-shadow: var(--glass-edge), var(--lift);
+}
+.policy-tabs a {
+  display: grid;
+  place-items: center;
+  min-height: 44px;
+  padding: 0 clamp(12px, 3.4vw, 22px);
+  border-radius: 99px;
+  color: var(--on-sky);
+  font-size: 15px;
+  font-weight: 560;
+}
+.policy-tabs a[aria-current='page'] {
+  background: var(--button);
+  color: var(--on-button);
+}
+.policy-page article {
+  width: min(100%, 760px);
+  padding: clamp(26px, 4.6vw, 60px);
+  border-radius: 34px;
+  background: var(--surface);
+  box-shadow: var(--lift);
+  font-size: 17px;
+  line-height: 1.6;
+}
+.policy-page article section + section {
+  margin-top: 36px;
+}
+.policy-page article h2 {
+  margin-bottom: 8px;
+  font-size: 24px;
+  font-weight: 620;
+  letter-spacing: -0.035em;
+}
+.policy-page article :is(p, li, div) {
+  color: var(--muted);
+}
+.policy-page article b {
+  color: var(--text);
+  font-weight: 600;
+}
+.policy-page article ul {
+  display: grid;
+  gap: 8px;
+  margin: 8px 0 0;
+  padding-left: 20px;
+  list-style: disc;
+}
+.policy-page article .btn {
+  margin-top: 16px;
+}
+.policy-page article a {
+  text-decoration: underline;
+}
+.policy-page small {
+  display: block;
+  margin-top: 40px;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+/* Cookies */
+.cookie-notice {
+  position: fixed;
+  bottom: max(16px, env(safe-area-inset-bottom));
+  left: 16px;
+  z-index: 40;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 14px 16px;
+  width: min(420px, 100vw - 32px);
+  padding: 22px;
+  border-radius: 28px;
+  background: light-dark(#fff, #2c2c2e);
+  box-shadow:
+    0 0 0 1px light-dark(#0000000f, #ffffff1f),
+    0 30px 70px -20px #00000070;
+  color: var(--text);
+}
+.cookie-notice:focus {
+  outline: none;
+}
+.cookie-notice h2 {
+  font-size: 19px;
+  font-weight: 620;
+  letter-spacing: -0.03em;
+}
+.cookie-notice p {
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 15px;
+  line-height: 1.42;
+}
+.cookie-notice p a {
+  text-decoration: underline;
+}
+.cookie-notice ul,
+.cookie-actions {
+  grid-column: 1 / -1;
+}
+.cookie-notice ul {
+  display: grid;
+  margin: 0;
+  padding: 0 16px;
+  border-radius: 18px;
+  background: light-dark(#f5f5f7, #3a3a3c);
+  list-style: none;
+}
+.cookie-notice li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 66px;
+}
+.cookie-notice li + li {
+  border-top: 1px solid var(--border);
+}
+.cookie-notice li :is(strong, span) {
+  display: block;
+  font-size: 15px;
+}
+.cookie-notice li :is(span, em) {
+  color: var(--muted);
+  font-size: 13px;
+  font-style: normal;
+}
+.cookie-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.cookie-actions .btn {
+  flex: 1;
+  min-height: 44px;
+  padding-inline: 14px;
+  border: 0;
+  border-radius: 99px;
+  background: var(--button);
+  color: var(--on-button);
+  white-space: nowrap;
+}
+.cookie-actions .btn-secondary {
+  background: var(--fill-soft);
+  color: var(--text);
+}
+
+/* Admin desk */
+.account-layout.desk-page {
+  display: block;
+  padding-bottom: 0;
+}
+.desk-page .waitlist-bar {
+  width: min(100% - 40px, 1000px);
+  margin-inline: auto;
+}
+.desk-page .account-main {
+  padding-top: 12px;
+}
+.next-up {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 12px;
+}
+.choose-people {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 48px;
+  margin-top: 16px;
+}
+.choose-people label,
+.stop-email {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  font-size: 16px;
+  cursor: pointer;
+}
+.people-rows li {
+  grid-template-columns: 42px minmax(0, 1fr) auto;
+}
+.people-rows .btn {
+  min-height: 42px;
+}
+.stop-email {
+  align-items: flex-start;
+  margin-top: 20px;
+  padding: 16px;
+  border-radius: 18px;
+  background: var(--surface-subtle);
+}
+.account-sheet .form-actions {
+  margin-top: 22px;
+}
+.pages {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 26px;
+  color: var(--muted);
+  font-size: 15px;
+}
+
+@media (max-width: 920px) {
+  .waitlist-stage > main {
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+    gap: 26px;
+    padding-block: 4px 120px;
+  }
+  .waitlist-copy {
+    padding: 0;
+    text-align: center;
+  }
+  .waitlist-copy > p:not(.line-count) {
+    margin: 14px auto 0;
+  }
+  .line-count {
+    margin-top: 18px;
+  }
+  .join-card,
+  .ticket-side {
+    width: min(100%, 460px);
+    margin-inline: auto;
+  }
+  .credit-jar {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .jar {
+    height: 340px;
+  }
+}
+@media (max-width: 560px) {
+  .waitlist-bar {
+    height: 68px;
+  }
+  .line-apps {
+    gap: 10px;
+  }
+  .line-apps li {
+    border-radius: 26px;
+  }
+  .line-apps .app-icon {
+    --size: 58px;
+  }
+  .next-up {
+    grid-template-columns: 1fr 1fr;
+  }
+  .next-up > div:first-child {
+    grid-column: 1 / -1;
+  }
+  .people-rows li {
+    grid-template-columns: 28px minmax(0, 1fr) auto;
+  }
+  .people-rows .avatar {
+    width: 28px;
+    height: 28px;
+    font-size: 11px;
+  }
+  .account-content .people-rows .text-button {
+    max-width: 78px;
+    text-align: right;
+  }
+  .credit-jar {
+    padding: 16px 16px 24px;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .waitlist-stage > canvas {
+    transition: opacity 1.4s;
+  }
+  .rolling {
+    animation: roll 0.5s var(--ease-smooth-out);
+  }
+  @keyframes roll {
+    from {
+      opacity: 0;
+      translate: 0 0.45em;
+    }
+  }
+  .line-count[data-live='true'] span::before {
+    animation: live 1.8s ease-in-out infinite;
+  }
+  .join-card,
+  .ticket-side > p {
+    animation: reveal 0.8s var(--ease-smooth-out) 0.15s backwards;
+  }
+  .ticket {
+    animation: ticket-in 1.2s var(--ease-smooth-out) backwards;
+    transition: transform 0.35s var(--ease-smooth-out);
+  }
+  @keyframes ticket-in {
+    from {
+      opacity: 0;
+      transform: perspective(1000px) translateY(120px) rotateX(-50deg) rotateY(38deg) scale(0.7);
+    }
+  }
+  .price-page .plan-card::after {
+    transition: opacity 0.35s;
+  }
+  .cookie-notice {
+    animation: cookie-in 0.7s var(--ease-smooth-out) 0.8s backwards;
+  }
+  @keyframes cookie-in {
+    from {
+      opacity: 0;
+      translate: 0 60px;
+    }
+  }
+}

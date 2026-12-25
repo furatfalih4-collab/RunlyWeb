@@ -2,6 +2,7 @@ import { ArrowRight } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, useLocation } from 'react-router-dom';
 import { useGlide } from './motion';
+import { PolicyLinks } from './policies';
 import { ThemeToggle } from './theme';
 import { Wordmark } from './ui';
 
@@ -146,6 +147,9 @@ export function SiteFooter() {
             A desktop studio for code, video and images. Start with a prompt. Finish in the editor.
           </p>
           <small>© Runly</small>
+          <div className="footer-policies">
+            <PolicyLinks />
+          </div>
         </div>
         <nav aria-label="Resources">
           {footer.map(([title, ...links]) => (

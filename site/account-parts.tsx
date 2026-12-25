@@ -37,3 +37,22 @@ export function normalizeDate(value: string) {
     ? String(value)
     : new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeStyle: 'short' }).format(date);
 }
+
+/** Saves rows as a spreadsheet file. */
+export function download(name: string, rows: Array<Array<string | number>>) {
+  // A leading = + - or @ would run as a formula in a spreadsheet.
+  const cell = (value: string | number) =>
+    '"' +
+    String(value)
+      .replace(/^[=+\-@\t\r]/, "'$&")
+      .replace(/"/g, '""') +
+    '"';
+  const url = URL.createObjectURL(
+    new Blob([rows.map((row) => row.map(cell).join(',')).join('\r\n')], { type: 'text/csv' }),
+  );
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = name;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}

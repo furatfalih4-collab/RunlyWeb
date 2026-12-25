@@ -1,0 +1,68 @@
+# Waitlist
+
+While the waitlist is on, visitors see only the waitlist page and the policies. They join with a name and an email address, confirm the address with a code, and get a number. The page follows Supabase live, so the count moves as people join and the door opens the moment an administrator lets someone in or stops the waitlist.
+
+Try it without Supabase:
+
+```sh
+npm run dev:waitlist
+```
+
+Any email works and the code is `123456`. An address that starts with `admin` opens the admin desk. Everyone in it is made up and no email is sent.
+
+## Set it up
+
+You need a Supabase project and an account with an email sender. These steps use [Resend](https://resend.com). Supabase's built-in email is only for testing and sends a few messages an hour.
+
+1. **Database.** Link the project and apply the migrations, or paste `supabase/migrations/202612250001_waitlist.sql` into the SQL editor.
+
+   ```sh
+   npx supabase link --project-ref YOUR_PROJECT
+   npx supabase db push
+   ```
+
+2. **Sign-in codes.** In Authentication, set up custom SMTP with your sender. Put `supabase/templates/code.html` in both the **Confirm signup** and **Magic link** templates. Add the site's address under URL Configuration. Raise the hourly email limit to what you expect on launch day.
+
+3. **Waitlist emails.** Deploy the function and give it its secrets. `WAITLIST_FROM` must use a domain you verified with Resend.
+
+   ```sh
+   npx supabase functions deploy waitlist-mail
+   npx supabase secrets set RESEND_API_KEY=... WAITLIST_FROM="Runly <hello@your-domain>" SITE_URL=https://your-domain
+   ```
+
+4. **Administrators.** Add each address, in lower case, in the SQL editor.
+
+   ```sql
+   insert into runly_private.waitlist_admins (email) values ('you@your-domain');
+   ```
+
+5. **The site.** Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` when building. The publishable key is meant to be public. Never use the secret or service role key here. Without these two values the build has no waitlist and the site is open.
+
+## Run it
+
+Administrators choose **Already joined? Enter here** on the waitlist page, confirm their email and open **Manage waitlist**. The same desk is at `/waitlist/admin` and under Administration.
+
+- **Let people in** one by one, by choosing several, or the next 1 to 500 by number. Each person gets one email.
+- **Remove access** sends someone back to the line with the same number.
+- **Stop waitlist** opens the site to everyone, and can email everyone still waiting. Each person gets that email at most once, even if the waitlist starts and stops again.
+- **Start waitlist** closes the site again for anyone without access.
+
+If email fails, the access change still counts. The desk shows how many messages are left and can send them again.
+
+## What it protects
+
+The database decides who may read or change the waitlist. Its tables are closed to the browser, and every function checks the caller's confirmed email.
+
+The gate on the pages is there to keep visitors on the waitlist, not to keep secrets. Site files are public, so anyone who digs can read the text of the marketing pages. **RunlyServer does not know about the waitlist.** Until it checks access itself, someone who calls its sign-up address directly can create an account. Turn off registration there while the waitlist is on, or have it check `waitlist_me` first.
+
+## Policies and cookies
+
+`site/policies.tsx` holds the Terms, Privacy, Cookie and Refund pages. Change `sitePolicyVersion` whenever their wording changes; each person's record keeps the version they agreed to. Have someone qualified review them for your company and countries before launch, and add your legal name and address where the law requires it.
+
+Only necessary storage is used before someone chooses. `site/consent.ts` stores preferences only after a yes and removes them after a no.
+
+## Checks
+
+- `tests/waitlist.test.ts` runs the migration on Postgres and tests who can do what.
+- `npm run smoke:waitlist` tests the pages in a browser with a pretend Supabase.
+- The **Waitlist with local Supabase** job in the staging workflow tests codes, access and live updates against a real one.

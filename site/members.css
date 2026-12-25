@@ -653,7 +653,7 @@
 .choice li svg {
   color: var(--accent);
 }
-.account-layout :is(input[type='checkbox'], input[type='radio']) {
+:is(.account-layout, .join-card) :is(input[type='checkbox'], input[type='radio']) {
   appearance: none;
   flex: none;
   display: grid;
@@ -671,7 +671,7 @@
 .account-layout input[type='radio'] {
   border-radius: 50%;
 }
-.account-layout :is(input[type='checkbox'], input[type='radio'])::before {
+:is(.account-layout, .join-card) :is(input[type='checkbox'], input[type='radio'])::before {
   content: '';
   width: 12px;
   height: 7px;
@@ -689,11 +689,11 @@
   border-radius: 50%;
   background: var(--on-accent);
 }
-.account-layout :is(input[type='checkbox'], input[type='radio']):checked {
+:is(.account-layout, .join-card) :is(input[type='checkbox'], input[type='radio']):checked {
   border-color: var(--accent);
   background: var(--accent);
 }
-.account-layout :is(input[type='checkbox'], input[type='radio']):checked::before {
+:is(.account-layout, .join-card) :is(input[type='checkbox'], input[type='radio']):checked::before {
   scale: 1;
 }
 .account-layout input[type='search']::-webkit-search-cancel-button {
@@ -1621,7 +1621,7 @@
   .choice[data-open='true'] > button svg {
     rotate: 180deg;
   }
-  .account-layout :is(input[type='checkbox'], input[type='radio'])::before {
+  :is(.account-layout, .join-card) :is(input[type='checkbox'], input[type='radio'])::before {
     transition: scale 0.25s var(--ease-smooth-out);
   }
   .chat-sheet[open] {

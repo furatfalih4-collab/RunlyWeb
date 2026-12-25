@@ -1,0 +1,79 @@
+import { useSyncExternalStore } from 'react';
+
+/**
+ * Cookies. The necessary ones keep people signed in and remember this choice.
+ * Everything else the site remembers asks `remember` first.
+ */
+export type Consent = 'necessary' | 'all';
+const cookie = 'runly_consent';
+const days = 180;
+/** What "preferences" covers. Cleared when someone says no. */
+export const preferenceKeys = ['runly-theme', 'runly-ride'] as const;
+type PreferenceKey = (typeof preferenceKeys)[number];
+const listeners = new Set<() => void>();
+let reopened = false;
+/** Choices made on this page view. They are only written down once someone allows it. */
+const kept = new Map<PreferenceKey, string>();
+const subscribe = (listener: () => void) => {
+  listeners.add(listener);
+  return () => void listeners.delete(listener);
+};
+
+export function consent(): Consent | null {
+  if (typeof document === 'undefined') return null;
+  const value = document.cookie
+    .split('; ')
+    .find((item) => item.startsWith(cookie + '='))
+    ?.slice(cookie.length + 1);
+  return value === 'all' || value === 'necessary' ? value : null;
+}
+export function setConsent(choice: Consent) {
+  const secure = location.protocol === 'https:' ? '; Secure' : '';
+  document.cookie = `${cookie}=${choice}; Path=/; Max-Age=${days * 86_400}; SameSite=Lax${secure}`;
+  reopened = false;
+  for (const key of preferenceKeys) {
+    const value = kept.get(key);
+    if (choice === 'necessary') forget(key);
+    else if (value !== undefined) remember(key, value);
+  }
+  for (const listener of listeners) listener();
+}
+/** Brings the choice back, from "Cookie settings". */
+export function reopenConsent() {
+  reopened = true;
+  for (const listener of listeners) listener();
+}
+export function useConsent() {
+  const choice = useSyncExternalStore(subscribe, consent, () => 'necessary' as const);
+  const asking = useSyncExternalStore(
+    subscribe,
+    () => reopened || consent() === null,
+    () => false,
+  );
+  return { choice, asking };
+}
+
+export function remember(key: PreferenceKey, value: string) {
+  kept.set(key, value);
+  if (consent() !== 'all') return;
+  try {
+    localStorage.setItem(key, value);
+  } catch {
+    /* Storage can be blocked. The choice still applies to this visit. */
+  }
+}
+export function forget(key: PreferenceKey) {
+  kept.delete(key);
+  try {
+    localStorage.removeItem(key);
+  } catch {
+    /* Nothing was stored. */
+  }
+}
+export function recall(key: PreferenceKey) {
+  try {
+    return kept.get(key) ?? localStorage.getItem(key);
+  } catch {
+    return kept.get(key) ?? null;
+  }
+}

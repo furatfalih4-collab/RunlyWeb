@@ -12,18 +12,26 @@ import {
   X,
   type LucideIcon,
 } from 'lucide-react';
-import { useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import {
+  useEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type PointerEvent,
+  type ReactNode,
+} from 'react';
 import { Link, Outlet, useLocation, useMatch } from 'react-router-dom';
 import { Editors, Freely, Hero, Models } from './showcase';
 import { DownloadOptions, usePlans } from './catalog';
-import type { Plan } from './api';
+import { api, type Plan } from './api';
+import { CreditJar } from './credit-jar';
 import { Shot } from './shots';
 import { useSession } from './session';
 import { SiteFooter, SiteHeader } from './header';
 import { usePointerDepth } from './motion';
 import { Sky, useReveal } from './sky';
 import { Finale, Statement, Toolkit, Workflow } from './story';
-import { credits, PlanCard, price, Words } from './ui';
+import { PlanCard, price, Words } from './ui';
 
 export function PublicLayout() {
   const home = Boolean(useMatch('/'));
@@ -236,51 +244,41 @@ function Compare({ catalog, most }: { catalog: Plan[]; most: number }) {
   );
 }
 
-function PlanFinder({ catalog }: { catalog: Plan[] }) {
-  const most = Math.max(1, ...catalog.map((plan) => plan.monthly_credits / 1_000_000));
-  const [wanted, setWanted] = useState(40);
-  const amount = Math.min(wanted, most);
-  const fit =
-    [...catalog]
-      .sort((a, b) => a.monthly_credits - b.monthly_credits)
-      .find((plan) => plan.monthly_credits >= amount * 1_000_000) ?? catalog[catalog.length - 1];
-  return (
-    <section className="plan-finder" aria-labelledby="finder-heading" data-reveal>
-      <div>
-        <h2 id="finder-heading">Find your fit.</h2>
-        <label htmlFor="usage">How many credits do you want each month?</label>
-        <output htmlFor="usage">{amount ? amount + ' million' : 'None'}</output>
-        <input
-          id="usage"
-          type="range"
-          min={0}
-          max={most}
-          value={amount}
-          aria-valuetext={amount + ' million credits'}
-          style={{ '--fill': (amount / most) * 100 + '%' } as CSSProperties}
-          onChange={(event) => setWanted(event.target.valueAsNumber)}
-        />
-      </div>
-      <div className="finder-result" aria-live="polite">
-        <strong key={fit.id}>{fit.name}</strong>
-        <p>
-          {fit.monthly_credits
-            ? credits(fit.monthly_credits) + ' credits for ' + price(fit) + ' a month.'
-            : 'All three editors, with no monthly bill.'}
-        </p>
-        <Link
-          className="btn btn-primary"
-          to={fit.monthly_credits ? '/account/billing?plan=' + fit.id : '/download'}
-        >
-          {fit.monthly_credits ? 'Continue with ' + fit.name : 'Get the app'}
-        </Link>
-      </div>
-    </section>
-  );
+/** The live catalog, asked for again now and then so an open page keeps up with changes. */
+function useLivePlans() {
+  const { catalog, verified } = usePlans();
+  const [fresh, setFresh] = useState<Plan[] | null>(null);
+  useEffect(() => {
+    if (!verified) return;
+    const abort = new AbortController();
+    const timer = setInterval(() => {
+      if (document.hidden) return;
+      api
+        .plans(abort.signal)
+        .then(({ plans }) => Array.isArray(plans) && plans.length && setFresh(plans))
+        .catch(() => {
+          /* The prices already on the page stay. */
+        });
+    }, 30_000);
+    return () => {
+      clearInterval(timer);
+      abort.abort();
+    };
+  }, [verified]);
+  return { catalog: fresh ?? catalog, verified };
+}
+
+/** A soft light on the card under the pointer. */
+function shine(event: PointerEvent) {
+  const card = (event.target as Element).closest<HTMLElement>('.plan-card');
+  if (!card) return;
+  const box = card.getBoundingClientRect();
+  card.style.setProperty('--x', event.clientX - box.left + 'px');
+  card.style.setProperty('--y', event.clientY - box.top + 'px');
 }
 
 export function Pricing() {
-  const { catalog } = usePlans();
+  const { catalog, verified } = useLivePlans();
   const { account } = useSession();
   const most = Math.max(1, ...catalog.map((plan) => plan.monthly_credits));
   const first = catalog
@@ -294,10 +292,11 @@ export function Pricing() {
             <Words text="Make room for" quiet="your ideas." />
           </h1>
           <p>Every editor is free. Pay only when you want more AI.</p>
+          {verified && <span className="live-mark">Live prices</span>}
         </div>
       </header>
       <div className="page-shell">
-        <div className="plans-grid">
+        <div className="plans-grid" onPointerMove={shine}>
           {catalog.map((plan) => (
             <PlanCard
               key={plan.id}
@@ -308,7 +307,18 @@ export function Pricing() {
             />
           ))}
         </div>
-        <PlanFinder catalog={catalog} />
+        <CreditJar
+          catalog={catalog}
+          action={(plan) => (
+            <Link
+              className="btn btn-primary"
+              to={plan.monthly_credits ? '/account/billing?plan=' + plan.id : '/download'}
+            >
+              {plan.monthly_credits ? 'Continue with ' + plan.name : 'Get the app'}
+              <ArrowRight size={17} aria-hidden />
+            </Link>
+          )}
+        />
         <Compare catalog={catalog} most={most} />
         <div className="faq" data-reveal>
           <div>
