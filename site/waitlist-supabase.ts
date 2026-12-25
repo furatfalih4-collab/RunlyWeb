@@ -6,7 +6,7 @@ import {
   type WaitlistOverview,
   type WaitlistPerson,
   type WaitlistState,
-} from './waitlist-api';
+} from './waitlist-types';
 
 type StateRow = { active: boolean; joined: number; access_revision: number };
 const fromRow = (row: StateRow): WaitlistState => ({

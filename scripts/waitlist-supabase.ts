@@ -4,7 +4,7 @@
  */
 import assert from 'node:assert/strict';
 import { supabaseWaitlist } from '../site/waitlist-supabase';
-import type { Waitlist, WaitlistState } from '../site/waitlist-api';
+import type { Waitlist, WaitlistState } from '../site/waitlist-types';
 
 const { SUPABASE_URL: url, SUPABASE_ANON_KEY: key, MAILPIT_URL: mail } = process.env;
 assert(url && key && mail, 'SUPABASE_URL, SUPABASE_ANON_KEY and MAILPIT_URL are required');
