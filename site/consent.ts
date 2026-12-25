@@ -22,24 +22,41 @@ const subscribe = (listener: () => void) => {
 /** Holds the choice for this visit when the browser refuses cookies, as embedded pages often do. */
 let chosen: Consent | null = null;
 
-export function consent(): Consent | null {
-  if (typeof document === 'undefined') return null;
+function fromCookie(): Consent | null {
   try {
     const value = document.cookie
       .split('; ')
       .find((item) => item.startsWith(cookie + '='))
       ?.slice(cookie.length + 1);
-    if (value === 'all' || value === 'necessary') return value;
+    return value === 'all' || value === 'necessary' ? value : null;
   } catch {
-    /* Cookies are off here. */
+    return null;
   }
-  return chosen;
+}
+/** Browsers drop cookies inside another site's page. The choice is kept here instead, as long. */
+function fromStorage(): Consent | null {
+  try {
+    const [value, until] = (localStorage.getItem(cookie) ?? '').split('.');
+    return (value === 'all' || value === 'necessary') && Number(until) > Date.now() ? value : null;
+  } catch {
+    return null;
+  }
+}
+export function consent(): Consent | null {
+  if (typeof document === 'undefined') return null;
+  return fromCookie() ?? fromStorage() ?? chosen;
 }
 export function setConsent(choice: Consent) {
   chosen = choice;
   const secure = location.protocol === 'https:' ? '; Secure' : '';
   try {
     document.cookie = `${cookie}=${choice}; Path=/; Max-Age=${days * 86_400}; SameSite=Lax${secure}`;
+  } catch {
+    /* Checked below. */
+  }
+  try {
+    if (fromCookie() === choice) localStorage.removeItem(cookie);
+    else localStorage.setItem(cookie, choice + '.' + (Date.now() + days * 86_400_000));
   } catch {
     /* The choice still holds for this visit. */
   }

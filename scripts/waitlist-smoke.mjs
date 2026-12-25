@@ -113,6 +113,10 @@ try {
   await page.getByRole('button', { name: 'Save choice' }).click();
   assert.equal(await page.evaluate(() => localStorage.getItem('runly-theme')), null);
   assert.equal((await context.cookies())[0].value, 'necessary');
+  await page.reload();
+  await page.getByRole('heading', { name: 'Save your seat.' }).waitFor();
+  await page.waitForTimeout(500);
+  assert.equal(await page.getByRole('button', { name: 'Allow all' }).count(), 0, 'Asked once');
   await page.getByRole('navigation').getByRole('link', { name: 'Settings' }).click();
   await page.getByRole('heading', { name: 'This browser' }).waitFor();
   assert.equal(await page.getByText('Plans').count(), 0);
@@ -174,6 +178,25 @@ try {
   const embed = page.frameLocator('iframe');
   await embed.getByRole('button', { name: 'Allow all' }).click();
   await embed.getByRole('button', { name: 'Allow all' }).waitFor({ state: 'detached' });
+
+  // Inside another site's page the browser refuses the cookie. The choice must still last.
+  const host = origin.replace('127.0.0.1', 'localhost');
+  await context.route(host + '/host', (route) =>
+    route.fulfill({
+      contentType: 'text/html',
+      body: `<iframe src="${origin}/terms" style="width:1000px;height:700px"></iframe>`,
+    }),
+  );
+  const guest = await context.newPage();
+  await guest.context().clearCookies();
+  await guest.goto(host + '/host');
+  const inside = guest.frameLocator('iframe');
+  await inside.getByRole('button', { name: 'Allow all' }).click();
+  await guest.reload();
+  await inside.getByRole('heading', { name: 'Terms of Service' }).waitFor();
+  await guest.waitForTimeout(500);
+  assert.equal(await inside.getByRole('button', { name: 'Allow all' }).count(), 0);
+  await guest.close();
 
   // When Supabase cannot be reached the site stays shut.
   await context.unroute(supabase + '/**');
