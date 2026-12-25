@@ -21,13 +21,13 @@ You need a Supabase project and an account with an email sender. These steps use
    npx supabase db push
    ```
 
-2. **Sign-in codes.** In Authentication, set up custom SMTP with your sender. Put `supabase/templates/code.html` in both the **Confirm signup** and **Magic link** templates. Add the site's address under URL Configuration. Raise the hourly email limit to what you expect on launch day.
+2. **Sign-in codes.** In Authentication, set up custom SMTP with your sender. Put `supabase/templates/code.html` in both the **Confirm signup** and **Magic link** templates. Under URL Configuration, set the Site URL to `https://runly-ai.xyz`. Raise the hourly email limit to what you expect on launch day.
 
 3. **Waitlist emails.** Deploy the function and give it its secrets. `WAITLIST_FROM` must use a domain you verified with Resend.
 
    ```sh
    npx supabase functions deploy waitlist-mail
-   npx supabase secrets set RESEND_API_KEY=... WAITLIST_FROM="Runly <hello@your-domain>" SITE_URL=https://your-domain
+   npx supabase secrets set RESEND_API_KEY=... WAITLIST_FROM="Runly <hello@your-domain>" SITE_URL=https://runly-ai.xyz
    ```
 
 4. **Administrators.** Add each address, in lower case, in the SQL editor.
@@ -43,13 +43,13 @@ You need a Supabase project and an account with an email sender. These steps use
 ### Get in as an administrator
 
 1. Add your address to `runly_private.waitlist_admins` (step 4 above). You do not have to join the waitlist.
-2. Open `https://your-domain/waitlist/admin`, enter that address and type the code from the email.
+2. Open `https://runly-ai.xyz/waitlist/admin`, enter that address and type the code from the email.
 
 You stay signed in on that browser, and the whole site is open to you. **Already joined? Enter here** on the waitlist page works too. To add another administrator, add another row. To remove one, delete their row; it applies at once.
 
 ### Invites
 
-Each ticket has its own link. When a friend joins through it, the owner moves ahead of everyone with fewer friends. Ties go to whoever joined first. A friend counts once per inbox, so `name+1@` does not add another, and leaving the waitlist takes the step back.
+Each ticket has its own link, such as `runly-ai.xyz/?invite=3f9c…`. Set `VITE_SITE_URL` to use another address. When a friend joins through it, the owner moves ahead of everyone with fewer friends. Ties go to whoever joined first. A friend counts once per inbox, so `name+1@` does not add another, and leaving the waitlist takes the step back.
 
 ### The desk
 
@@ -80,4 +80,4 @@ Only necessary storage is used before someone chooses. `site/consent.ts` stores 
 
 - `tests/waitlist.test.ts` runs the migration on Postgres and tests who can do what.
 - `npm run smoke:waitlist` tests the pages in a browser with a pretend Supabase.
-- The **Waitlist with local Supabase** job in the staging workflow tests codes, access and live updates against a real one.
+- The **Waitlist with local Supabase** job in the staging workflow tests codes, access and live updates against a real one. It also opens an invite link in a second browser and watches the first ticket move ahead (`scripts/waitlist-live.mjs`).

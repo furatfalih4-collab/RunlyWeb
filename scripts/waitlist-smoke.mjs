@@ -137,7 +137,10 @@ try {
   assert.equal(otp.data.waitlist_name, 'Ada Rider');
   const [, join] = calls.find(([route]) => route.endsWith('waitlist_join'));
   assert.equal(join.invite, 'friendcode');
-  assert.equal(await page.getByLabel('Your invite link').inputValue(), origin + '/?invite=mycode');
+  assert.equal(
+    await page.getByLabel('Your invite link').inputValue(),
+    'runly-ai.xyz/?invite=mycode',
+  );
   assert.match(join.agreed_version, /^\d{4}-\d{2}-\d{2}$/);
 
   // Still waiting after a reload, and inside once someone lets them in.

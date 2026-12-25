@@ -16,7 +16,7 @@ import { Clouds, Sky, useReveal } from './sky';
 import { useNight } from './theme';
 import { ErrorState, number, Wordmark, Words } from './ui';
 import type { Coaster } from './coaster';
-import type { WaitlistEntry, WaitlistMe } from './waitlist-api';
+import { arrivedWith, siteOrigin, type WaitlistEntry, type WaitlistMe } from './waitlist-api';
 import { PolicyLinks, WaitlistBar } from './waitlist-frame';
 import { useWaitlist, waitlistMessage } from './waitlist-state';
 
@@ -46,11 +46,13 @@ function useCoaster() {
   const night = useNight();
   const [riding, setRiding] = useState(false);
   const [ready, setReady] = useState(false);
-  const ride = useCallback(async () => {
-    if (!coaster.current) return;
+  /** `arrive` runs inside the last cloud, so what it changes is never seen changing. */
+  const ride = useCallback(async (arrive: () => void) => {
+    if (!coaster.current) return arrive();
     window.scrollTo({ top: 0, behavior: 'instant' });
     setRiding(true);
     await coaster.current.ride();
+    arrive();
     setRiding(false);
   }, []);
   useEffect(() => {
@@ -398,7 +400,7 @@ function Ticket({
 /** Every friend who joins through this link moves its owner ahead. */
 function Invite({ entry }: { entry: WaitlistEntry }) {
   const [copied, setCopied] = useState(false);
-  const link = location.origin + '/?invite=' + entry.invite_code;
+  const link = siteOrigin() + '/?invite=' + entry.invite_code;
   const field = useRef<HTMLInputElement>(null);
   async function copy() {
     try {
@@ -418,7 +420,12 @@ function Invite({ entry }: { entry: WaitlistEntry }) {
           : 'Invite a friend. When they join, you pass everyone who hasn’t.'}
       </p>
       <div>
-        <input ref={field} readOnly value={link} aria-label="Your invite link" />
+        <input
+          ref={field}
+          readOnly
+          value={link.replace(/^https?:\/\//, '')}
+          aria-label="Your invite link"
+        />
         <button type="button" className="btn btn-primary" onClick={() => void copy()}>
           {copied ? <Check size={17} aria-hidden /> : <Link2 size={17} aria-hidden />}
           {copied ? 'Copied' : 'Copy'}
@@ -482,7 +489,7 @@ export function WaitlistPage() {
   const { me, setMe, state, arrived, enter } = useWaitlist();
   const { pathname, search } = useLocation();
   const entering = pathname === '/enter';
-  const invite = new URLSearchParams(search).get('invite')?.slice(0, 40) ?? '';
+  const invite = new URLSearchParams(search).get('invite')?.slice(0, 40) || arrivedWith;
   const navigate = useNavigate();
   const content = useRef<HTMLDivElement>(null);
   const stage = useRef<HTMLElement>(null);
@@ -501,8 +508,7 @@ export function WaitlistPage() {
 
   /** The ticket appears once the ride is over, so nothing jumps while you are on it. */
   async function joined(next?: WaitlistMe) {
-    await ride();
-    if (next) setMe(next);
+    await ride(() => next && setMe(next));
     celebrate();
   }
 

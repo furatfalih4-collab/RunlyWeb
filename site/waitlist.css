@@ -78,8 +78,8 @@
   height: 100svh;
   background: radial-gradient(
     circle at 50% 45%,
-    light-dark(#fff, #33415f),
-    light-dark(#d9edfd, #0f182c)
+    light-dark(#fff, #7384c4),
+    light-dark(#d9edfd, #2c3f80)
   );
   opacity: 0;
   pointer-events: none;
@@ -275,9 +275,8 @@
 }
 .waitlist-stage > :is(main, header) {
   transition:
-    opacity 0.7s,
-    translate 0.9s var(--ease-smooth-out),
-    visibility 0.7s;
+    opacity 1.3s 0.2s,
+    visibility 1.3s 0.2s;
 }
 html:has([data-riding='true']) {
   overflow: hidden;
@@ -287,6 +286,8 @@ body:has([data-riding='true']) .cookie-notice {
   display: none;
 }
 [data-riding='true'] .waitlist-stage > :is(main, header) {
+  transition-duration: 0.45s;
+  transition-delay: 0s;
   opacity: 0;
   visibility: hidden;
 }
@@ -1370,8 +1371,9 @@ body:has([data-riding='true']) .cookie-notice {
   .ticket-side > p {
     animation: reveal 0.8s var(--ease-smooth-out) 0.15s backwards;
   }
+  /* The ticket comes out of the same cloud the train went into. */
   [data-riding='false'] .ticket {
-    animation: ticket-in 1.2s var(--ease-smooth-out) backwards;
+    animation: ticket-in 2s cubic-bezier(0.16, 1, 0.3, 1) 0.25s backwards;
   }
   .ticket {
     transition: transform 0.35s var(--ease-smooth-out);
@@ -1379,8 +1381,11 @@ body:has([data-riding='true']) .cookie-notice {
   @keyframes ticket-in {
     from {
       opacity: 0;
-      transform: perspective(1000px) translateY(120px) rotateX(-50deg) rotateY(38deg) scale(0.7);
+      transform: perspective(1000px) translateY(46px) rotateX(-9deg) scale(0.86);
     }
+  }
+  [data-riding='false'] .invite {
+    animation: reveal 1.3s var(--ease-smooth-out) 0.9s backwards;
   }
   .price-page .plan-card::after {
     transition: opacity 0.35s;

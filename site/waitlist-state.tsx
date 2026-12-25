@@ -98,7 +98,10 @@ export function WaitlistProvider({ children }: { children: ReactNode }) {
       revision.current = now.revision;
       // Spread out, so a full line of waiting pages does not ask in the same instant.
       clearTimeout(timer);
-      timer = setTimeout(() => void load().catch(() => {}), Math.random() * 2500);
+      timer = setTimeout(
+        () => void load().catch(() => {}),
+        Math.random() * Math.min(4000, 150 + now.joined * 3),
+      );
     };
     setLive(true);
     const stop = client.watch(take);

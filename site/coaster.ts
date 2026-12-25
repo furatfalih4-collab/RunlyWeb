@@ -187,6 +187,7 @@ function pipe(track: Track, side: number, lift: number, radius: number, edges: n
 const looks = {
   day: {
     top: '#2f80e2',
+    middle: '#8fc1f4',
     low: '#cfe7fc',
     fog: '#b9dbfa',
     rail: '#ffffff',
@@ -197,12 +198,13 @@ const looks = {
     fill: 2.2,
   },
   night: {
-    top: '#03050d',
-    low: '#24375f',
-    fog: '#15203c',
+    top: '#050a1f',
+    middle: '#15275c',
+    low: '#3c4e94',
+    fog: '#23326d',
     rail: '#dfe9ff',
     spine: '#2f7be0',
-    cloud: '#56617f',
+    cloud: '#7084c2',
     streak: '#a9d2ff',
     sun: 1.1,
     fill: 1.1,
@@ -301,58 +303,70 @@ export function createCoaster(canvas: HTMLCanvasElement, { night, onVeil }: Opti
     uniforms: {
       top: { value: new Color() },
       low: { value: new Color() },
-      time: { value: 0 },
-      aurora: { value: 0 },
+      middle: { value: new Color() },
     },
     vertexShader:
       'varying vec3 at; void main(){ at = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    // By night, curtains of light hang in the sky and slowly fold.
     fragmentShader: `
-      uniform vec3 top; uniform vec3 low; uniform float time; uniform float aurora;
+      uniform vec3 top; uniform vec3 middle; uniform vec3 low;
       varying vec3 at;
-      float curtain(float turn, float height, float shift) {
-        float fold = sin(turn * 3.0 + shift + time * 0.09) * 0.09
-          + sin(turn * 7.0 - time * 0.13 + shift * 2.0) * 0.035;
-        float rise = height - 0.2 - fold;
-        float rays = 0.62 + 0.38 * sin(turn * 46.0 + sin(turn * 9.0 + time * 0.3) * 4.0 + shift);
-        return smoothstep(0.0, 0.03, rise) * exp(-max(rise, 0.0) * 6.5) * rays;
-      }
       void main() {
-        vec3 way = normalize(at);
-        vec3 color = mix(low, top, smoothstep(-0.08, 0.62, way.y));
-        if (aurora > 0.0) {
-          float turn = atan(way.x, -way.z);
-          color += aurora * (
-            vec3(0.05, 0.62, 0.52) * curtain(turn, way.y, 0.0)
-            + vec3(0.16, 0.34, 1.0) * curtain(turn, way.y - 0.1, 2.1)
-            + vec3(0.52, 0.2, 0.9) * curtain(turn, way.y - 0.2, 4.4));
-        }
-        gl_FragColor = vec4(color, 1.0);
+        float height = normalize(at).y;
+        vec3 color = mix(low, middle, smoothstep(-0.12, 0.26, height));
+        color = mix(color, top, smoothstep(0.16, 0.8, height));
+        // A little grain keeps the dark part from showing bands.
+        float grain = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453);
+        gl_FragColor = vec4(color + (grain - 0.5) / 180.0, 1.0);
         #include <colorspace_fragment>
       }`,
   });
   const dome = new Mesh(new SphereGeometry(900, 32, 16), sky);
   scene.add(dome);
-  const starAt = new Float32Array(900);
-  for (let i = 0; i < 300; i++) {
-    const angle = random() * Math.PI * 2;
-    const height = 0.05 + 0.93 * random();
-    const flat = Math.sqrt(1 - height * height);
-    starAt.set([Math.cos(angle) * flat * 800, height * 800, Math.sin(angle) * flat * 800], i * 3);
-  }
-  const starShape = new BufferGeometry();
-  starShape.setAttribute('position', new BufferAttribute(starAt, 3));
-  const stars = new Points(
-    starShape,
-    new PointsMaterial({
-      color: '#fff',
-      size: 1.7,
+  // Small stars everywhere, with a denser river of them across the sky.
+  const skyStars = new Group();
+  const river = v(0.55, 0.62, 0.56).normalize();
+  const starPaint = [1.1, 1.7, 2.6].map((size, tier) => {
+    const count = [900, 260, 46][tier];
+    const at = new Float32Array(count * 3);
+    for (let i = 0; i < count;) {
+      const star = v(random() * 2 - 1, random() * 1.02, random() * 2 - 1);
+      if (star.lengthSq() > 1 || star.lengthSq() < 0.01) continue;
+      star.normalize();
+      const off = Math.abs(star.dot(river));
+      if (tier < 2 && random() > 0.22 + Math.exp(-off * off * 26)) continue;
+      star.multiplyScalar(800).toArray(at, i++ * 3);
+    }
+    const shape = new BufferGeometry();
+    shape.setAttribute('position', new BufferAttribute(at, 3));
+    const paint = new PointsMaterial({
+      color: ['#c9d6ff', '#ffffff', '#fff3dc'][tier],
+      size,
       sizeAttenuation: false,
       fog: false,
       transparent: true,
-    }),
+      depthWrite: false,
+    });
+    skyStars.add(new Points(shape, paint));
+    return paint;
+  });
+  // Now and then one falls.
+  const fallShape = new BufferGeometry();
+  fallShape.setAttribute('position', new BufferAttribute(new Float32Array(6), 3));
+  fallShape.setAttribute(
+    'color',
+    new BufferAttribute(new Float32Array([1, 1, 1, 0.05, 0.08, 0.2]), 3),
   );
-  dome.add(stars);
+  const fallPaint = new LineBasicMaterial({
+    vertexColors: true,
+    transparent: true,
+    blending: AdditiveBlending,
+    depthWrite: false,
+    fog: false,
+  });
+  const fallingStar = new LineSegments(fallShape, fallPaint);
+  fallingStar.frustumCulled = false;
+  skyStars.add(fallingStar);
+  dome.add(skyStars);
 
   const sun = new DirectionalLight('#fff', 2);
   sun.position.set(-60, 120, 70);
@@ -689,6 +703,7 @@ light *= exp(-far * 0.0022);
   function paint() {
     const look = dark ? looks.night : looks.day;
     sky.uniforms.top.value.set(look.top);
+    sky.uniforms.middle.value.set(look.middle);
     sky.uniforms.low.value.set(look.low);
     fog.color.set(look.fog);
     rail.color.set(look.rail);
@@ -697,12 +712,11 @@ light *= exp(-far * 0.0022);
     glow.day.value = Number(!dark);
     for (const material of [...strips, ...hoops.map((item) => item.soft)])
       material.blending = dark ? AdditiveBlending : NormalBlending;
-    sky.uniforms.aurora.value = dark ? 0.55 : 0;
     streakPaint.color.set(look.streak);
     for (const material of cloudPaint) material.color.set(look.cloud);
     sun.intensity = look.sun;
     fill.intensity = look.fill;
-    stars.visible = dark;
+    skyStars.visible = dark;
     for (const material of [sparkPaint, splashPaint])
       material.blending = dark ? AdditiveBlending : NormalBlending;
   }
@@ -710,8 +724,11 @@ light *= exp(-far * 0.0022);
 
   let distance = summit;
   let speed = 14;
-  let trip: { left: number; leaving: boolean; done: () => void } | null = null;
+  type Trip = { left: number; stage: 'boarding' | 'riding' | 'leaving'; done: () => void };
+  let trip: Trip | null = null;
   let veil = 1;
+  /** Falls from 1 to 0 as the wide view drifts out to where it rests. */
+  let arriving = 1;
   let shownVeil = -1;
   let settled = false;
   let clock = 0;
@@ -728,6 +745,9 @@ light *= exp(-far * 0.0022);
       widePose.position.set(-172 + sway * 12, 40 + Math.sin(clock * 0.13) * 5, -286 + sway * 10);
       target.set(14, 54, -128);
     }
+    // Lean in while boarding, and drift back out after a ride.
+    const boarding = trip?.stage === 'boarding' ? veil * veil : 0;
+    widePose.position.lerp(target, 0.34 * arriving + 0.3 * boarding);
     widePose.lookAt(target);
   }
 
@@ -744,19 +764,29 @@ light *= exp(-far * 0.0022);
     distance = (distance + travel) % track.length;
     cars.forEach((car, n) => place(distance - n * 3.35, car, 0.18));
 
-    if (trip) {
+    // Every change of view happens inside a cloud: fade in, switch, drift out.
+    if (trip?.stage === 'riding') {
       trip.left -= travel;
-      // Fly into a cloud at the end, and out of it at the wide view.
-      if (!trip.leaving && trip.left <= speed * 0.4) trip.leaving = true;
+      if (trip.left <= speed * 1.1) trip.stage = 'leaving';
     }
-    veil = MathUtils.clamp(veil + delta * (trip?.leaving ? 3 : -1.15), 0, 1);
-    if (trip?.leaving && veil === 1) {
-      const { done } = trip;
-      trip = null;
-      done();
+    const covering = trip !== null && trip.stage !== 'riding';
+    veil = MathUtils.clamp(veil + delta * (covering ? 1.35 : trip ? -1.1 : -0.62), 0, 1);
+    arriving *= Math.exp(-delta * 1.15);
+    if (trip && covering && veil === 1) {
+      if (trip.stage === 'boarding') {
+        trip.stage = 'riding';
+        distance = station;
+        speed = 10;
+        settled = false;
+      } else {
+        const { done } = trip;
+        trip = null;
+        arriving = 1;
+        done();
+      }
     }
-    if (veil !== shownVeil) onVeil(MathUtils.smoothstep((shownVeil = veil), 0, 1));
-    const seated = trip !== null;
+    if (veil !== shownVeil) onVeil(MathUtils.smootherstep((shownVeil = veil), 0, 1));
+    const seated = trip !== null && trip.stage !== 'boarding';
 
     // The eye trails the car a little, so bumps and turns feel like weight.
     const rush = MathUtils.clamp((speed - 18) / 42, 0, 1);
@@ -801,7 +831,24 @@ light *= exp(-far * 0.0022);
       ((distance - point + track.length * 1.5) % track.length) - track.length / 2;
     glow.train.value = distance / track.length;
     glow.time.value = clock;
-    sky.uniforms.time.value = clock;
+    if (dark) {
+      starPaint.forEach((paint, n) => {
+        paint.opacity = 0.82 + 0.18 * Math.sin(clock * (0.7 + n * 0.5) + n * 2);
+      });
+      const turn = clock / 7;
+      const life = (turn % 1) * 7;
+      fallPaint.opacity = life < 1 ? Math.sin(life * Math.PI) : 0;
+      if (fallPaint.opacity) {
+        // Each one starts somewhere else, always ahead of the wide view.
+        const place = Math.sin(Math.floor(turn) * 12.9) * 0.9;
+        const head = v(place + 0.9 + life * 0.28, 0.72 - life * 0.2, 0.75);
+        const tail = v(place + 0.9 + life * 0.28 - 0.1, 0.72 - life * 0.2 + 0.075, 0.75);
+        const line = fallShape.attributes.position as BufferAttribute;
+        head.normalize().multiplyScalar(790).toArray(line.array, 0);
+        tail.normalize().multiplyScalar(790).toArray(line.array, 3);
+        line.needsUpdate = true;
+      }
+    }
     hoops.forEach(({ group, bright, soft, color, distance: at }, n) => {
       // A wave of light travels the tunnel, and each hoop flares as the train goes through.
       const flare = Math.max(0, 1 - Math.abs(gapTo(at)) / 13);
@@ -873,19 +920,15 @@ light *= exp(-far * 0.0022);
   return {
     ride() {
       trip?.done();
-      distance = station;
-      speed = 10;
       return new Promise((done) => {
-        trip = { left: track.length, leaving: false, done };
-        veil = 1;
-        settled = false;
+        trip = { left: track.length, stage: 'boarding', done };
       });
     },
     skip() {
-      if (trip) trip.leaving = true;
+      if (trip) trip.stage = 'leaving';
     },
     celebrate() {
-      for (let i = 0; i < 9; i++) bursts.push(clock + 0.15 + i * 0.42);
+      for (let i = 0; i < 9; i++) bursts.push(clock + 1.3 + i * 0.42);
     },
     setNight(next) {
       dark = next;
