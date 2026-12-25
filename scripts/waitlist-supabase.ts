@@ -21,6 +21,7 @@ async function until<T>(what: string, look: () => Promise<T | undefined> | T | u
   throw new Error('Timed out waiting for ' + what);
 }
 const used = new Set<string>();
+let lastWithout = '';
 async function codeFor(email: string) {
   const id = await until('an email to ' + email, async () => {
     const { messages } = await (await fetch(mail + '/api/v1/messages')).json();
@@ -30,18 +31,30 @@ async function codeFor(email: string) {
     )?.ID as string | undefined;
   });
   used.add(id);
-  const { Text, HTML } = await (await fetch(`${mail}/api/v1/message/${id}`)).json();
+  const { Subject, Text, HTML } = await (await fetch(`${mail}/api/v1/message/${id}`)).json();
   const code = /\b\d{6,10}\b/.exec(Text || HTML)?.[0];
-  assert(code, 'The email has no code. Its template must include {{ .Token }}.');
+  if (!code) lastWithout = `${Subject}: ${(Text || HTML).slice(0, 300)}`;
   return code;
 }
 async function enter(email: string, name?: string) {
   const client = supabaseWaitlist(url!, key!);
   await client.sendCode(email, name);
-  await client.checkCode(email, await codeFor(email));
+  const code = await codeFor(email);
+  assert(code, 'The email has no code. Its template must include {{ .Token }}. Got ' + lastWithout);
+  await client.checkCode(email, code);
   return client;
 }
 const refused = (action: Promise<unknown>) => assert.rejects(action, /Administrator access/);
+
+// A fresh Auth server fetches our template in the background and sends its own until then.
+for (let tries = 0; ; tries++) {
+  const email = `warmup${tries}@example.test`;
+  await supabaseWaitlist(url, key).sendCode(email, 'Warm Up');
+  if (await codeFor(email)) break;
+  assert(tries < 8, 'Our email template never loaded. Got ' + lastWithout);
+  console.log('Waiting for the email template.');
+  await new Promise((done) => setTimeout(done, 4000));
+}
 
 const visitor = supabaseWaitlist(url, key);
 assert.deepEqual(await visitor.state(), { active: true, joined: 0, revision: 0 });
