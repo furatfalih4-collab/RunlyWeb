@@ -2,7 +2,7 @@ import { ArrowRight } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, useLocation } from 'react-router-dom';
 import { useGlide } from './motion';
-import { PolicyLinks } from './policies';
+import { PolicyLinks } from './waitlist-frame';
 import { ThemeToggle } from './theme';
 import { Wordmark } from './ui';
 

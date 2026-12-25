@@ -20,6 +20,7 @@ export function localWaitlist({ busy = true } = {}): Waitlist {
   const people: WaitlistPerson[] = Array.from({ length: 128 }, (_, i) => ({
     number: i + 1,
     name: `${first[(i * 7) % first.length]} Sample`,
+    invites: i % 9 === 4 ? 1 + (i % 4) : 0,
     email: `sample${i + 1}@example.test`,
     joined_at: new Date(Date.now() - (128 - i) * 9_000_000).toISOString(),
     approved_at: i < 6 ? new Date(Date.now() - 86_400_000).toISOString() : null,
@@ -49,12 +50,15 @@ export function localWaitlist({ busy = true } = {}): Waitlist {
       number: next++,
       name,
       email,
+      invites: 0,
       joined_at: new Date().toISOString(),
       approved_at: null,
       mailed_at: null,
     });
     tell();
   };
+  const inOrder = (one: WaitlistPerson, two: WaitlistPerson) =>
+    two.invites - one.invites || one.number - two.number;
   const isAdmin = () => who?.startsWith('admin') ?? false;
   function mine(): WaitlistMe {
     const entry = people.find((person) => person.email === who);
@@ -64,8 +68,9 @@ export function localWaitlist({ busy = true } = {}): Waitlist {
         ? {
             name: entry.name,
             number: entry.number,
-            ahead: people.filter((other) => !other.approved_at && other.number < entry.number)
-              .length,
+            ahead: people.filter((other) => !other.approved_at && inOrder(other, entry) < 0).length,
+            invite_code: 'samplelink',
+            invites: entry.invites,
             joined_at: entry.joined_at,
             approved: entry.approved_at !== null,
           }
@@ -90,6 +95,17 @@ export function localWaitlist({ busy = true } = {}): Waitlist {
     );
     tell();
     return changed.length;
+  }
+  /** Three pretend friends use the new person's link, to show what moving ahead looks like. */
+  function bringFriends(email: string) {
+    for (const wait of [32_000, 50_000, 68_000])
+      setTimeout(() => {
+        const entry = people.find((person) => person.email === email);
+        if (!entry || entry.approved_at) return;
+        entry.invites++;
+        revision++;
+        add(`${first[next % first.length]} Sample`, `sample${next}@example.test`);
+      }, wait);
   }
   if (busy)
     setInterval(() => {
@@ -118,12 +134,23 @@ export function localWaitlist({ busy = true } = {}): Waitlist {
       who = null;
     },
     me: async () => mine(),
-    pendingName: async () => asked,
+    pending: async () => ({ name: asked, invite: '' }),
     async join(name) {
       await pause();
       if (/[<>@]/.test(name) || !name.trim())
         throw new WaitlistError('Enter a name without links or symbols like @.');
-      if (!people.some((person) => person.email === who)) add(name.trim(), who!);
+      if (!people.some((person) => person.email === who)) {
+        add(name.trim(), who!);
+        if (busy) bringFriends(who!);
+      }
+      return mine();
+    },
+    async rename(name) {
+      await pause();
+      if (/[<>@]/.test(name) || !name.trim())
+        throw new WaitlistError('Enter a name without links or symbols like @.');
+      const entry = people.find((person) => person.email === who);
+      if (entry) entry.name = name.trim();
       return mine();
     },
     async leave() {
@@ -156,6 +183,7 @@ export function localWaitlist({ busy = true } = {}): Waitlist {
           `${person.name} ${person.email}`.toLowerCase().includes(find.trim().toLowerCase()) &&
           (show === 'all' || (show === 'waiting') === (person.approved_at === null)),
       );
+      matching.sort(inOrder);
       return {
         total: matching.length,
         people: matching.slice(skip, skip + 50).map((person) => ({ ...person })),
@@ -170,7 +198,13 @@ export function localWaitlist({ busy = true } = {}): Waitlist {
     },
     async letInNext(amount) {
       guard();
-      return admit(people.filter((person) => !person.approved_at).slice(0, amount), true);
+      return admit(
+        people
+          .filter((person) => !person.approved_at)
+          .sort(inOrder)
+          .slice(0, amount),
+        true,
+      );
     },
     async setActive(on, sendLaunch) {
       guard();

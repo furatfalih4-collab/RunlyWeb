@@ -8,8 +8,12 @@ export type WaitlistState = {
 };
 export type WaitlistEntry = {
   name: string;
+  /** The order people joined. It never changes. */
   number: number;
+  /** People who go first. Falls as they get in, and as friends join. */
   ahead: number;
+  invite_code: string;
+  invites: number;
   joined_at: string;
   approved: boolean;
 };
@@ -18,6 +22,7 @@ export type WaitlistPerson = {
   number: number;
   name: string;
   email: string;
+  invites: number;
   joined_at: string;
   approved_at: string | null;
   mailed_at: string | null;
@@ -37,14 +42,15 @@ export type Waitlist = {
   /** Calls back on every change, and with null when the live connection drops. */
   watch: (changed: (state: WaitlistState | null) => void) => () => void;
   signedIn: () => Promise<boolean>;
-  /** Without a name, only people who already joined get a code. */
-  sendCode: (email: string, name?: string) => Promise<void>;
+  /** The name and invite come along in case the person opens the emailed link instead. */
+  sendCode: (email: string, name?: string, invite?: string) => Promise<void>;
   checkCode: (email: string, code: string) => Promise<void>;
   signOut: () => Promise<void>;
   me: () => Promise<WaitlistMe>;
-  /** The name given when the code was requested, for people who open the emailed link instead. */
-  pendingName: () => Promise<string>;
-  join: (name: string, policyVersion: string) => Promise<WaitlistMe>;
+  /** What was given when the code was requested. */
+  pending: () => Promise<{ name: string; invite: string }>;
+  join: (name: string, policyVersion: string, invite: string) => Promise<WaitlistMe>;
+  rename: (name: string) => Promise<WaitlistMe>;
   leave: () => Promise<void>;
   overview: () => Promise<WaitlistOverview>;
   people: (

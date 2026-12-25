@@ -55,12 +55,10 @@ before(async () => {
     alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
     alter default privileges in schema public grant execute on functions to anon, authenticated, service_role;
   `);
-  await db.exec(
-    await readFile(
-      new URL('../supabase/migrations/202612250001_waitlist.sql', import.meta.url),
-      'utf8',
-    ),
-  );
+  for (const name of ['202612250001_waitlist', '202612250002_waitlist_invites'])
+    await db.exec(
+      await readFile(new URL(`../supabase/migrations/${name}.sql`, import.meta.url), 'utf8'),
+    );
   for (let n = 1; n <= 9; n++)
     await db.query('insert into auth.users values($1,$2,$3)', [
       id(n),
@@ -175,10 +173,45 @@ test('stopping the waitlist queues one launch email for everyone waiting', async
   assert.equal(desk!.log.length, 6);
 });
 
+test('friends move you ahead, once per inbox, and leaving takes it back', async () => {
+  type Mine = { entry: { invite_code: string; invites: number; ahead: number } };
+  const add = async (n: number, email: string, invite?: string) => {
+    await db.query('insert into auth.users values($1,$2,now())', [id(n), email]);
+    return as<Mine>(n, 'select public.waitlist_join($1,$2,$3) as value', [
+      'Friend',
+      policy,
+      invite,
+    ]);
+  };
+  const [early, late] = [await add(20, 'early@example.test'), await add(21, 'late@example.test')];
+  assert.equal(late!.entry.ahead, early!.entry.ahead + 1);
+  const code = late!.entry.invite_code;
+  const before = (await state())!.access_revision;
+  await add(22, 'friend@gmail.com', ' ' + code.toUpperCase());
+  assert.equal((await state())!.access_revision, before + 1);
+  await add(23, 'f.riend+2@gmail.com', code);
+  await add(24, 'late+me@example.test', code);
+  await add(25, 'lost@example.test', 'no-such-code');
+  const now = (await me(21)) as unknown as Mine;
+  assert.deepEqual([now.entry.invites, now.entry.ahead], [1, 0], 'one inbox counts once');
+  assert.equal(await as(1, 'select public.waitlist_admin_next(1) as value'), 1);
+  assert.equal((await me(21))!.entry!.approved, true, 'the most invites goes first');
+  await as(22, 'select public.waitlist_leave() as value');
+  assert.equal(((await me(21)) as unknown as Mine).entry.invites, 0);
+});
+
+test('people can change only their own name, by the same rules', async () => {
+  const rename = (name: string) =>
+    as<{ entry: { name: string } }>(3, 'select public.waitlist_rename($1) as value', [name]);
+  assert.equal((await rename(' New  Name '))!.entry.name, 'New Name');
+  await assert.rejects(rename('www.spam.test'), /Enter a name/);
+});
+
 test('leaving removes the record', async () => {
+  const { joined } = (await state())!;
   await as(4, 'select public.waitlist_leave() as value');
   assert.equal((await me(4))!.entry, null);
-  assert.equal((await state())!.joined, 2);
+  assert.equal((await state())!.joined, joined - 1);
 });
 
 test('emails escape names, link to the site and stop on trouble', async () => {

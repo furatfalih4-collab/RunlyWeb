@@ -82,6 +82,8 @@ try {
         name: data.display_name,
         number: 42,
         ahead: 7,
+        invite_code: 'mycode',
+        invites: 0,
         joined_at: new Date().toISOString(),
         approved: false,
       };
@@ -111,10 +113,14 @@ try {
   await page.getByRole('button', { name: 'Save choice' }).click();
   assert.equal(await page.evaluate(() => localStorage.getItem('runly-theme')), null);
   assert.equal((await context.cookies())[0].value, 'necessary');
+  await page.getByRole('navigation').getByRole('link', { name: 'Settings' }).click();
+  await page.getByRole('heading', { name: 'This browser' }).waitFor();
+  assert.equal(await page.getByText('Plans').count(), 0);
   await page.getByRole('link', { name: 'Privacy Policy' }).last().click();
   await page.getByRole('heading', { name: 'Privacy Policy', level: 1 }).waitFor();
 
-  await page.goto(origin);
+  await page.goto(origin + '/pricing?invite=friendcode');
+  await page.getByText('A friend invited you.').waitFor();
   await page.getByLabel('Name').fill('Ada Rider');
   await page.getByLabel('Email').fill('ada@example.test');
   await page.getByRole('button', { name: 'Join the waitlist' }).click();
@@ -126,24 +132,45 @@ try {
   await page.getByText('That code is wrong or has expired').waitFor();
   await page.getByLabel('Code').fill('246810');
   await page.getByRole('button', { name: 'Confirm and join' }).click();
-  await page.getByRole('heading', { name: 'You are No. 42' }).waitFor();
+  await page.getByRole('heading', { name: 'Your place in line: No. 8' }).waitFor();
   const [, otp] = calls.find(([route]) => route === '/auth/v1/otp');
   assert.equal(otp.data.waitlist_name, 'Ada Rider');
   const [, join] = calls.find(([route]) => route.endsWith('waitlist_join'));
+  assert.equal(join.invite, 'friendcode');
+  assert.equal(await page.getByLabel('Your invite link').inputValue(), origin + '/?invite=mycode');
   assert.match(join.agreed_version, /^\d{4}-\d{2}-\d{2}$/);
 
   // Still waiting after a reload, and inside once someone lets them in.
   await page.goto(origin + '/pricing');
-  await page.getByRole('heading', { name: 'You are No. 42' }).waitFor();
+  await page.getByRole('heading', { name: 'Your place in line: No. 8' }).waitFor();
   entry.approved = true;
   await page.goto(origin + '/pricing');
   await page.getByRole('heading', { name: 'Make room for your ideas.' }).waitFor();
   entry.approved = false;
   await page.reload();
-  await page.getByRole('heading', { name: 'You are No. 42' }).waitFor();
+  await page.getByRole('heading', { name: 'Your place in line: No. 8' }).waitFor();
   state.active = false;
   await page.goto(origin + '/pricing');
   await page.getByRole('heading', { name: 'Make room for your ideas.' }).waitFor();
+
+  // Some embedded pages may not use cookies or storage at all. The notice still closes.
+  await context.route(origin + '/embed', (route) =>
+    route.fulfill({
+      contentType: 'text/html',
+      body: `<iframe sandbox="allow-scripts" src="/terms" style="width:1000px;height:700px"></iframe>`,
+    }),
+  );
+  await context.route(origin + '/assets/**', async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({
+      response,
+      headers: { ...response.headers(), 'access-control-allow-origin': '*' },
+    });
+  });
+  await page.goto(origin + '/embed');
+  const embed = page.frameLocator('iframe');
+  await embed.getByRole('button', { name: 'Allow all' }).click();
+  await embed.getByRole('button', { name: 'Allow all' }).waitFor({ state: 'detached' });
 
   // When Supabase cannot be reached the site stays shut.
   await context.unroute(supabase + '/**');

@@ -4,8 +4,8 @@ import { Link } from 'react-router-dom';
 import { download, initials, normalizeDate } from './account-parts';
 import { Choice, useConfirm } from './controls';
 import { Sky } from './sky';
-import { ThemeToggle } from './theme';
-import { ErrorState, number, Spinner, Wordmark } from './ui';
+import { WaitlistBar } from './waitlist-frame';
+import { ErrorState, number, Spinner } from './ui';
 import { BarChart } from './usage-chart';
 import type { Waitlist, WaitlistOverview, WaitlistPerson, WaitlistShow } from './waitlist-api';
 import { useWaitlist, waitlistMessage } from './waitlist-state';
@@ -24,10 +24,7 @@ export function WaitlistDeskPage() {
   return (
     <div className="account-layout desk-page">
       <Sky />
-      <header className="waitlist-bar page-shell">
-        <Wordmark />
-        <ThemeToggle />
-      </header>
+      <WaitlistBar />
       <main className="account-main">
         <div className="account-content">
           <div className="dash-heading">
@@ -330,7 +327,10 @@ function Desk({ client }: { client: Waitlist }) {
         <section className="panel next-up">
           <div>
             <h2>Let the next people in</h2>
-            <p>They’re picked by number and get an email right away.</p>
+            <p>
+              People with the most friends go first, then whoever joined first. They each get an
+              email.
+            </p>
           </div>
           <Choice
             label="How many people"
@@ -370,11 +370,12 @@ function Desk({ client }: { client: Waitlist }) {
                 for (let from = 0; from < list.total; from += pageSize)
                   all.push(...(await client.people(find, show, from)).people);
                 download('runly-waitlist.csv', [
-                  ['Number', 'Name', 'Email', 'Joined', 'Access since', 'Emailed'],
+                  ['Number', 'Name', 'Email', 'Friends', 'Joined', 'Access since', 'Emailed'],
                   ...all.map((person) => [
                     person.number,
                     person.name,
                     person.email,
+                    person.invites,
                     person.joined_at,
                     person.approved_at ?? '',
                     person.mailed_at ?? '',
@@ -465,6 +466,8 @@ function Desk({ client }: { client: Waitlist }) {
                   <span>{person.email}</span>
                   <span>
                     No. {number(person.number)}, joined {normalizeDate(person.joined_at)}
+                    {person.invites > 0 &&
+                      `, ${person.invites} ${person.invites === 1 ? 'friend' : 'friends'}`}
                   </span>
                 </div>
                 {person.approved_at ? (

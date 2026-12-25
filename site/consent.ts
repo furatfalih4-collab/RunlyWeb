@@ -8,7 +8,7 @@ export type Consent = 'necessary' | 'all';
 const cookie = 'runly_consent';
 const days = 180;
 /** What "preferences" covers. Cleared when someone says no. */
-export const preferenceKeys = ['runly-theme', 'runly-ride'] as const;
+export const preferenceKeys = ['runly-theme'] as const;
 type PreferenceKey = (typeof preferenceKeys)[number];
 const listeners = new Set<() => void>();
 let reopened = false;
@@ -19,17 +19,30 @@ const subscribe = (listener: () => void) => {
   return () => void listeners.delete(listener);
 };
 
+/** Holds the choice for this visit when the browser refuses cookies, as embedded pages often do. */
+let chosen: Consent | null = null;
+
 export function consent(): Consent | null {
   if (typeof document === 'undefined') return null;
-  const value = document.cookie
-    .split('; ')
-    .find((item) => item.startsWith(cookie + '='))
-    ?.slice(cookie.length + 1);
-  return value === 'all' || value === 'necessary' ? value : null;
+  try {
+    const value = document.cookie
+      .split('; ')
+      .find((item) => item.startsWith(cookie + '='))
+      ?.slice(cookie.length + 1);
+    if (value === 'all' || value === 'necessary') return value;
+  } catch {
+    /* Cookies are off here. */
+  }
+  return chosen;
 }
 export function setConsent(choice: Consent) {
+  chosen = choice;
   const secure = location.protocol === 'https:' ? '; Secure' : '';
-  document.cookie = `${cookie}=${choice}; Path=/; Max-Age=${days * 86_400}; SameSite=Lax${secure}`;
+  try {
+    document.cookie = `${cookie}=${choice}; Path=/; Max-Age=${days * 86_400}; SameSite=Lax${secure}`;
+  } catch {
+    /* The choice still holds for this visit. */
+  }
   reopened = false;
   for (const key of preferenceKeys) {
     const value = kept.get(key);

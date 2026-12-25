@@ -1,4 +1,4 @@
-import { ArrowRight, Check, Link2, LoaderCircle, RotateCcw, Users } from 'lucide-react';
+import { ArrowRight, ArrowUp, Check, Link2, LoaderCircle, RotateCcw, Users } from 'lucide-react';
 import {
   useCallback,
   useEffect,
@@ -10,15 +10,14 @@ import {
 } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { usePlans } from './catalog';
-import { recall, remember } from './consent';
-import { useConfirm } from './controls';
 import { CreditJar } from './credit-jar';
-import { PolicyLinks, sitePolicyVersion } from './policies';
+import { sitePolicyVersion } from './policy-text';
 import { Clouds, Sky, useReveal } from './sky';
-import { ThemeToggle, useNight } from './theme';
+import { useNight } from './theme';
 import { ErrorState, number, Wordmark, Words } from './ui';
 import type { Coaster } from './coaster';
-import type { WaitlistEntry } from './waitlist-api';
+import type { WaitlistEntry, WaitlistMe } from './waitlist-api';
+import { PolicyLinks, WaitlistBar } from './waitlist-frame';
 import { useWaitlist, waitlistMessage } from './waitlist-state';
 
 /** Shown for a moment while we find out who is visiting. */
@@ -39,19 +38,22 @@ export function WaitlistSplash() {
   );
 }
 
+/** Set by public/theme.js for December and the first days of January. */
+const christmas = () => document.documentElement.dataset.season === 'christmas';
+
 /** The ride behind the page. Without 3D graphics, or with less motion, the sky stays instead. */
-function useCoaster(firstRide: boolean) {
+function useCoaster() {
   const canvas = useRef<HTMLCanvasElement>(null);
+  const veil = useRef<HTMLDivElement>(null);
   const coaster = useRef<Coaster | null>(null);
   const night = useNight();
-  const first = useRef(firstRide);
   const [riding, setRiding] = useState(false);
   const [ready, setReady] = useState(false);
-  const ride = useCallback(async (from: 'summit' | 'station') => {
+  const ride = useCallback(async () => {
     if (!coaster.current) return;
     window.scrollTo({ top: 0, behavior: 'instant' });
     setRiding(true);
-    await coaster.current.ride(from);
+    await coaster.current.ride();
     setRiding(false);
   }, []);
   useEffect(() => {
@@ -60,15 +62,12 @@ function useCoaster(firstRide: boolean) {
     void import('./coaster')
       .then(({ createCoaster }) => {
         if (gone || !canvas.current) return;
-        coaster.current = createCoaster(
-          canvas.current,
-          document.documentElement.dataset.theme === 'dark',
-        );
+        coaster.current = createCoaster(canvas.current, {
+          night: document.documentElement.dataset.theme === 'dark',
+          christmas: christmas(),
+          onVeil: (amount) => veil.current?.style.setProperty('opacity', String(amount)),
+        });
         setReady(true);
-        if (!first.current) return;
-        first.current = false;
-        remember('runly-ride', 'yes');
-        void ride('summit');
       })
       .catch(() => {
         /* No WebGL. The page works the same without the ride. */
@@ -78,10 +77,11 @@ function useCoaster(firstRide: boolean) {
       coaster.current?.dispose();
       coaster.current = null;
     };
-  }, [ride]);
+  }, []);
   useEffect(() => coaster.current?.setNight(night), [night]);
   return {
     canvas,
+    veil,
     ready,
     riding,
     ride,
@@ -110,9 +110,18 @@ function LiveCount() {
 const focusQuietly = (button: HTMLButtonElement | null) => button?.focus({ preventScroll: true });
 
 type Step = 'details' | 'code';
-function JoinCard({ entering, onJoined }: { entering: boolean; onJoined: () => void }) {
-  const { client, me, setMe, reload } = useWaitlist();
+function JoinCard({
+  entering,
+  invite,
+  onJoined,
+}: {
+  entering: boolean;
+  invite: string;
+  onJoined: (me: WaitlistMe) => void;
+}) {
+  const { client, me, reload } = useWaitlist();
   const navigate = useNavigate();
+  const { search } = useLocation();
   // Someone who opened the emailed link is signed in but has not joined yet.
   const [confirmed, setConfirmed] = useState(false);
   const [step, setStep] = useState<Step>('details');
@@ -123,6 +132,7 @@ function JoinCard({ entering, onJoined }: { entering: boolean; onJoined: () => v
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState('');
+  const [invited, setInvited] = useState(invite);
   const [wait, setWait] = useState(0);
   const codeField = useRef<HTMLInputElement>(null);
   const joining = !entering || confirmed;
@@ -130,7 +140,10 @@ function JoinCard({ entering, onJoined }: { entering: boolean; onJoined: () => v
   useEffect(() => {
     if (!client || !me || me.entry || me.admin) return;
     setConfirmed(true);
-    void client.pendingName().then((value) => setName((now) => now || value));
+    void client.pending().then((given) => {
+      setName((now) => now || given.name);
+      setInvited((now) => now || given.invite);
+    });
   }, [client, me]);
   useEffect(() => {
     if (step === 'code') codeField.current?.focus();
@@ -155,13 +168,11 @@ function JoinCard({ entering, onJoined }: { entering: boolean; onJoined: () => v
     }
   }
   const send = async () => {
-    await client!.sendCode(email.trim(), joining ? name.trim() : undefined);
+    await client!.sendCode(email.trim(), joining ? name.trim() : undefined, invited);
     setWait(60);
   };
   async function join() {
-    const next = await client!.join(name.trim(), sitePolicyVersion);
-    setMe(next);
-    onJoined();
+    onJoined(await client!.join(name.trim(), sitePolicyVersion, invited));
   }
   function submit(event: FormEvent) {
     event.preventDefault();
@@ -189,18 +200,18 @@ function JoinCard({ entering, onJoined }: { entering: boolean; onJoined: () => v
     <form className="join-card" onSubmit={submit} key={step + confirmed}>
       <h2>{title}</h2>
       {confirmed ? (
-        <p>Your email is confirmed. Pick a name and you’re in line.</p>
+        <p>Your email is confirmed, but you’re not in line yet. Pick a name to join.</p>
       ) : step === 'code' ? (
         <p>
-          {entering ? 'If ' : 'We sent a code to '}
-          <b>{email.trim()}</b>
-          {entering ? ' is on the list, a code is on its way.' : '.'}
+          We sent a code to <b>{email.trim()}</b>.
         </p>
       ) : (
         <p>
           {entering
             ? 'Use the email you joined with. We’ll send you a code.'
-            : 'We’ll email you when it’s your turn.'}
+            : invited
+              ? 'A friend invited you. We’ll email you when it’s your turn.'
+              : 'We’ll email you when it’s your turn.'}
         </p>
       )}
       {step === 'details' || confirmed ? (
@@ -314,7 +325,7 @@ function JoinCard({ entering, onJoined }: { entering: boolean; onJoined: () => v
       ) : (
         !confirmed && (
           <div className="join-more">
-            <button type="button" onClick={() => navigate(entering ? '/' : '/enter')}>
+            <button type="button" onClick={() => navigate((entering ? '/' : '/enter') + search)}>
               {entering ? 'Join the waitlist instead' : 'Already joined? Enter here'}
             </button>
           </div>
@@ -348,13 +359,18 @@ function Ticket({
     <article className="ticket" onPointerMove={lean} onPointerLeave={rest}>
       <div className="ticket-top">
         <img src="/brand/runly-tab.svg" width="34" height="34" alt="" />
-        <span>{admin && !entry ? 'Admin pass' : 'Runly waitlist'}</span>
+        <span>
+          {admin && !entry ? 'Admin pass' : christmas() ? 'Christmas edition' : 'Runly waitlist'}
+        </span>
       </div>
       {entry ? (
         <>
           <h2>
-            <span className="sr-only">You are </span>
-            <small>No.</small> {number(entry.number)}
+            <span className="sr-only">Your place in line: </span>
+            <small>No.</small>{' '}
+            <span className="rolling" key={entry.ahead}>
+              {number(entry.ahead + 1)}
+            </span>
           </h2>
           <dl>
             <div>
@@ -370,9 +386,9 @@ function Ticket({
               </dd>
             </div>
             <div>
-              <dt>{entry.approved ? 'Status' : 'Ahead of you'}</dt>
-              <dd className="rolling" key={entry.approved ? 'in' : entry.ahead}>
-                {entry.approved ? 'You’re in' : number(entry.ahead)}
+              <dt>{entry.approved ? 'Status' : 'Friends'}</dt>
+              <dd className="rolling" key={entry.approved ? 'in' : entry.invites}>
+                {entry.approved ? 'You’re in' : number(entry.invites)}
               </dd>
             </div>
           </dl>
@@ -385,26 +401,80 @@ function Ticket({
   );
 }
 
-function Share() {
+/** Every friend who joins through this link moves its owner ahead. */
+function Invite({ entry }: { entry: WaitlistEntry }) {
   const [copied, setCopied] = useState(false);
-  async function share() {
-    const link = location.origin + '/';
+  const link = location.origin + '/?invite=' + entry.invite_code;
+  const field = useRef<HTMLInputElement>(null);
+  async function copy() {
     try {
-      if (navigator.share) await navigator.share({ title: 'Runly', url: link });
-      else {
-        await navigator.clipboard.writeText(link);
-        setCopied(true);
-        setTimeout(() => setCopied(false), 2500);
-      }
+      await navigator.clipboard.writeText(link);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2500);
     } catch {
-      /* Closed without sharing. */
+      field.current?.select();
     }
   }
   return (
-    <button type="button" className="btn btn-secondary" onClick={() => void share()}>
-      {copied ? <Check size={17} aria-hidden /> : <Link2 size={17} aria-hidden />}
-      {copied ? 'Link copied' : 'Share'}
-    </button>
+    <section className="invite" aria-labelledby="invite-heading">
+      <h3 id="invite-heading">Skip ahead</h3>
+      <p>
+        {entry.invites
+          ? `${number(entry.invites)} ${entry.invites === 1 ? 'friend' : 'friends'} joined with your link. Each one puts you ahead of everyone with fewer.`
+          : 'Invite a friend. When they join, you pass everyone who hasn’t.'}
+      </p>
+      <div>
+        <input ref={field} readOnly value={link} aria-label="Your invite link" />
+        <button type="button" className="btn btn-primary" onClick={() => void copy()}>
+          {copied ? <Check size={17} aria-hidden /> : <Link2 size={17} aria-hidden />}
+          {copied ? 'Copied' : 'Copy'}
+        </button>
+      </div>
+    </section>
+  );
+}
+
+type Move = { from: number; to: number; friend: boolean };
+const climbTime = 3600;
+/** Your ticket climbs past the people you just overtook, while the number runs down. */
+function Climb({ move, name, onDone }: { move: Move; name: string; onDone: () => void }) {
+  const passed = move.from - move.to;
+  const [place, setPlace] = useState(move.from + 1);
+  const done = useRef(onDone);
+  useEffect(() => {
+    done.current = onDone;
+  }, [onDone]);
+  useEffect(() => {
+    const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const began = performance.now();
+    let frame = requestAnimationFrame(function step(now) {
+      const t = still ? 1 : Math.min(1, Math.max(0, now - began - 350) / 1900);
+      setPlace(Math.round(move.from + 1 - passed * (1 - (1 - t) ** 3)));
+      if (t < 1) frame = requestAnimationFrame(step);
+    });
+    const timer = setTimeout(() => done.current(), climbTime);
+    return () => {
+      cancelAnimationFrame(frame);
+      clearTimeout(timer);
+    };
+  }, [move, passed]);
+  return (
+    <div className="climb" role="status">
+      <div className="climb-line" aria-hidden>
+        {Array.from({ length: 16 }, (_, i) => (
+          <i key={i} />
+        ))}
+      </div>
+      <div className="climb-you" aria-hidden>
+        <b>{number(place)}</b>
+        <span>{name}</span>
+        <ArrowUp size={22} strokeWidth={2.6} />
+      </div>
+      <strong>
+        {move.friend ? 'A friend joined. ' : ''}
+        You passed {number(passed)} {passed === 1 ? 'person' : 'people'}!
+      </strong>
+    </div>
   );
 }
 
@@ -415,19 +485,17 @@ const apps = [
 ];
 
 export function WaitlistPage() {
-  const { client, me, setMe, state, arrived, enter } = useWaitlist();
-  const entering = useLocation().pathname === '/enter';
+  const { me, setMe, state, arrived, enter } = useWaitlist();
+  const { pathname, search } = useLocation();
+  const entering = pathname === '/enter';
+  const invite = new URLSearchParams(search).get('invite')?.slice(0, 40) ?? '';
   const navigate = useNavigate();
   const content = useRef<HTMLDivElement>(null);
   const stage = useRef<HTMLElement>(null);
   const { catalog } = usePlans();
-  const [ask, confirming] = useConfirm();
-  const [problem, setProblem] = useState<string | null>(null);
   const entry = me?.entry ?? null;
   const holds = entry !== null || arrived;
-  const { canvas, ready, riding, ride, skip, celebrate } = useCoaster(
-    !holds && !entering && recall('runly-ride') === null,
-  );
+  const { canvas, veil, ready, riding, ride, skip, celebrate } = useCoaster();
   useReveal(content, 'waitlist');
 
   // Doors open while someone is watching the page.
@@ -437,26 +505,25 @@ export function WaitlistPage() {
     greeted.current = arrived;
   }, [arrived, ready, celebrate]);
 
-  async function joined() {
-    await ride('station');
+  /** The ticket appears once the ride is over, so nothing jumps while you are on it. */
+  async function joined(next?: WaitlistMe) {
+    await ride();
+    if (next) setMe(next);
     celebrate();
   }
-  async function leave() {
-    const sure = await ask({
-      title: 'Leave the waitlist?',
-      text: 'We’ll delete your name, email and number. Joining again puts you at the back.',
-      action: 'Leave',
-    });
-    if (!sure || !client) return;
-    try {
-      await client.leave();
-      await client.signOut();
-      setMe(null);
-      setProblem(null);
-    } catch (cause) {
-      setProblem(waitlistMessage(cause));
-    }
-  }
+
+  // Celebrate moving up, also when it happened while the page was closed or on the ride.
+  const [move, setMove] = useState<Move | null>(null);
+  const last = useRef<WaitlistEntry | null>(null);
+  useEffect(() => {
+    if (riding) return;
+    const before = last.current;
+    last.current = entry;
+    if (!before || !entry || entry.approved || entry.ahead >= before.ahead) return;
+    setMove({ from: before.ahead, to: entry.ahead, friend: entry.invites > before.invites });
+    celebrate();
+  }, [entry, riding, celebrate]);
+
   function open() {
     navigate('/', { replace: true });
     enter();
@@ -468,16 +535,14 @@ export function WaitlistPage() {
       : ['Get in line.', 'Hold on tight.'];
   return (
     <div className="public-wrap waitlist-page" data-riding={riding} data-ready={ready}>
-      {confirming}
       <section className="waitlist-stage" ref={stage}>
         <div className="waitlist-sky" aria-hidden>
           <Clouds />
         </div>
         <canvas ref={canvas} aria-hidden />
-        <header className="waitlist-bar page-shell">
-          <Wordmark />
-          <ThemeToggle />
-        </header>
+        <div className="ride-veil" ref={veil} aria-hidden />
+        <div className="garland" aria-hidden />
+        <WaitlistBar />
         {riding && (
           <button type="button" className="btn skip-ride" onClick={skip} ref={focusQuietly}>
             Skip the ride
@@ -513,7 +578,9 @@ export function WaitlistPage() {
                   </>
                 ) : (
                   <>
-                    <Share />
+                    <Link className="btn btn-secondary" to="/blog/how-the-line-works">
+                      How it works
+                    </Link>
                     {ready && (
                       <button
                         type="button"
@@ -526,18 +593,26 @@ export function WaitlistPage() {
                   </>
                 )}
               </Ticket>
-              {entry && !arrived && (
-                <p>
-                  Keep this page open and it changes the moment you’re in. We’ll email you too.{' '}
-                  <button type="button" onClick={() => void leave()}>
-                    Leave the waitlist
-                  </button>
-                </p>
+              {move && entry && !arrived && (
+                <Climb
+                  key={move.to + '-' + move.from}
+                  move={move}
+                  name={entry.name}
+                  onDone={() => setMove(null)}
+                />
               )}
-              {problem && <ErrorState message={problem} />}
+              {entry && !arrived && <Invite entry={entry} />}
+              {entry && !arrived && (
+                <p>Keep this page open and it changes the moment you’re in. We’ll email you too.</p>
+              )}
             </div>
           ) : (
-            <JoinCard key={String(entering)} entering={entering} onJoined={() => void joined()} />
+            <JoinCard
+              key={String(entering)}
+              entering={entering}
+              invite={invite}
+              onJoined={(next) => void joined(next)}
+            />
           )}
         </main>
       </section>

@@ -7,6 +7,7 @@ import {
   CanvasTexture,
   CatmullRomCurve3,
   Color,
+  ConeGeometry,
   CylinderGeometry,
   DirectionalLight,
   Fog,
@@ -44,7 +45,7 @@ import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeom
  * the front seat for one trip and then hands back the wide view.
  */
 export type Coaster = {
-  ride: (from: 'summit' | 'station') => Promise<void>;
+  ride: () => Promise<void>;
   skip: () => void;
   celebrate: () => void;
   setNight: (night: boolean) => void;
@@ -257,7 +258,16 @@ function tile(source: string, from: string, to: string) {
   return texture;
 }
 
-export function createCoaster(canvas: HTMLCanvasElement, night: boolean): Coaster {
+type Options = {
+  night: boolean;
+  christmas: boolean;
+  /** How much cloud covers the view, from 0 to 1. It hides every cut between cameras. */
+  onVeil: (amount: number) => void;
+};
+export function createCoaster(
+  canvas: HTMLCanvasElement,
+  { night, christmas, onVeil }: Options,
+): Coaster {
   const renderer = new WebGLRenderer({
     canvas,
     antialias: true,
@@ -269,6 +279,7 @@ export function createCoaster(canvas: HTMLCanvasElement, night: boolean): Coaste
   const fog = new Fog('#fff', 60, 420);
   scene.fog = fog;
   const camera = new PerspectiveCamera(50, 1, 0.1, 1200);
+  let aspect = 1;
   const track = survey();
   const step = track.length / samples;
   const random = (() => {
@@ -391,6 +402,7 @@ export function createCoaster(canvas: HTMLCanvasElement, night: boolean): Coaste
   const clear = (point: Vector3, room: number) =>
     track.points.every((other, i) => i % 9 !== 0 || other.distanceToSquared(point) > room * room);
   const clouds: Sprite[] = [];
+  const cloudAt: number[] = [];
   for (let i = 0; i < 300 && clouds.length < 104; i++) {
     const floor = clouds.length < 60;
     const size = floor ? 70 + random() * 60 : 26 + random() * 42;
@@ -401,11 +413,12 @@ export function createCoaster(canvas: HTMLCanvasElement, night: boolean): Coaste
     );
     // Nothing hangs between the wide view and the track.
     if (!floor && point.x < 20 && point.z < -30) continue;
-    if (!clear(point, floor ? 24 : size * 0.52)) continue;
+    if (!clear(point, floor ? 32 : size * 0.52 + 9)) continue;
     const cloud = new Sprite(cloudPaint[i % 3]);
     cloud.position.copy(point);
     cloud.scale.set(size, size / 2, 1);
     clouds.push(cloud);
+    cloudAt.push(point.x);
     scene.add(cloud);
   }
   const apps = (
@@ -456,6 +469,197 @@ export function createCoaster(canvas: HTMLCanvasElement, night: boolean): Coaste
     scene.add(car);
     return car;
   });
+
+  // Christmas: lights on the rails, wreaths for rings, trees in the clouds, presents and snow
+  const bulbs: MeshBasicMaterial[] = [];
+  const presents: Group[] = [];
+  let snow: Points | null = null;
+  const flakes = 1100;
+  const snowAt = new Float32Array(flakes * 3);
+  const snowBox = v(90, 60, 90);
+  if (christmas) {
+    const red = new MeshStandardMaterial({ color: '#d3202f', roughness: 0.5 });
+    const green = new MeshStandardMaterial({ color: '#1f7a3f', roughness: 0.8 });
+    const white = new MeshStandardMaterial({ color: '#ffffff', roughness: 0.8 });
+    const gold = new MeshStandardMaterial({ color: '#f3b53f', roughness: 0.35, metalness: 0.3 });
+    const ball = new SphereGeometry(1, 12, 8);
+    const count = Math.floor(track.length / 3.2);
+    const lamps = ['#ff3b45', '#ffc53d', '#34d15c', '#3f9eff'].map((color, n) => {
+      const paint = new MeshBasicMaterial({ color, fog: false });
+      bulbs.push(paint);
+      const mesh = new InstancedMesh(ball, paint, Math.ceil(count / 4) * 2);
+      mesh.count = 0;
+      scene.add(mesh);
+      return { mesh, n };
+    });
+    for (let i = 0; i < count; i++)
+      for (const side of [-1.22, 1.22]) {
+        place((i / count) * track.length, pose, 0.08);
+        pose.translateX(side);
+        pose.scale.setScalar(0.2);
+        pose.updateMatrix();
+        const { mesh } = lamps[i % lamps.length];
+        if (mesh.count < mesh.instanceMatrix.count) mesh.setMatrixAt(mesh.count++, pose.matrix);
+      }
+    pose.scale.setScalar(1);
+
+    for (const ring of ringMeshes) {
+      ring.material = green;
+      for (let i = 0; i < 16; i++) {
+        const angle = (i / 16) * Math.PI * 2;
+        const berry = new Mesh(ball, i % 4 ? red : gold);
+        berry.position.set(Math.cos(angle) * 5.4, Math.sin(angle) * 5.4, 0.3);
+        berry.scale.setScalar(0.42);
+        ring.add(berry);
+      }
+      for (const side of [-1, 1]) {
+        const loop = new Mesh(new TorusGeometry(0.85, 0.26, 10, 24), red);
+        loop.position.set(side * 0.95, 5.5, 0.5);
+        loop.scale.y = 0.72;
+        ring.add(loop);
+      }
+    }
+
+    const spots: Vector3[] = [];
+    for (let i = 0; i < 400 && spots.length < 46; i++) {
+      const spot = v(-120 + random() * 300, -15, -350 + random() * 480);
+      if (clear(spot, 21)) spots.push(spot);
+    }
+    [0, 1, 2].forEach((tier) => {
+      const leaves = new InstancedMesh(
+        new ConeGeometry(5.6 - tier * 1.4, 8, 9),
+        green,
+        spots.length,
+      );
+      const cap = new InstancedMesh(
+        new ConeGeometry(2.5 - tier * 0.5, 3.1, 9),
+        white,
+        spots.length,
+      );
+      spots.forEach((spot, i) => {
+        const size = 0.8 + ((i * 7) % 5) * 0.14;
+        pose.rotation.set(0, i, 0);
+        pose.scale.setScalar(size);
+        pose.position.set(spot.x, spot.y + (4 + tier * 4.6) * size, spot.z);
+        pose.updateMatrix();
+        leaves.setMatrixAt(i, pose.matrix);
+        pose.position.y += 2.5 * size;
+        pose.updateMatrix();
+        cap.setMatrixAt(i, pose.matrix);
+      });
+      scene.add(leaves, cap);
+    });
+    const stars = new InstancedMesh(
+      ball,
+      new MeshBasicMaterial({ color: '#ffd76a' }),
+      spots.length,
+    );
+    spots.forEach((spot, i) => {
+      const size = 0.8 + ((i * 7) % 5) * 0.14;
+      pose.position.set(spot.x, spot.y + 17.8 * size, spot.z);
+      pose.scale.setScalar(0.8 * size);
+      pose.updateMatrix();
+      stars.setMatrixAt(i, pose.matrix);
+    });
+    scene.add(stars);
+    pose.scale.setScalar(1);
+
+    const box = new RoundedBoxGeometry(4, 4, 4, 3, 0.35);
+    [
+      v(-15, 30, -128),
+      v(15, 46, -164),
+      v(27, 21, -224),
+      v(60, 47, -286),
+      v(107, 26, -232),
+      v(77, 41, -184),
+      v(107, 21, -134),
+      v(76, 33, -90),
+      v(105, 28, 12),
+      v(-14, 24, 20),
+    ].forEach((at, i) => {
+      const present = new Group();
+      const wrap = [red, white, green, gold][i % 4];
+      const ribbon = i % 2 ? red : gold;
+      present.add(new Mesh(box, wrap));
+      for (const [x, y, z] of [
+        [4.12, 4.12, 0.7],
+        [0.7, 4.12, 4.12],
+      ])
+        present.add(new Mesh(new BoxGeometry(x, y, z), wrap === ribbon ? white : ribbon));
+      for (const side of [-1, 1]) {
+        const loop = new Mesh(
+          new TorusGeometry(0.62, 0.2, 8, 18),
+          wrap === ribbon ? white : ribbon,
+        );
+        loop.position.set(side * 0.62, 2.55, 0);
+        present.add(loop);
+      }
+      present.position.copy(at);
+      present.rotation.set(0.25, i, 0.15);
+      scene.add(present);
+      presents.push(present);
+    });
+
+    // The front car wears a hat.
+    const hat = new Group();
+    const cone = new Mesh(new ConeGeometry(0.34, 0.8, 18), red);
+    cone.position.y = 0.42;
+    const brim = new Mesh(new TorusGeometry(0.33, 0.11, 10, 24), white);
+    brim.rotation.x = Math.PI / 2;
+    const bobble = new Mesh(ball, white);
+    bobble.scale.setScalar(0.15);
+    bobble.position.y = 0.86;
+    hat.add(cone, brim, bobble);
+    hat.position.set(0.62, 1.32, -1.2);
+    hat.rotation.set(-0.2, 0, -0.3);
+    hat.scale.setScalar(0.52);
+    cars[0].add(hat);
+
+    for (let i = 0; i < flakes; i++)
+      snowAt.set([random() * snowBox.x, random() * snowBox.y, random() * snowBox.z], i * 3);
+    const dot = document.createElement('canvas');
+    dot.width = dot.height = 32;
+    const pen = dot.getContext('2d')!;
+    const soft = pen.createRadialGradient(16, 16, 2, 16, 16, 16);
+    soft.addColorStop(0, '#fff');
+    soft.addColorStop(1, '#fff0');
+    pen.fillStyle = soft;
+    pen.fillRect(0, 0, 32, 32);
+    const shape = new BufferGeometry();
+    shape.setAttribute('position', new BufferAttribute(new Float32Array(flakes * 3), 3));
+    snow = new Points(
+      shape,
+      new PointsMaterial({
+        map: new CanvasTexture(dot),
+        size: 0.62,
+        transparent: true,
+        depthWrite: false,
+        fog: false,
+      }),
+    );
+    snow.frustumCulled = false;
+    scene.add(snow);
+  }
+  /** The flakes belong to the air around the camera and wrap from one side of it to the other. */
+  function snowfall(delta: number) {
+    if (!snow) return;
+    const shown = snow.geometry.attributes.position as BufferAttribute;
+    const wrap = (value: number, middle: number, size: number) =>
+      middle - size / 2 + ((((value - middle + size / 2) % size) + size) % size);
+    const { x, y, z } = camera.position;
+    for (let i = 0; i < flakes; i++) {
+      const k = i * 3;
+      snowAt[k] += Math.sin(clock * 0.7 + i) * delta * 1.6;
+      snowAt[k + 1] -= delta * (3.2 + (i % 7) * 0.5);
+      shown.setXYZ(
+        i,
+        wrap(snowAt[k], x, snowBox.x),
+        wrap(snowAt[k + 1], y, snowBox.y),
+        wrap(snowAt[k + 2], z, snowBox.z),
+      );
+    }
+    shown.needsUpdate = true;
+  }
 
   // Wind, drawn as streaks that slip past the seat
   const streakCount = 130;
@@ -520,6 +724,8 @@ export function createCoaster(canvas: HTMLCanvasElement, night: boolean): Coaste
     sparkShape.attributes.color.needsUpdate = true;
   }
 
+  const bulbColors = bulbs.map((bulb) => bulb.color.clone());
+
   let dark = night;
   function paint() {
     const look = dark ? looks.night : looks.day;
@@ -542,23 +748,23 @@ export function createCoaster(canvas: HTMLCanvasElement, night: boolean): Coaste
 
   let distance = summit;
   let speed = 14;
-  let trip: { left: number; done: () => void } | null = null;
-  /** 0 is the wide view, 1 is the front seat. */
-  let seated = 0;
+  let trip: { left: number; leaving: boolean; done: () => void } | null = null;
+  let veil = 1;
+  let shownVeil = -1;
+  let settled = false;
   let clock = 0;
   const seatPose = new Object3D();
   const widePose = new PerspectiveCamera();
   const target = new Vector3();
 
   function wide() {
-    const portrait = camera.aspect < 0.9;
     const sway = Math.sin(clock * 0.09);
-    if (portrait) {
-      widePose.position.set(-108 + sway * 8, 30 + sway * 3, -250);
-      target.set(8, 48, -110);
+    if (aspect < 0.9) {
+      widePose.position.set(-150 + sway * 8, 34 + sway * 3, -270);
+      target.set(4, 66, -128);
     } else {
-      widePose.position.set(-196 + sway * 12, 46 + Math.sin(clock * 0.13) * 5, -292 + sway * 10);
-      target.set(20, 58, -122);
+      widePose.position.set(-172 + sway * 12, 40 + Math.sin(clock * 0.13) * 5, -286 + sway * 10);
+      target.set(14, 54, -128);
     }
     widePose.lookAt(target);
   }
@@ -578,38 +784,47 @@ export function createCoaster(canvas: HTMLCanvasElement, night: boolean): Coaste
 
     if (trip) {
       trip.left -= travel;
-      if (trip.left <= 0) {
-        const { done } = trip;
-        trip = null;
-        done();
-      }
+      // Fly into a cloud at the end, and out of it at the wide view.
+      if (!trip.leaving && trip.left <= speed * 0.4) trip.leaving = true;
     }
-    seated = MathUtils.clamp(seated + (trip ? delta * 2.4 : -delta * 0.55), 0, 1);
-    const ease = seated * seated * (3 - 2 * seated);
+    veil = MathUtils.clamp(veil + delta * (trip?.leaving ? 3 : -1.15), 0, 1);
+    if (trip?.leaving && veil === 1) {
+      const { done } = trip;
+      trip = null;
+      done();
+    }
+    if (veil !== shownVeil) onVeil(MathUtils.smoothstep((shownVeil = veil), 0, 1));
+    const seated = trip !== null;
 
     // The eye trails the car a little, so bumps and turns feel like weight.
     const rush = MathUtils.clamp((speed - 18) / 42, 0, 1);
-    const eye = place(distance - 0.55, pose, 2.75);
+    const eye = place(distance - 0.62, pose, 2.55);
     seatPose.position.copy(pose.position);
-    seatPose.position.addScaledVector(eye, Math.sin(clock * 47) * 0.018 * rush);
-    seatPose.quaternion.slerp(
-      pose.quaternion,
-      trip && seated < 0.2 ? 1 : 1 - Math.exp(-delta * 11),
+    // Look a little down the track, so the next drop is always in view.
+    pose.rotateX(-0.13);
+    seatPose.position.addScaledVector(eye, Math.sin(clock * 47) * 0.012 * rush);
+    if (settled) seatPose.quaternion.slerp(pose.quaternion, 1 - Math.exp(-delta * 13));
+    else seatPose.quaternion.copy(pose.quaternion);
+    settled = seated;
+    if (!seated) wide();
+    const view = seated ? seatPose : widePose;
+    camera.position.copy(view.position);
+    camera.quaternion.copy(view.quaternion);
+    // Set by the longer side, so a wide window shows more sky instead of stretching the track.
+    const across = seated ? 82 + rush * 12 : 62;
+    const tall = MathUtils.radToDeg(
+      2 * Math.atan(Math.tan(MathUtils.degToRad(across / 2)) / Math.max(aspect, 0.01)),
     );
-    wide();
-    camera.position.lerpVectors(widePose.position, seatPose.position, ease);
-    camera.quaternion.slerpQuaternions(widePose.quaternion, seatPose.quaternion, ease);
-    const portrait = camera.aspect < 0.9;
-    camera.fov = MathUtils.lerp(portrait ? 58 : 44, (portrait ? 84 : 70) + rush * 16, ease);
+    camera.fov = MathUtils.clamp(tall, seated ? 50 : 34, seated ? 74 : 56);
     // On wide screens the ride sits to the left, clear of the form.
-    const shift = camera.aspect > 1.2 ? (1 - ease) * 0.1 : 0;
-    camera.setViewOffset(1, 1, shift, 0, 1, 1);
+    const shift = seated || aspect < 1.2 ? 0 : aspect * 0.09;
+    camera.setViewOffset(aspect, 1, shift, 0, aspect, 1);
     // The wide view is far away, so its air is clearer.
-    fog.near = MathUtils.lerp(190, 60, ease);
-    fog.far = MathUtils.lerp(700, 420, ease);
+    fog.near = seated ? 60 : 190;
+    fog.far = seated ? 420 : 700;
     dome.position.copy(camera.position);
 
-    streakPaint.opacity = ease * rush * (dark ? 0.5 : 0.75);
+    streakPaint.opacity = Number(seated) * rush * (dark ? 0.5 : 0.75);
     streaks.visible = streakPaint.opacity > 0.01;
     if (streaks.visible) {
       wind.forEach((line, n) => {
@@ -627,12 +842,21 @@ export function createCoaster(canvas: HTMLCanvasElement, night: boolean): Coaste
       const glow = Math.max(0, 1 - gap / 16);
       ring.scale.setScalar(1 + glow * 0.18);
     });
+    bulbs.forEach((bulb, n) => {
+      bulb.color
+        .copy(bulbColors[n])
+        .multiplyScalar(0.62 + 0.6 * (0.5 + 0.5 * Math.sin(clock * 3 + n * 1.6)));
+    });
+    presents.forEach((present, n) => {
+      present.rotation.y += delta * (n % 2 ? 0.5 : -0.4);
+    });
+    snowfall(delta);
     apps.forEach((app, n) => {
       app.position.y += Math.sin(clock * 1.1 + n * 2) * delta * 1.4;
     });
+    // They sway in place. Drifting freely would bring one onto the track sooner or later.
     clouds.forEach((cloud, n) => {
-      cloud.position.x += delta * (0.5 + (n % 5) * 0.16);
-      if (cloud.position.x > 290) cloud.position.x -= 470;
+      cloud.position.x = cloudAt[n] + Math.sin(clock * 0.06 + n) * 7;
     });
 
     bursts = bursts.filter((at) => {
@@ -665,8 +889,9 @@ export function createCoaster(canvas: HTMLCanvasElement, night: boolean): Coaste
     const { clientWidth: width, clientHeight: height } = canvas;
     if (!width || !height) return;
     renderer.setSize(width, height, false);
-    camera.aspect = width / height;
-    camera.updateProjectionMatrix();
+    aspect = width / height;
+    // Resizing wipes the picture, so draw it again before anyone sees that.
+    frame(0);
   }
   const watcher = new ResizeObserver(resize);
   watcher.observe(canvas);
@@ -691,20 +916,18 @@ export function createCoaster(canvas: HTMLCanvasElement, night: boolean): Coaste
   });
 
   return {
-    ride(from) {
+    ride() {
       trip?.done();
-      distance = from === 'station' ? station : summit;
-      speed = from === 'station' ? 10 : 24;
-      // The first look is the big drop, the loop and the turn. Joining earns the whole circuit.
-      const left = from === 'station' ? track.length : nearest(-232, 94) - summit;
+      distance = station;
+      speed = 10;
       return new Promise((done) => {
-        trip = { left, done };
+        trip = { left: track.length, leaving: false, done };
+        veil = 1;
+        settled = false;
       });
     },
     skip() {
-      const done = trip?.done;
-      trip = null;
-      done?.();
+      if (trip) trip.leaving = true;
     },
     celebrate() {
       for (let i = 0; i < 9; i++) bursts.push(clock + 0.15 + i * 0.42);

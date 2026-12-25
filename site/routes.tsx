@@ -16,7 +16,10 @@ import { Software } from './software';
 import { AccountFrame } from './account-frame';
 import { SessionProvider } from './session';
 import { CookieNotice } from './cookie-notice';
-import { policies, PolicyPage } from './policies';
+import { BlogPage, posts, PostPage } from './blog';
+import { PolicyPage } from './policies';
+import { policies } from './policy-text';
+import { WaitlistSettings } from './waitlist-settings';
 import { WaitlistPage, WaitlistSplash } from './waitlist';
 import { WaitlistDeskPage } from './waitlist-desk';
 import { waitlistConfigured } from './waitlist-api';
@@ -79,6 +82,16 @@ export const publicPages = [
       }))
     : sitePages),
   ...policyPages,
+  {
+    path: '/blog',
+    title: 'Blog — Runly',
+    description: 'Notes from the people building Runly.',
+  },
+  ...posts.map(({ slug, title, intro }) => ({
+    path: '/blog/' + slug,
+    title: title + ' — Runly',
+    description: intro,
+  })),
 ];
 
 export const privatePaths = [
@@ -94,6 +107,7 @@ export const privatePaths = [
   '/help',
   '/signup',
   '/enter',
+  '/settings',
   '/waitlist',
   '/waitlist/admin',
 ];
@@ -117,15 +131,17 @@ function LocationEffects() {
       publicPages.find((page) => page.path === pathname)?.title ??
       (pathname === '/login'
         ? 'Sign in — Runly'
-        : pathname === '/enter'
-          ? 'Enter — Runly'
-          : pathname === '/waitlist/admin'
-            ? 'Waitlist — Runly'
-            : pathname === '/register'
-              ? 'Create account — Runly'
-              : pathname.startsWith('/account')
-                ? 'Your account — Runly'
-                : 'Runly');
+        : pathname === '/settings'
+          ? 'Settings — Runly'
+          : pathname === '/enter'
+            ? 'Enter — Runly'
+            : pathname === '/waitlist/admin'
+              ? 'Waitlist — Runly'
+              : pathname === '/register'
+                ? 'Create account — Runly'
+                : pathname.startsWith('/account')
+                  ? 'Your account — Runly'
+                  : 'Runly');
     const target = hash && document.getElementById(hash.slice(1));
     if (target) target.scrollIntoView();
     else window.scrollTo(0, 0);
@@ -172,15 +188,21 @@ function Site() {
   );
 }
 
-/** Policies are open to everyone. The rest of the site waits for the waitlist to say yes. */
+/** Policies, the blog and the waitlist's own settings are open to everyone. The rest of the site waits for the waitlist to say yes. */
 function Doors() {
   const { status } = useWaitlist();
-  const closed = <Route path="*" element={<Navigate to="/" replace />} />;
+  const { search } = useLocation();
+  const closed = <Route path="*" element={<Navigate to={'/' + search} replace />} />;
   return (
     <Routes>
       {policies.map((policy) => (
         <Route key={policy.path} path={policy.path} element={<PolicyPage policy={policy} />} />
       ))}
+      <Route path="/blog" element={<BlogPage />} />
+      {posts.map((post) => (
+        <Route key={post.slug} path={'/blog/' + post.slug} element={<PostPage post={post} />} />
+      ))}
+      <Route path="/settings" element={<WaitlistSettings />} />
       {status !== 'checking' && <Route path="/waitlist/admin" element={<WaitlistDeskPage />} />}
       {status === 'checking' ? (
         <Route path="*" element={<WaitlistSplash />} />

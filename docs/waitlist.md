@@ -14,7 +14,7 @@ Any email works and the code is `123456`. An address that starts with `admin` op
 
 You need a Supabase project and an account with an email sender. These steps use [Resend](https://resend.com). Supabase's built-in email is only for testing and sends a few messages an hour.
 
-1. **Database.** Link the project and apply the migrations, or paste `supabase/migrations/202612250001_waitlist.sql` into the SQL editor.
+1. **Database.** Link the project and apply the migrations, or paste `202612250001_waitlist.sql` and then `202612250002_waitlist_invites.sql` from `supabase/migrations/` into the SQL editor.
 
    ```sh
    npx supabase link --project-ref YOUR_PROJECT
@@ -40,14 +40,29 @@ You need a Supabase project and an account with an email sender. These steps use
 
 ## Run it
 
-Administrators choose **Already joined? Enter here** on the waitlist page, confirm their email and open **Manage waitlist**. The same desk is at `/waitlist/admin` and under Administration.
+### Get in as an administrator
 
-- **Let people in** one by one, by choosing several, or the next 1 to 500 by number. Each person gets one email.
+1. Add your address to `runly_private.waitlist_admins` (step 4 above). You do not have to join the waitlist.
+2. Open `https://your-domain/waitlist/admin`, enter that address and type the code from the email.
+
+You stay signed in on that browser, and the whole site is open to you. **Already joined? Enter here** on the waitlist page works too. To add another administrator, add another row. To remove one, delete their row; it applies at once.
+
+### Invites
+
+Each ticket has its own link. When a friend joins through it, the owner moves ahead of everyone with fewer friends. Ties go to whoever joined first. A friend counts once per inbox, so `name+1@` does not add another, and leaving the waitlist takes the step back.
+
+### The desk
+
+- **Let people in** one by one, by choosing several, or the next 1 to 500 from the front of the line. Each person gets one email.
 - **Remove access** sends someone back to the line with the same number.
 - **Stop waitlist** opens the site to everyone, and can email everyone still waiting. Each person gets that email at most once, even if the waitlist starts and stops again.
 - **Start waitlist** closes the site again for anyone without access.
 
 If email fails, the access change still counts. The desk shows how many messages are left and can send them again.
+
+### Blog and Christmas
+
+Posts are in `site/blog.tsx`. The blog is open before the site is, so do not describe what is behind the waitlist. `public/theme.js` puts the Christmas decorations up in December and takes them down after January 6.
 
 ## What it protects
 

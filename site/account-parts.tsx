@@ -38,6 +38,15 @@ export function normalizeDate(value: string) {
     : new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeStyle: 'short' }).format(date);
 }
 
+export function saveFile(name: string, content: string, type: string) {
+  const url = URL.createObjectURL(new Blob([content], { type }));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = name;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
 /** Saves rows as a spreadsheet file. */
 export function download(name: string, rows: Array<Array<string | number>>) {
   // A leading = + - or @ would run as a formula in a spreadsheet.
@@ -47,12 +56,5 @@ export function download(name: string, rows: Array<Array<string | number>>) {
       .replace(/^[=+\-@\t\r]/, "'$&")
       .replace(/"/g, '""') +
     '"';
-  const url = URL.createObjectURL(
-    new Blob([rows.map((row) => row.map(cell).join(',')).join('\r\n')], { type: 'text/csv' }),
-  );
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = name;
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  saveFile(name, rows.map((row) => row.map(cell).join(',')).join('\r\n'), 'text/csv');
 }

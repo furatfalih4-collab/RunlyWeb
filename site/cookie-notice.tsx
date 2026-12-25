@@ -31,8 +31,8 @@ export function CookieNotice() {
       <div>
         <h2>Cookies, the useful kind</h2>
         <p>
-          We need a few to keep you signed in. With your OK, we also remember your look and that
-          you’ve had the first ride. No ads or tracking. <Link to="/cookies">Cookie Policy</Link>
+          We need a few to keep you signed in. With your OK, we also remember whether you like it
+          light or dark. No ads or tracking. <Link to="/cookies">Cookie Policy</Link>
         </p>
       </div>
       {choosing && (
@@ -47,7 +47,7 @@ export function CookieNotice() {
           <li>
             <div>
               <strong id="cookie-preferences">Preferences</strong>
-              <span>Light or dark, and the first ride</span>
+              <span>Light or dark</span>
             </div>
             <button
               type="button"

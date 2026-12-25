@@ -53,24 +53,29 @@ const stop = visitor.watch((state) => state && seen.push(state));
 await new Promise((done) => setTimeout(done, 4000));
 
 const rider: Waitlist = await enter('rider@example.test', 'Rider One');
-assert.equal(await rider.pendingName(), 'Rider One');
-const joined = await rider.join('Rider One', '2026-12-25');
+assert.equal((await rider.pending()).name, 'Rider One');
+const joined = await rider.join('Rider One', '2026-12-25', '');
 assert.equal(joined.entry?.ahead, 0);
 assert.equal(joined.entry?.approved, false);
 await until('the live count', () => seen.find((state) => state.joined === 1));
 await refused(rider.overview());
 await refused(rider.setActive(false, false));
 
+const friend = await enter('friend@example.test', 'Friend');
+await friend.join('Friend', '2026-12-25', joined.entry!.invite_code);
+assert.equal((await rider.me()).entry?.invites, 1);
+await until('the live move ahead', () => seen.find((state) => state.revision === 1));
+
 const wrong = supabaseWaitlist(url, key);
 await wrong.sendCode('nobody@example.test');
 await assert.rejects(wrong.checkCode('nobody@example.test', '000000'), /wrong or has expired/);
 
-// The workflow made this address an admin in the database.
-const admin = await enter('admin@example.test', 'Admin');
+// The workflow made this address an admin in the database. It never joined.
+const admin = await enter('admin@example.test');
 assert.equal((await admin.me()).admin, true);
 assert.equal((await admin.people('rider', 'waiting', 0)).people[0].email, 'rider@example.test');
-assert.equal(await admin.letInNext(10), 1);
-await until('the live access change', () => seen.find((state) => state.revision === 1));
+assert.equal(await admin.letInNext(1), 1);
+await until('the live access change', () => seen.find((state) => state.revision === 2));
 assert.equal((await rider.me()).entry?.approved, true);
 assert.equal((await admin.overview()).mail.waiting, 1);
 await admin.setActive(false, true);
@@ -78,7 +83,7 @@ await until('the live switch', () => seen.find((state) => !state.active));
 await admin.setActive(true, false);
 await rider.leave();
 assert.equal((await rider.me()).entry, null);
-assert.equal((await visitor.state()).joined, 0);
+assert.equal((await visitor.state()).joined, 1);
 stop();
 console.log('Waitlist verified against Supabase Auth, the database and Realtime.');
 process.exit(0);

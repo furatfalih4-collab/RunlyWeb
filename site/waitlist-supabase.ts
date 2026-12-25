@@ -66,18 +66,18 @@ export function supabaseWaitlist(url: string, key: string): Waitlist {
       return () => void client.removeChannel(channel);
     },
     signedIn: async () => (await client.auth.getSession()).data.session !== null,
-    async sendCode(email, name) {
+    async sendCode(email, name, invite) {
       const { error } = await client.auth.signInWithOtp({
         email,
         options: {
-          shouldCreateUser: name !== undefined,
-          data: name === undefined ? undefined : { waitlist_name: name },
+          // Anyone gets a code, so the answer never reveals who is on the list.
+          // Without a waitlist entry or an admin's address it opens nothing.
+          shouldCreateUser: true,
+          data: name ? { waitlist_name: name, waitlist_invite: invite } : undefined,
           emailRedirectTo: location.origin + '/',
         },
       });
-      // Do not reveal whether an address is on the list.
-      if (error && !(name === undefined && error.code === 'otp_disabled'))
-        throw explainSignIn(error);
+      if (error) throw explainSignIn(error);
     },
     async checkCode(email, code) {
       const { error } = await client.auth.verifyOtp({ email, token: code, type: 'email' });
@@ -87,13 +87,18 @@ export function supabaseWaitlist(url: string, key: string): Waitlist {
       await client.auth.signOut({ scope: 'local' });
     },
     me: () => call<WaitlistMe>('waitlist_me'),
-    async pendingName() {
+    async pending() {
       const { data } = await client.auth.getSession();
-      const name: unknown = data.session?.user.user_metadata.waitlist_name;
-      return typeof name === 'string' ? name : '';
+      const { waitlist_name: name, waitlist_invite: invite } = (data.session?.user.user_metadata ??
+        {}) as Record<string, unknown>;
+      return {
+        name: typeof name === 'string' ? name : '',
+        invite: typeof invite === 'string' ? invite : '',
+      };
     },
-    join: (name, version) =>
-      call<WaitlistMe>('waitlist_join', { display_name: name, agreed_version: version }),
+    join: (name, version, invite) =>
+      call<WaitlistMe>('waitlist_join', { display_name: name, agreed_version: version, invite }),
+    rename: (name) => call<WaitlistMe>('waitlist_rename', { display_name: name }),
     leave: () => call('waitlist_leave'),
     overview: () => call<WaitlistOverview>('waitlist_admin_overview'),
     people: (find, show, skip) =>
