@@ -1053,40 +1053,6 @@ body:has([data-riding='true']) .cookie-notice {
   white-space: normal;
 }
 
-/* Christmas. public/theme.js turns it on for December and takes it down after January 6. */
-.garland,
-.snowfall {
-  display: none;
-}
-[data-season='christmas'] .garland {
-  position: absolute;
-  inset: 0 0 auto;
-  z-index: 1;
-  display: block;
-  height: 36px;
-  pointer-events: none;
-}
-/* The header hangs below the lights. */
-[data-season='christmas'] .waitlist-bar {
-  margin-top: 26px;
-}
-[data-season='christmas'] .landing-header[data-scrolled='false'] .nav-shell {
-  translate: 0 20px;
-}
-.garland::before,
-.garland::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: 50% 0 / 227px 36px repeat-x;
-}
-.garland::before {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 340 54'%3E%3Cpath d='M0 2Q170 58 340 2' fill='none' stroke='%231d5b38' stroke-width='3'/%3E%3Cg fill='%23ff3b45'%3E%3Cellipse cx='34' cy='22' rx='6.5' ry='9'/%3E%3Cellipse cx='204' cy='40' rx='6.5' ry='9'/%3E%3C/g%3E%3Cg fill='%2334d15c'%3E%3Cellipse cx='120' cy='38' rx='6.5' ry='9'/%3E%3Cellipse cx='286' cy='26' rx='6.5' ry='9'/%3E%3C/g%3E%3C/svg%3E");
-}
-.garland::after {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 340 54'%3E%3Cg fill='%23ffc53d'%3E%3Cellipse cx='76' cy='32' rx='6.5' ry='9'/%3E%3Cellipse cx='246' cy='35' rx='6.5' ry='9'/%3E%3C/g%3E%3Cg fill='%233f9eff'%3E%3Cellipse cx='162' cy='41' rx='6.5' ry='9'/%3E%3Cellipse cx='322' cy='16' rx='6.5' ry='9'/%3E%3C/g%3E%3C/svg%3E");
-}
-
 /* Cookies */
 .cookie-notice {
   position: fixed;
@@ -1310,48 +1276,6 @@ body:has([data-riding='true']) .cookie-notice {
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .nav-shell {
-    transition:
-      width 0.6s var(--ease-glide),
-      translate 0.6s var(--ease-glide);
-  }
-  .garland::before,
-  .garland::after {
-    animation: twinkle 2.4s ease-in-out infinite alternate;
-  }
-  .garland::after {
-    animation-delay: -2.4s;
-  }
-  @keyframes twinkle {
-    from {
-      filter: brightness(0.72);
-    }
-    to {
-      filter: brightness(1.15) drop-shadow(0 0 7px #ffd98a);
-    }
-  }
-  [data-season='christmas'] .snowfall {
-    position: absolute;
-    inset: -300px 0 0;
-    display: block;
-    background-image:
-      radial-gradient(2.4px 2.4px at 12% 20%, #fff, #fff0),
-      radial-gradient(1.8px 1.8px at 38% 72%, #fff, #fff0),
-      radial-gradient(2.8px 2.8px at 63% 34%, #fff, #fff0),
-      radial-gradient(1.6px 1.6px at 81% 88%, #fff, #fff0),
-      radial-gradient(2.2px 2.2px at 92% 9%, #fff, #fff0);
-    background-size: 300px 300px;
-    animation: snow 14s linear infinite;
-  }
-  [data-season='christmas'] .snowfall.near {
-    background-size: 200px 300px;
-    animation: snow 9s linear infinite;
-  }
-  @keyframes snow {
-    to {
-      transform: translate(24px, 300px);
-    }
-  }
   .climb {
     animation: climb-box 3.6s var(--ease-smooth-out) both;
   }

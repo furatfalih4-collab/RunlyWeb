@@ -7,7 +7,6 @@ import {
   CanvasTexture,
   CatmullRomCurve3,
   Color,
-  ConeGeometry,
   CylinderGeometry,
   DirectionalLight,
   Fog,
@@ -150,6 +149,7 @@ type Track = ReturnType<typeof survey>;
 function pipe(track: Track, side: number, lift: number, radius: number, edges: number) {
   const positions = new Float32Array(samples * edges * 3);
   const normals = new Float32Array(samples * edges * 3);
+  const along = new Float32Array(samples * edges);
   const faces: number[] = [];
   const normal = new Vector3();
   const center = new Vector3();
@@ -166,18 +166,20 @@ function pipe(track: Track, side: number, lift: number, radius: number, edges: n
         .addScaledVector(track.ups[i], Math.sin(angle));
       const k = (i * edges + j) * 3;
       normal.toArray(normals, k);
+      along[i * edges + j] = i / samples;
       positions[k] = center.x + normal.x * radius;
       positions[k + 1] = center.y + normal.y * radius;
       positions[k + 2] = center.z + normal.z * radius;
       const next = ((i + 1) % samples) * edges;
-      const along = (j + 1) % edges;
-      faces.push(i * edges + j, i * edges + along, next + j);
-      faces.push(next + j, i * edges + along, next + along);
+      const beside = (j + 1) % edges;
+      faces.push(i * edges + j, i * edges + beside, next + j);
+      faces.push(next + j, i * edges + beside, next + beside);
     }
   }
   const geometry = new BufferGeometry();
   geometry.setAttribute('position', new BufferAttribute(positions, 3));
   geometry.setAttribute('normal', new BufferAttribute(normals, 3));
+  geometry.setAttribute('along', new BufferAttribute(along, 1));
   geometry.setIndex(faces);
   return geometry;
 }
@@ -190,7 +192,6 @@ const looks = {
     rail: '#ffffff',
     spine: '#1467c4',
     cloud: '#ffffff',
-    ring: '#ffffff',
     streak: '#ffffff',
     sun: 2.6,
     fill: 2.2,
@@ -202,7 +203,6 @@ const looks = {
     rail: '#dfe9ff',
     spine: '#2f7be0',
     cloud: '#56617f',
-    ring: '#7cc0ff',
     streak: '#a9d2ff',
     sun: 1.1,
     fill: 1.1,
@@ -260,14 +260,10 @@ function tile(source: string, from: string, to: string) {
 
 type Options = {
   night: boolean;
-  christmas: boolean;
   /** How much cloud covers the view, from 0 to 1. It hides every cut between cameras. */
   onVeil: (amount: number) => void;
 };
-export function createCoaster(
-  canvas: HTMLCanvasElement,
-  { night, christmas, onVeil }: Options,
-): Coaster {
+export function createCoaster(canvas: HTMLCanvasElement, { night, onVeil }: Options): Coaster {
   const renderer = new WebGLRenderer({
     canvas,
     antialias: true,
@@ -302,11 +298,38 @@ export function createCoaster(
     side: BackSide,
     depthWrite: false,
     fog: false,
-    uniforms: { top: { value: new Color() }, low: { value: new Color() } },
+    uniforms: {
+      top: { value: new Color() },
+      low: { value: new Color() },
+      time: { value: 0 },
+      aurora: { value: 0 },
+    },
     vertexShader:
       'varying vec3 at; void main(){ at = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader:
-      'uniform vec3 top; uniform vec3 low; varying vec3 at; void main(){ gl_FragColor = vec4(mix(low, top, smoothstep(-0.08, 0.62, normalize(at).y)), 1.0); \n#include <colorspace_fragment>\n }',
+    // By night, curtains of light hang in the sky and slowly fold.
+    fragmentShader: `
+      uniform vec3 top; uniform vec3 low; uniform float time; uniform float aurora;
+      varying vec3 at;
+      float curtain(float turn, float height, float shift) {
+        float fold = sin(turn * 3.0 + shift + time * 0.09) * 0.09
+          + sin(turn * 7.0 - time * 0.13 + shift * 2.0) * 0.035;
+        float rise = height - 0.2 - fold;
+        float rays = 0.62 + 0.38 * sin(turn * 46.0 + sin(turn * 9.0 + time * 0.3) * 4.0 + shift);
+        return smoothstep(0.0, 0.03, rise) * exp(-max(rise, 0.0) * 6.5) * rays;
+      }
+      void main() {
+        vec3 way = normalize(at);
+        vec3 color = mix(low, top, smoothstep(-0.08, 0.62, way.y));
+        if (aurora > 0.0) {
+          float turn = atan(way.x, -way.z);
+          color += aurora * (
+            vec3(0.05, 0.62, 0.52) * curtain(turn, way.y, 0.0)
+            + vec3(0.16, 0.34, 1.0) * curtain(turn, way.y - 0.1, 2.1)
+            + vec3(0.52, 0.2, 0.9) * curtain(turn, way.y - 0.2, 4.4));
+        }
+        gl_FragColor = vec4(color, 1.0);
+        #include <colorspace_fragment>
+      }`,
   });
   const dome = new Mesh(new SphereGeometry(900, 32, 16), sky);
   scene.add(dome);
@@ -383,15 +406,82 @@ export function createCoaster(
   legs.forEach((matrix, i) => supports.setMatrixAt(i, matrix));
   scene.add(supports);
 
-  // Rings to fly through
-  const ringPaint = new MeshStandardMaterial({ roughness: 0.3, emissive: '#000' });
-  const rings = [-142, -168].map((z) => nearest(z, 0));
-  rings.push(...[-216, -149, -122, -86].map((z) => nearest(z, 92)));
-  const ringMeshes = rings.map((distance) => {
-    const ring = new Mesh(new TorusGeometry(5.4, 0.3, 14, 64), ringPaint);
-    place(distance, ring, 1.6);
-    scene.add(ring);
-    return ring;
+  // Light runs along both rails, brightest right behind the train.
+  const glow = {
+    train: { value: 0 },
+    time: { value: 0 },
+    power: { value: 1 },
+    day: { value: 0 },
+  };
+  const strip = (radius: number, strength: number) => {
+    const material = new ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      blending: AdditiveBlending,
+      uniforms: { ...glow, strength: { value: strength } },
+      vertexShader:
+        'attribute float along; varying float at; varying float far; void main(){ at = along; vec4 seen = modelViewMatrix * vec4(position, 1.0); far = -seen.z; gl_Position = projectionMatrix * seen; }',
+      fragmentShader: `
+        uniform float train; uniform float time; uniform float power; uniform float strength; uniform float day;
+        varying float at; varying float far;
+        void main() {
+          float behind = fract(train - at);
+          float tail = exp(-behind * 26.0);
+          float pulse = pow(0.5 + 0.5 * sin((at * 60.0 - time * 0.55) * 6.28318), 10.0);
+          vec3 color = mix(vec3(0.1, 0.45, 1.0), vec3(0.55, 0.3, 1.0), 0.5 + 0.5 * sin(at * 12.6));
+          color = mix(color, vec3(1.0, 0.5, 0.16), tail);
+          float light = (0.22 + pulse * 0.9 + tail * 2.2) * power * strength;
+light *= exp(-far * 0.0022);
+          // Light adds up at night. By day it has to cover, or the sky washes it out.
+          gl_FragColor = vec4(color * mix(light, 1.0, day), mix(1.0, min(light, 1.0), day));
+          #include <colorspace_fragment>
+        }`,
+    });
+    for (const side of [-1.2, 1.2]) scene.add(new Mesh(pipe(track, side, 0, radius, 6), material));
+    return material;
+  };
+  const strips = [strip(0.09, 1.5), strip(0.42, 0.24)];
+
+  // Hoops of light. The hills run through a whole tunnel of them.
+  const hoop = new TorusGeometry(5.4, 0.16, 10, 72);
+  const halo = new TorusGeometry(5.4, 0.62, 10, 72);
+  const hoopAt = [-138, -152, -168].map((z) => nearest(z, 0));
+  const tunnel = [nearest(-222, 93), nearest(-84, 92)];
+  for (let i = 0; i <= 20; i++) hoopAt.push(MathUtils.lerp(tunnel[0], tunnel[1], i / 20));
+  const hoops = hoopAt.map((distance, i) => {
+    const mix = i < 3 ? 0 : (i - 3) / 20;
+    const color = new Color('#1f8fff').lerp(new Color('#a24dff'), Math.min(1, mix * 2));
+    if (mix > 0.5) color.lerp(new Color('#ff7a2f'), mix * 2 - 1);
+    const bright = new MeshBasicMaterial({ color });
+    const soft = new MeshBasicMaterial({
+      color,
+      transparent: true,
+      opacity: 0.2,
+      depthWrite: false,
+      blending: AdditiveBlending,
+    });
+    const group = new Group();
+    group.add(new Mesh(hoop, bright), new Mesh(halo, soft));
+    place(distance, group, 1.6);
+    scene.add(group);
+    return { group, bright, soft, color, distance };
+  });
+
+  // Orbs over the track, in the colors of the credit jar. The train bursts through them.
+  const orbShape = new SphereGeometry(0.42, 18, 12);
+  const orbs = [
+    ...Array.from({ length: 9 }, (_, i) => nearest(-14 - i * 7, 0)),
+    ...Array.from({ length: 10 }, (_, i) => nearest(-262, 92) + 6 + i * 5),
+    ...Array.from({ length: 12 }, (_, i) => nearest(26, 92) + i * 6),
+  ].map((distance, i) => {
+    const paint = ['#0a84ff', '#8e5cf0', '#ff8a3d'][i % 3];
+    const orb = new Mesh(
+      orbShape,
+      new MeshStandardMaterial({ color: paint, emissive: paint, emissiveIntensity: 0.55 }),
+    );
+    place(distance, orb, 3.1);
+    scene.add(orb);
+    return { orb, distance, size: 1 };
   });
 
   // Clouds, and the three apps among them
@@ -470,197 +560,6 @@ export function createCoaster(
     return car;
   });
 
-  // Christmas: lights on the rails, wreaths for rings, trees in the clouds, presents and snow
-  const bulbs: MeshBasicMaterial[] = [];
-  const presents: Group[] = [];
-  let snow: Points | null = null;
-  const flakes = 1100;
-  const snowAt = new Float32Array(flakes * 3);
-  const snowBox = v(90, 60, 90);
-  if (christmas) {
-    const red = new MeshStandardMaterial({ color: '#d3202f', roughness: 0.5 });
-    const green = new MeshStandardMaterial({ color: '#1f7a3f', roughness: 0.8 });
-    const white = new MeshStandardMaterial({ color: '#ffffff', roughness: 0.8 });
-    const gold = new MeshStandardMaterial({ color: '#f3b53f', roughness: 0.35, metalness: 0.3 });
-    const ball = new SphereGeometry(1, 12, 8);
-    const count = Math.floor(track.length / 3.2);
-    const lamps = ['#ff3b45', '#ffc53d', '#34d15c', '#3f9eff'].map((color, n) => {
-      const paint = new MeshBasicMaterial({ color, fog: false });
-      bulbs.push(paint);
-      const mesh = new InstancedMesh(ball, paint, Math.ceil(count / 4) * 2);
-      mesh.count = 0;
-      scene.add(mesh);
-      return { mesh, n };
-    });
-    for (let i = 0; i < count; i++)
-      for (const side of [-1.22, 1.22]) {
-        place((i / count) * track.length, pose, 0.08);
-        pose.translateX(side);
-        pose.scale.setScalar(0.2);
-        pose.updateMatrix();
-        const { mesh } = lamps[i % lamps.length];
-        if (mesh.count < mesh.instanceMatrix.count) mesh.setMatrixAt(mesh.count++, pose.matrix);
-      }
-    pose.scale.setScalar(1);
-
-    for (const ring of ringMeshes) {
-      ring.material = green;
-      for (let i = 0; i < 16; i++) {
-        const angle = (i / 16) * Math.PI * 2;
-        const berry = new Mesh(ball, i % 4 ? red : gold);
-        berry.position.set(Math.cos(angle) * 5.4, Math.sin(angle) * 5.4, 0.3);
-        berry.scale.setScalar(0.42);
-        ring.add(berry);
-      }
-      for (const side of [-1, 1]) {
-        const loop = new Mesh(new TorusGeometry(0.85, 0.26, 10, 24), red);
-        loop.position.set(side * 0.95, 5.5, 0.5);
-        loop.scale.y = 0.72;
-        ring.add(loop);
-      }
-    }
-
-    const spots: Vector3[] = [];
-    for (let i = 0; i < 400 && spots.length < 46; i++) {
-      const spot = v(-120 + random() * 300, -15, -350 + random() * 480);
-      if (clear(spot, 21)) spots.push(spot);
-    }
-    [0, 1, 2].forEach((tier) => {
-      const leaves = new InstancedMesh(
-        new ConeGeometry(5.6 - tier * 1.4, 8, 9),
-        green,
-        spots.length,
-      );
-      const cap = new InstancedMesh(
-        new ConeGeometry(2.5 - tier * 0.5, 3.1, 9),
-        white,
-        spots.length,
-      );
-      spots.forEach((spot, i) => {
-        const size = 0.8 + ((i * 7) % 5) * 0.14;
-        pose.rotation.set(0, i, 0);
-        pose.scale.setScalar(size);
-        pose.position.set(spot.x, spot.y + (4 + tier * 4.6) * size, spot.z);
-        pose.updateMatrix();
-        leaves.setMatrixAt(i, pose.matrix);
-        pose.position.y += 2.5 * size;
-        pose.updateMatrix();
-        cap.setMatrixAt(i, pose.matrix);
-      });
-      scene.add(leaves, cap);
-    });
-    const stars = new InstancedMesh(
-      ball,
-      new MeshBasicMaterial({ color: '#ffd76a' }),
-      spots.length,
-    );
-    spots.forEach((spot, i) => {
-      const size = 0.8 + ((i * 7) % 5) * 0.14;
-      pose.position.set(spot.x, spot.y + 17.8 * size, spot.z);
-      pose.scale.setScalar(0.8 * size);
-      pose.updateMatrix();
-      stars.setMatrixAt(i, pose.matrix);
-    });
-    scene.add(stars);
-    pose.scale.setScalar(1);
-
-    const box = new RoundedBoxGeometry(4, 4, 4, 3, 0.35);
-    [
-      v(-15, 30, -128),
-      v(15, 46, -164),
-      v(27, 21, -224),
-      v(60, 47, -286),
-      v(107, 26, -232),
-      v(77, 41, -184),
-      v(107, 21, -134),
-      v(76, 33, -90),
-      v(105, 28, 12),
-      v(-14, 24, 20),
-    ].forEach((at, i) => {
-      const present = new Group();
-      const wrap = [red, white, green, gold][i % 4];
-      const ribbon = i % 2 ? red : gold;
-      present.add(new Mesh(box, wrap));
-      for (const [x, y, z] of [
-        [4.12, 4.12, 0.7],
-        [0.7, 4.12, 4.12],
-      ])
-        present.add(new Mesh(new BoxGeometry(x, y, z), wrap === ribbon ? white : ribbon));
-      for (const side of [-1, 1]) {
-        const loop = new Mesh(
-          new TorusGeometry(0.62, 0.2, 8, 18),
-          wrap === ribbon ? white : ribbon,
-        );
-        loop.position.set(side * 0.62, 2.55, 0);
-        present.add(loop);
-      }
-      present.position.copy(at);
-      present.rotation.set(0.25, i, 0.15);
-      scene.add(present);
-      presents.push(present);
-    });
-
-    // The front car wears a hat.
-    const hat = new Group();
-    const cone = new Mesh(new ConeGeometry(0.34, 0.8, 18), red);
-    cone.position.y = 0.42;
-    const brim = new Mesh(new TorusGeometry(0.33, 0.11, 10, 24), white);
-    brim.rotation.x = Math.PI / 2;
-    const bobble = new Mesh(ball, white);
-    bobble.scale.setScalar(0.15);
-    bobble.position.y = 0.86;
-    hat.add(cone, brim, bobble);
-    hat.position.set(0.62, 1.32, -1.2);
-    hat.rotation.set(-0.2, 0, -0.3);
-    hat.scale.setScalar(0.52);
-    cars[0].add(hat);
-
-    for (let i = 0; i < flakes; i++)
-      snowAt.set([random() * snowBox.x, random() * snowBox.y, random() * snowBox.z], i * 3);
-    const dot = document.createElement('canvas');
-    dot.width = dot.height = 32;
-    const pen = dot.getContext('2d')!;
-    const soft = pen.createRadialGradient(16, 16, 2, 16, 16, 16);
-    soft.addColorStop(0, '#fff');
-    soft.addColorStop(1, '#fff0');
-    pen.fillStyle = soft;
-    pen.fillRect(0, 0, 32, 32);
-    const shape = new BufferGeometry();
-    shape.setAttribute('position', new BufferAttribute(new Float32Array(flakes * 3), 3));
-    snow = new Points(
-      shape,
-      new PointsMaterial({
-        map: new CanvasTexture(dot),
-        size: 0.62,
-        transparent: true,
-        depthWrite: false,
-        fog: false,
-      }),
-    );
-    snow.frustumCulled = false;
-    scene.add(snow);
-  }
-  /** The flakes belong to the air around the camera and wrap from one side of it to the other. */
-  function snowfall(delta: number) {
-    if (!snow) return;
-    const shown = snow.geometry.attributes.position as BufferAttribute;
-    const wrap = (value: number, middle: number, size: number) =>
-      middle - size / 2 + ((((value - middle + size / 2) % size) + size) % size);
-    const { x, y, z } = camera.position;
-    for (let i = 0; i < flakes; i++) {
-      const k = i * 3;
-      snowAt[k] += Math.sin(clock * 0.7 + i) * delta * 1.6;
-      snowAt[k + 1] -= delta * (3.2 + (i % 7) * 0.5);
-      shown.setXYZ(
-        i,
-        wrap(snowAt[k], x, snowBox.x),
-        wrap(snowAt[k + 1], y, snowBox.y),
-        wrap(snowAt[k + 2], z, snowBox.z),
-      );
-    }
-    shown.needsUpdate = true;
-  }
-
   // Wind, drawn as streaks that slip past the seat
   const streakCount = 130;
   const streakAt = new Float32Array(streakCount * 6);
@@ -689,8 +588,18 @@ export function createCoaster(
   const sparkShape = new BufferGeometry();
   sparkShape.setAttribute('position', new BufferAttribute(sparkAt, 3));
   sparkShape.setAttribute('color', new BufferAttribute(sparkColor, 3));
+  const dot = document.createElement('canvas');
+  dot.width = dot.height = 64;
+  const ink = dot.getContext('2d')!;
+  const soft = ink.createRadialGradient(32, 32, 0, 32, 32, 32);
+  soft.addColorStop(0, '#fff');
+  soft.addColorStop(0.45, '#fff');
+  soft.addColorStop(1, '#fff0');
+  ink.fillStyle = soft;
+  ink.fillRect(0, 0, 64, 64);
   const sparkPaint = new PointsMaterial({
-    size: 1.5,
+    map: new CanvasTexture(dot),
+    size: 1.9,
     vertexColors: true,
     transparent: true,
     depthWrite: false,
@@ -703,6 +612,26 @@ export function createCoaster(
   const flying: Array<Spark | null> = Array.from({ length: sparkCount }, () => null);
   let nextSpark = 0;
   let bursts: number[] = [];
+  /** Moves every spark that is still alive. Says whether there are any. */
+  function fly(all: Array<Spark | null>, at: Float32Array, delta: number) {
+    let any = false;
+    all.forEach((spark, k) => {
+      if (!spark) return;
+      any = true;
+      spark.life -= delta;
+      if (spark.life <= 0) {
+        all[k] = null;
+        at.fill(-9999, k * 3, k * 3 + 3);
+        return;
+      }
+      spark.velocity.multiplyScalar(1 - delta * 1.1);
+      spark.velocity.y -= delta * 7;
+      at[k * 3] += spark.velocity.x * delta;
+      at[k * 3 + 1] += spark.velocity.y * delta;
+      at[k * 3 + 2] += spark.velocity.z * delta;
+    });
+    return any;
+  }
   function burst() {
     const ahead = v((random() - 0.5) * 70, 6 + random() * 26, -85 - random() * 40);
     camera.localToWorld(ahead);
@@ -724,7 +653,37 @@ export function createCoaster(
     sparkShape.attributes.color.needsUpdate = true;
   }
 
-  const bulbColors = bulbs.map((bulb) => bulb.color.clone());
+  const white = new Color('#fff');
+  /** A small splash of light where an orb was. Drawn finer than the fireworks, since it is close. */
+  const splashCount = 26 * 8;
+  const splashAt = new Float32Array(splashCount * 3).fill(-9999);
+  const splashColor = new Float32Array(splashCount * 3);
+  const splashShape = new BufferGeometry();
+  splashShape.setAttribute('position', new BufferAttribute(splashAt, 3));
+  splashShape.setAttribute('color', new BufferAttribute(splashColor, 3));
+  const splashPaint = sparkPaint.clone();
+  splashPaint.size = 0.2;
+  const splashes = new Points(splashShape, splashPaint);
+  splashes.frustumCulled = false;
+  scene.add(splashes);
+  const splashing: Array<Spark | null> = Array.from({ length: splashCount }, () => null);
+  let nextSplash = 0;
+  function pop(at: Vector3, color: Color) {
+    const ahead = track.forwards[Math.floor(distance / step) % samples];
+    for (let i = 0; i < 26; i++) {
+      const k = nextSplash++ % splashCount;
+      splashing[k] = {
+        velocity: v(random() - 0.5, random() - 0.35, random() - 0.5)
+          .normalize()
+          .multiplyScalar(4 + random() * 9)
+          .addScaledVector(ahead, speed * 0.92),
+        life: 0.45 + random() * 0.4,
+      };
+      at.toArray(splashAt, k * 3);
+      color.toArray(splashColor, k * 3);
+    }
+    splashShape.attributes.color.needsUpdate = true;
+  }
 
   let dark = night;
   function paint() {
@@ -734,15 +693,18 @@ export function createCoaster(
     fog.color.set(look.fog);
     rail.color.set(look.rail);
     spine.color.set(look.spine);
-    ringPaint.color.set(look.ring);
-    ringPaint.emissive.set(dark ? '#3f9eff' : '#000');
+    glow.power.value = dark ? 1 : 1.5;
+    glow.day.value = Number(!dark);
+    for (const material of [...strips, ...hoops.map((item) => item.soft)])
+      material.blending = dark ? AdditiveBlending : NormalBlending;
+    sky.uniforms.aurora.value = dark ? 0.55 : 0;
     streakPaint.color.set(look.streak);
     for (const material of cloudPaint) material.color.set(look.cloud);
     sun.intensity = look.sun;
     fill.intensity = look.fill;
     stars.visible = dark;
-    sparkPaint.blending = dark ? AdditiveBlending : NormalBlending;
-    sparkPaint.needsUpdate = true;
+    for (const material of [sparkPaint, splashPaint])
+      material.blending = dark ? AdditiveBlending : NormalBlending;
   }
   paint();
 
@@ -835,22 +797,29 @@ export function createCoaster(
       });
       streakShape.attributes.position.needsUpdate = true;
     }
-    ringMeshes.forEach((ring, n) => {
-      const gap = Math.abs(
-        ((distance - rings[n] + track.length * 1.5) % track.length) - track.length / 2,
-      );
-      const glow = Math.max(0, 1 - gap / 16);
-      ring.scale.setScalar(1 + glow * 0.18);
+    const gapTo = (point: number) =>
+      ((distance - point + track.length * 1.5) % track.length) - track.length / 2;
+    glow.train.value = distance / track.length;
+    glow.time.value = clock;
+    sky.uniforms.time.value = clock;
+    hoops.forEach(({ group, bright, soft, color, distance: at }, n) => {
+      // A wave of light travels the tunnel, and each hoop flares as the train goes through.
+      const flare = Math.max(0, 1 - Math.abs(gapTo(at)) / 13);
+      const wave = Math.max(0, Math.sin(clock * 3.4 - n * 0.55)) ** 4;
+      group.scale.setScalar(1 + flare * 0.3);
+      bright.color.copy(color).lerp(white, Math.min(0.85, flare + wave * 0.3));
+      soft.opacity = (dark ? 0.24 : 0.13) + wave * 0.16 + flare * 0.5;
     });
-    bulbs.forEach((bulb, n) => {
-      bulb.color
-        .copy(bulbColors[n])
-        .multiplyScalar(0.62 + 0.6 * (0.5 + 0.5 * Math.sin(clock * 3 + n * 1.6)));
+    orbs.forEach((item, n) => {
+      const gap = gapTo(item.distance);
+      if (item.size === 1 && gap > -2.5 && gap < 8) {
+        item.size = 0;
+        pop(item.orb.position, (item.orb.material as MeshStandardMaterial).color);
+      } else if (item.size < 1 && Math.abs(gap) > 45)
+        item.size = Math.min(1, item.size + delta * 2);
+      item.orb.scale.setScalar(item.size * (1 + Math.sin(clock * 3 + n) * 0.08));
+      item.orb.visible = item.size > 0.01;
     });
-    presents.forEach((present, n) => {
-      present.rotation.y += delta * (n % 2 ? 0.5 : -0.4);
-    });
-    snowfall(delta);
     apps.forEach((app, n) => {
       app.position.y += Math.sin(clock * 1.1 + n * 2) * delta * 1.4;
     });
@@ -864,24 +833,10 @@ export function createCoaster(
       burst();
       return false;
     });
-    let burning = false;
-    flying.forEach((spark, k) => {
-      if (!spark) return;
-      burning = true;
-      spark.life -= delta;
-      if (spark.life <= 0) {
-        flying[k] = null;
-        sparkAt.fill(-9999, k * 3, k * 3 + 3);
-        return;
-      }
-      spark.velocity.multiplyScalar(1 - delta * 1.1);
-      spark.velocity.y -= delta * 7;
-      sparkAt[k * 3] += spark.velocity.x * delta;
-      sparkAt[k * 3 + 1] += spark.velocity.y * delta;
-      sparkAt[k * 3 + 2] += spark.velocity.z * delta;
-    });
-    if (burning) sparkShape.attributes.position.needsUpdate = true;
-    fireworks.visible = burning;
+    fireworks.visible = fly(flying, sparkAt, delta);
+    if (fireworks.visible) sparkShape.attributes.position.needsUpdate = true;
+    splashes.visible = fly(splashing, splashAt, delta);
+    if (splashes.visible) splashShape.attributes.position.needsUpdate = true;
     renderer.render(scene, camera);
   }
 

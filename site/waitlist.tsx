@@ -38,9 +38,6 @@ export function WaitlistSplash() {
   );
 }
 
-/** Set by public/theme.js for December and the first days of January. */
-const christmas = () => document.documentElement.dataset.season === 'christmas';
-
 /** The ride behind the page. Without 3D graphics, or with less motion, the sky stays instead. */
 function useCoaster() {
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -64,7 +61,6 @@ function useCoaster() {
         if (gone || !canvas.current) return;
         coaster.current = createCoaster(canvas.current, {
           night: document.documentElement.dataset.theme === 'dark',
-          christmas: christmas(),
           onVeil: (amount) => veil.current?.style.setProperty('opacity', String(amount)),
         });
         setReady(true);
@@ -359,9 +355,7 @@ function Ticket({
     <article className="ticket" onPointerMove={lean} onPointerLeave={rest}>
       <div className="ticket-top">
         <img src="/brand/runly-tab.svg" width="34" height="34" alt="" />
-        <span>
-          {admin && !entry ? 'Admin pass' : christmas() ? 'Christmas edition' : 'Runly waitlist'}
-        </span>
+        <span>{admin && !entry ? 'Admin pass' : 'Runly waitlist'}</span>
       </div>
       {entry ? (
         <>
@@ -541,7 +535,6 @@ export function WaitlistPage() {
         </div>
         <canvas ref={canvas} aria-hidden />
         <div className="ride-veil" ref={veil} aria-hidden />
-        <div className="garland" aria-hidden />
         <WaitlistBar />
         {riding && (
           <button type="button" className="btn skip-ride" onClick={skip} ref={focusQuietly}>

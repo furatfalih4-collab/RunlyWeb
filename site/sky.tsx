@@ -16,9 +16,6 @@ export function Sky() {
   return (
     <div className="sky" aria-hidden>
       <Clouds />
-      <span className="garland" />
-      <span className="snowfall" />
-      <span className="snowfall near" />
     </div>
   );
 }

@@ -23,7 +23,7 @@ export const posts: Post[] = [
     intro: 'Waiting is dull. A drop through the clouds is not.',
     date: '2026-12-25',
     cover: '/landing/blog-coaster.webp',
-    alt: 'The front seat of the coaster, looking down the first drop at the loop.',
+    alt: 'The front seat of the coaster, climbing into the loop.',
     body: (
       <>
         <p>
@@ -44,8 +44,8 @@ export const posts: Post[] = [
         <h2>Same sky, new angle</h2>
         <p>
           The clouds come from the same sky as the rest of our site. Switch to the dark theme and
-          you ride at night, with stars out and the rings lit up. In December there’s snow, and the
-          front car wears a hat.
+          you ride at night, under stars and northern lights. The hills run through a tunnel of
+          light that flares as you pass.
         </p>
         <h2>You can always skip it</h2>
         <p>
@@ -99,7 +99,7 @@ export const posts: Post[] = [
     intro: 'There are so few that they all fit in one short post.',
     date: '2026-12-25',
     cover: '/landing/blog-night.webp',
-    alt: 'The coaster at night with glowing rings and lights along the rails.',
+    alt: 'The front seat at night, turning under northern lights.',
     body: (
       <>
         <p>

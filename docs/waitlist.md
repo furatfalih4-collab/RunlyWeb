@@ -60,9 +60,9 @@ Each ticket has its own link. When a friend joins through it, the owner moves ah
 
 If email fails, the access change still counts. The desk shows how many messages are left and can send them again.
 
-### Blog and Christmas
+### Blog
 
-Posts are in `site/blog.tsx`. The blog is open before the site is, so do not describe what is behind the waitlist. `public/theme.js` puts the Christmas decorations up in December and takes them down after January 6.
+Posts are in `site/blog.tsx`. The blog is open before the site is, so do not describe what is behind the waitlist.
 
 ## What it protects
 
