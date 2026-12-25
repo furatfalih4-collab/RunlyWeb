@@ -5,6 +5,7 @@ import {
   useRef,
   useState,
   type FormEvent,
+  type MouseEvent,
   type PointerEvent,
   type ReactNode,
 } from 'react';
@@ -85,6 +86,7 @@ function useCoaster() {
     ride,
     skip: () => coaster.current?.skip(),
     celebrate: () => coaster.current?.celebrate(),
+    firework: (across: number, down: number) => coaster.current?.firework(across, down),
   };
 }
 
@@ -520,7 +522,7 @@ export function WaitlistPage() {
   const { catalog } = usePlans();
   const entry = me?.entry ?? null;
   const holds = entry !== null || arrived;
-  const { canvas, veil, ready, riding, ride, skip, celebrate } = useCoaster();
+  const { canvas, veil, ready, riding, ride, skip, celebrate, firework } = useCoaster();
   useReveal(content, 'waitlist');
 
   // Doors open while someone is watching the page.
@@ -548,6 +550,13 @@ export function WaitlistPage() {
     celebrate();
   }, [entry, riding, celebrate]);
 
+  /** Once you are in line, the sky is yours to light up. Cards and controls stay themselves. */
+  function lightUp(event: MouseEvent) {
+    if (!holds || riding || !canvas.current) return;
+    if ((event.target as Element).closest('a, button, input, article, .climb')) return;
+    const box = canvas.current.getBoundingClientRect();
+    firework((event.clientX - box.left) / box.width, (event.clientY - box.top) / box.height);
+  }
   function open() {
     navigate('/', { replace: true });
     enter();
@@ -559,7 +568,7 @@ export function WaitlistPage() {
       : ['Get in line.', 'Hold on tight.'];
   return (
     <div className="public-wrap waitlist-page" data-riding={riding} data-ready={ready}>
-      <section className="waitlist-stage" ref={stage}>
+      <section className="waitlist-stage" ref={stage} data-sky={holds && ready} onClick={lightUp}>
         <div className="waitlist-sky" aria-hidden>
           <Clouds />
         </div>
@@ -617,7 +626,8 @@ export function WaitlistPage() {
               )}
               {entry && !arrived && (
                 <p>
-                  Leave this open and it changes the moment you’re in. We’ll email you too.{' '}
+                  Leave this open and it changes the moment you’re in. We’ll email you too.
+                  {ready && ' Tap the sky while you wait.'}{' '}
                   <Link to="/blog/how-the-line-works">How the line works</Link>
                 </p>
               )}

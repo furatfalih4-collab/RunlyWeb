@@ -27,6 +27,13 @@ assert.equal(build.status, 0);
 const types = { '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml' };
 const server = createServer(async (request, response) => {
   const { pathname } = new URL(request.url, 'http://127.0.0.1');
+  if (pathname === '/host') {
+    response.setHeader('Content-Type', 'text/html');
+    response.end(
+      `<iframe src="http://127.0.0.1:${server.address().port}/terms" style="width:1000px;height:700px"></iframe>`,
+    );
+    return;
+  }
   let file = path.join(output, path.normalize(pathname));
   if (!file.startsWith(output) || !(await stat(file).catch(() => null))?.isFile())
     file = path.join(output, 'index.html');
@@ -181,12 +188,6 @@ try {
 
   // Inside another site's page the browser refuses the cookie. The choice must still last.
   const host = origin.replace('127.0.0.1', 'localhost');
-  await context.route(host + '/host', (route) =>
-    route.fulfill({
-      contentType: 'text/html',
-      body: `<iframe src="${origin}/terms" style="width:1000px;height:700px"></iframe>`,
-    }),
-  );
   const guest = await context.newPage();
   await guest.context().clearCookies();
   await guest.goto(host + '/host');

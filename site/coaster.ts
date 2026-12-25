@@ -47,6 +47,8 @@ export type Coaster = {
   ride: () => Promise<void>;
   skip: () => void;
   celebrate: () => void;
+  /** Sets off one firework at a point on the canvas, from 0 to 1 across and down. */
+  firework: (across: number, down: number) => void;
   setNight: (night: boolean) => void;
   dispose: () => void;
 };
@@ -596,7 +598,7 @@ light *= exp(-far * 0.0022);
   });
 
   // Fireworks
-  const sparkCount = 1100;
+  const sparkCount = 2640;
   const sparkAt = new Float32Array(sparkCount * 3).fill(-9999);
   const sparkColor = new Float32Array(sparkCount * 3);
   const sparkShape = new BufferGeometry();
@@ -646,9 +648,10 @@ light *= exp(-far * 0.0022);
     });
     return any;
   }
-  function burst() {
-    const ahead = v((random() - 0.5) * 70, 6 + random() * 26, -85 - random() * 40);
-    camera.localToWorld(ahead);
+  function burst(where?: Vector3) {
+    const ahead =
+      where ??
+      camera.localToWorld(v((random() - 0.5) * 70, 6 + random() * 26, -85 - random() * 40));
     const color = new Color(sparks[Math.floor(random() * sparks.length)]);
     const force = 15 + random() * 13;
     for (let i = 0; i < 110; i++) {
@@ -926,6 +929,15 @@ light *= exp(-far * 0.0022);
     },
     skip() {
       if (trip) trip.stage = 'leaving';
+    },
+    firework(across, down) {
+      if (trip) return;
+      camera.updateMatrixWorld();
+      // Straight out from the eye through that point, and far enough to look like sky.
+      const way = v(across * 2 - 1, 1 - down * 2, 0.5)
+        .unproject(camera)
+        .sub(camera.position);
+      burst(camera.position.clone().add(way.normalize().multiplyScalar(92)));
     },
     celebrate() {
       for (let i = 0; i < 9; i++) bursts.push(clock + 1.3 + i * 0.42);

@@ -71,6 +71,17 @@
   opacity: 0;
   mask: linear-gradient(#000 calc(100% - 130px), transparent);
 }
+.waitlist-stage[data-sky='true'] {
+  cursor: pointer;
+  /* Quick taps should make fireworks, not zoom or select the headline. */
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.waitlist-stage[data-sky='true'] .ticket {
+  cursor: auto;
+  user-select: text;
+}
 .ride-veil {
   position: absolute;
   inset: 0;
