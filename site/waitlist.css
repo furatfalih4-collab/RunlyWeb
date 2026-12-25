@@ -1311,7 +1311,9 @@ body:has([data-riding='true']) .cookie-notice {
 
 @media (prefers-reduced-motion: no-preference) {
   .nav-shell {
-    transition: translate 0.5s var(--ease-smooth-out);
+    transition:
+      width 0.6s var(--ease-glide),
+      translate 0.6s var(--ease-glide);
   }
   .garland::before,
   .garland::after {
