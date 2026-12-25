@@ -92,6 +92,13 @@ function useCoaster() {
 function LiveCount() {
   const { state, live } = useWaitlist();
   if (!state) return null;
+  if (!state.joined)
+    return (
+      <p className="line-count" data-live={live}>
+        <Users size={18} aria-hidden />
+        Be the first in line
+      </p>
+    );
   return (
     <p className="line-count" data-live={live}>
       <Users size={18} aria-hidden />

@@ -8,7 +8,7 @@ Try it without Supabase:
 npm run dev:waitlist
 ```
 
-Any email works and the code is `123456`. An address that starts with `admin` opens the admin desk. Everyone in it is made up and no email is sent.
+Any email works and the code is `123456`. An address that starts with `admin` opens the admin desk. The line starts empty, counts only people who join in that browser, and never sends email. Tabs share it: open an invite link in a second tab, join with another address, and the first tab moves ahead.
 
 ## Set it up
 

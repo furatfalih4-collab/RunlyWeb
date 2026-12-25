@@ -7,7 +7,7 @@ The new independent website is in `site/`. It uses Vite, TypeScript, React, Tail
 ```sh
 npm ci
 npm run dev:site
-npm run dev:waitlist # the waitlist with sample people
+npm run dev:waitlist # the waitlist without Supabase
 npm run dev:account # the site with a local sample account
 npm run build:site
 npm run preview:site
