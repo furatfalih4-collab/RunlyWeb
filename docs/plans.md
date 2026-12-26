@@ -9,14 +9,13 @@ Some plans come in sizes. A size has the same features as its plan, with a multi
 | `free`       | Free     |      $0 |               0 |
 | `starter`    | Pro      |     $20 |      17,000,000 |
 | `starter_x2` | Pro x2   |     $40 |      34,000,000 |
-| `starter_x4` | Pro x4   |     $80 |      68,000,000 |
 | `studio`     | Max      |     $80 |      70,000,000 |
 | `pro`        | Ultra    |    $120 |     108,000,000 |
 | `pro_x2`     | Ultra x2 |    $240 |     216,000,000 |
 
 ## What the account server needs
 
-**The three `_x2` and `_x4` plans cannot be bought until the server offers them.** A live list without them hides them on the site.
+**The two `_x2` plans cannot be bought until the server offers them.** A live list without them hides them on the site.
 
 - Return them from `GET /v1/plans`, in the same shape as the others.
 - Accept their IDs as `plan_id` in `POST /v1/billing/checkout`, each with its own recurring Stripe price.
@@ -25,6 +24,10 @@ Some plans come in sizes. A size has the same features as its plan, with a multi
 - Let people move between sizes in the billing portal.
 
 To change a price or add a size, edit `shared/subscriptions.ts` and the server together.
+
+## Sales copy
+
+`site/plan-pitch.ts` holds what each card says. Comparisons such as “Best value” and the offer at the foot of a card are worked out from the live prices, so they stay true when prices change. Do not add claims nobody can check, such as made-up user numbers, reviews or countdowns.
 
 ## Policies
 

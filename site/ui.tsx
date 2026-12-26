@@ -3,6 +3,7 @@ import { ArrowRight, Check, CircleAlert, LoaderCircle, RefreshCw } from 'lucide-
 import { Link } from 'react-router-dom';
 import { errorMessage, type Plan } from './api';
 import { useGlide } from './motion';
+import { isBestValue, planChecks, planLine, stepUp } from './plan-pitch';
 import { familyOf, timesOf } from './plan-sizes';
 
 export function Wordmark() {
@@ -126,34 +127,6 @@ const benefitLabels: Record<string, string> = {
   'Premium and economy models': 'All AI models',
 };
 
-/** What each published plan adds. Shown on Pricing, where there is room to explain. */
-const planDetails: Record<string, { line: string; intro: string; more: string[] }> = {
-  free: {
-    line: 'Create and edit on your own computer.',
-    intro: 'Includes',
-    more: [
-      'Runtime, Afterburn and Prism',
-      'Live preview for local projects',
-      'Works offline, no account needed',
-    ],
-  },
-  starter: {
-    line: 'AI for steady, everyday work.',
-    intro: 'Everything in Free, plus',
-    more: ['Claude and ChatGPT in one chat', 'Effort control for each task', 'Agents and skills'],
-  },
-  studio: {
-    line: 'More room for bigger projects.',
-    intro: 'Everything in Pro, plus',
-    more: ['Room for longer conversations', 'More work with the largest models'],
-  },
-  pro: {
-    line: 'The most credits Runly offers.',
-    intro: 'Everything in Max, plus',
-    more: ['The largest monthly allowance', 'Room for several projects at once'],
-  },
-};
-
 export function PlanCard({
   plan,
   current,
@@ -165,6 +138,7 @@ export function PlanCard({
   share,
   sizes = [],
   onSize,
+  catalog,
 }: {
   plan: Plan;
   current?: boolean;
@@ -179,21 +153,22 @@ export function PlanCard({
   /** Every size this plan comes in, itself included. */
   sizes?: Plan[];
   onSize?: (plan: Plan) => void;
+  /** Every plan on offer. With it, the card makes its case next to the others. */
+  catalog?: Plan[];
 }) {
   const family = familyOf(plan.id);
   const tier = ({ free: 1, starter: 2, studio: 3, pro: 4 } as Record<string, number>)[family] ?? 1;
   const track = useRef<HTMLDivElement>(null);
   useGlide(track, plan.id);
   const download = plan.id === 'free' && !current;
-  const details = share === undefined ? undefined : planDetails[family];
+  const pitch = catalog && planChecks(plan, catalog);
+  const next = catalog && stepUp(plan, catalog);
+  const best = catalog !== undefined && isBestValue(plan, catalog);
+  // The pitch already names the editors one by one.
   const features = plan.features
     .filter((item) => !plan.monthly_credits || item !== 'Monthly AI credits')
     .map((item) => benefitLabels[item] ?? item)
-    // "Everything in Pro, plus" already covers what the smaller plan has.
-    .filter(
-      (item) =>
-        !details || !(tier > 2 ? ['All editors', 'All AI models'] : ['All editors']).includes(item),
-    );
+    .filter((item) => !pitch || (item !== 'All editors' && !pitch.all.includes(item)));
   const times = compareTo?.monthly_credits
     ? Math.round(plan.monthly_credits / compareTo.monthly_credits)
     : 0;
@@ -206,9 +181,10 @@ export function PlanCard({
       <div className="plan-head">
         <h3>{plan.name}</h3>
         {selected && !current && <span className="pill">Selected</span>}
-        {details && current && <span className="pill">Your plan</span>}
+        {pitch && current && <span className="pill">Your plan</span>}
+        {best && !current && !selected && <span className="best-value">Best value</span>}
       </div>
-      {details && <p className="plan-line">{details.line}</p>}
+      {pitch && <p className="plan-line">{planLine(plan)}</p>}
       <div className="price">
         <b className="rolling" key={plan.id}>
           {price(plan)}
@@ -278,15 +254,36 @@ export function PlanCard({
           {current ? 'Manage plan' : download ? 'Download free' : 'Choose ' + plan.name}
         </Link>
       )}
-      {details && <p className="plan-intro">{details.intro}</p>}
+      {pitch && pitch.best.length > 0 && (
+        <>
+          <p className="plan-intro">Why {plan.name}</p>
+          <ul className="feature-list plan-best">
+            {pitch.best.map((item) => (
+              <li key={item}>
+                <Check size={16} aria-hidden />
+                {item}
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      {pitch && <p className="plan-intro">What’s included</p>}
       <ul className="feature-list">
-        {[...features, ...(details?.more ?? [])].map((feature, i) => (
-          <li key={`${feature}-${i}`}>
+        {[...features, ...(pitch?.all ?? [])].map((feature) => (
+          <li key={feature}>
             <Check size={16} aria-hidden />
             {feature}
           </li>
         ))}
       </ul>
+      {next && (
+        <Link className="step-up" to={'/account/billing?plan=' + encodeURIComponent(next.plan.id)}>
+          <span>
+            <b>{next.credits} more credits</b> with {next.plan.name}, for {next.price} more
+          </span>
+          <ArrowRight size={17} aria-hidden />
+        </Link>
+      )}
     </article>
   );
 }

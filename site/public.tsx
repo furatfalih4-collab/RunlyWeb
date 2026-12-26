@@ -26,7 +26,8 @@ import { DownloadOptions, usePlans } from './catalog';
 import { api, type Plan } from './api';
 import { CreditJar } from './credit-jar';
 import { Shot } from './shots';
-import { useFamilies, type Family } from './plan-sizes';
+import { aDay, forOneDollar } from './plan-pitch';
+import { familyOf, useFamilies, type Family } from './plan-sizes';
 import { useSession } from './session';
 import { SiteFooter, SiteHeader } from './header';
 import { usePointerDepth } from './motion';
@@ -116,8 +117,8 @@ const planQuestions = [
     'Go to Plans & billing in your account. Choose a new plan or open the billing portal to cancel.',
   ],
   [
-    'What do x2 and x4 mean?',
-    'They’re bigger sizes of the same plan. Pro x2 has everything in Pro with twice the monthly credits, for twice the price.',
+    'What does x2 mean?',
+    'It’s a bigger size of the same plan. Pro x2 has everything in Pro with twice the monthly credits, for twice the price.',
   ],
   [
     'Do unused credits carry over?',
@@ -148,14 +149,33 @@ const no = (
 );
 const paid = (plan: Plan) => (plan.monthly_credits ? yes : no);
 const always = () => yes;
+function figure(plan: Plan, value: (plan: Plan) => string) {
+  if (!plan.monthly_credits) return no;
+  const [amount, unit] = value(plan).split(' ');
+  return (
+    <span className="figure">
+      <b>{amount}</b> <small>{unit}</small>
+    </span>
+  );
+}
 const comparison: Array<[string, Array<[string, (plan: Plan) => ReactNode]>]> = [
+  [
+    'Value',
+    [
+      ['Credits a day, about', (plan) => figure(plan, aDay)],
+      ['Credits for each $1', (plan) => figure(plan, forOneDollar)],
+    ],
+  ],
   [
     'AI',
     [
       ['Basic models with Chips', always],
-      ['Claude and ChatGPT models', paid],
+      ['Claude models', paid],
+      ['ChatGPT models', paid],
+      ['Switch models in one chat', paid],
       ['Effort control', paid],
-      ['Agents and skills', paid],
+      ['Agents', paid],
+      ['Skills', paid],
     ],
   ],
   [
@@ -279,6 +299,44 @@ function useLivePlans() {
   return { catalog: fresh ?? catalog, verified };
 }
 
+/** The case for the biggest plan, in three real figures from the catalog. */
+function GoBigger({ catalog }: { catalog: Plan[] }) {
+  const paid = catalog
+    .filter((plan) => plan.monthly_credits > 0 && familyOf(plan.id) === plan.id)
+    .sort((a, b) => a.monthly_credits - b.monthly_credits);
+  const small = paid[0];
+  const big = paid[paid.length - 1];
+  if (!small || small === big) return null;
+  const times = Math.floor(big.monthly_credits / small.monthly_credits);
+  const [daily, unit] = aDay(big).split(' ');
+  return (
+    <section className="go-bigger" aria-labelledby="bigger-heading">
+      <h2 id="bigger-heading" data-reveal>
+        Big ideas need <em>big fuel.</em>
+      </h2>
+      <div>
+        <article data-reveal>
+          <strong>{times}x</strong>
+          <h3>the credits of {small.name}</h3>
+          <p>Say yes to the second version. And the third. {big.name} gives you the room.</p>
+        </article>
+        <article data-reveal>
+          <strong>
+            {daily} <small>{unit}</small>
+          </strong>
+          <h3>credits a day on {big.name}</h3>
+          <p>Hand off the big job in the morning. Chase the wild idea after lunch.</p>
+        </article>
+        <article data-reveal>
+          <strong>Zero</strong>
+          <h3>commitment</h3>
+          <p>Go all in for one big month. Cancel before the next, and keep everything you made.</p>
+        </article>
+      </div>
+    </section>
+  );
+}
+
 /** A soft light on the card under the pointer. */
 function shine(event: PointerEvent) {
   const card = (event.target as Element).closest<HTMLElement>('.plan-card');
@@ -303,7 +361,7 @@ export function Pricing() {
           <h1>
             <Words text="Make room for" quiet="your ideas." />
           </h1>
-          <p>Every editor is free. Pay only when you want more AI.</p>
+          <p>The studio is free. Add AI, and watch how far an idea can go.</p>
           {verified && <span className="live-mark">Live prices</span>}
         </div>
       </header>
@@ -315,12 +373,14 @@ export function Pricing() {
               plan={plan}
               sizes={sizes}
               onSize={choose}
+              catalog={catalog}
               current={plan.id === account?.plan_id}
               compareTo={first}
               share={plan.monthly_credits / most}
             />
           ))}
         </div>
+        <GoBigger catalog={catalog} />
         <CreditJar
           catalog={catalog}
           action={(plan) => (

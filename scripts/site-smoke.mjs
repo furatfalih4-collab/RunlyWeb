@@ -508,14 +508,20 @@ try {
   }
   // Sizes change the price, the credits, the link and the comparison together.
   const pro = page.locator('.plan-card').nth(1);
-  await pro.getByRole('button', { name: 'Pro x4, $80 a month' }).click();
-  await pro.getByRole('heading', { name: 'Pro x4', exact: true }).waitFor();
-  await pro.getByText('68 million credits a month').waitFor();
+  await pro.getByRole('button', { name: 'Pro x2, $40 a month' }).click();
+  await pro.getByRole('heading', { name: 'Pro x2', exact: true }).waitFor();
+  await pro.getByText('34 million credits a month').waitFor();
   assert.equal(
-    await pro.getByRole('link', { name: 'Choose Pro x4' }).getAttribute('href'),
-    '/account/billing?plan=starter_x4',
+    await pro.getByRole('link', { name: 'Choose Pro x2' }).getAttribute('href'),
+    '/account/billing?plan=starter_x2',
   );
-  await page.getByRole('columnheader', { name: 'Pro x4' }).waitFor();
+  await page.getByRole('columnheader', { name: 'Pro x2' }).waitFor();
+  // The badge goes to the plan with the most credits per dollar, and only to that one.
+  assert.equal(await page.locator('.best-value').count(), 1);
+  await page.locator('.plan-card').nth(3).getByText('Best value').waitFor();
+  await page
+    .getByRole('link', { name: '38 million more credits with Ultra, for $40 more' })
+    .waitFor();
   // The credit slider sits below the plans and recommends one of them.
   const slider = page.getByRole('slider', { name: /How many credits/ });
   for (const [amount, plan] of [

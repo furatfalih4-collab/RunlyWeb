@@ -25,7 +25,6 @@ export const subscriptions = [
  */
 export const planSizes = [
   { id: 'starter_x2', of: 'starter', times: 2 },
-  { id: 'starter_x4', of: 'starter', times: 4 },
   { id: 'pro_x2', of: 'pro', times: 2 },
 ] as const;
 

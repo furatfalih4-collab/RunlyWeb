@@ -697,6 +697,7 @@ export function BillingPage() {
             plan={plan}
             sizes={sizes}
             onSize={resize}
+            catalog={plans.catalog}
             current={plan.id === account?.plan_id}
             selected={plan.id === selection && plan.id !== account?.plan_id}
             pending={pending === plan.id}
