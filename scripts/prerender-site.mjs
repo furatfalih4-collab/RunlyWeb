@@ -1,7 +1,12 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { privatePaths, publicPages, render } from '../dist/site-render/entry-server.js';
+import {
+  missingDetails,
+  privatePaths,
+  publicPages,
+  render,
+} from '../dist/site-render/entry-server.js';
 
 const output = fileURLToPath(new URL('../dist/site/', import.meta.url));
 const template = await readFile(path.join(output, 'index.html'), 'utf8');
@@ -38,3 +43,7 @@ for (const page of publicPages) {
   await writeRoute(page.path, html);
   console.log(`Prerendered ${page.path}`);
 }
+if (missingDetails().length)
+  console.warn(
+    `Before launch, fill in ${missingDetails().join(', ')} in site/legal.ts. The policies leave them out until then.`,
+  );

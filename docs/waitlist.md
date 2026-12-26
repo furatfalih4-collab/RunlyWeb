@@ -78,7 +78,7 @@ The gate on the pages is there to keep visitors on the waitlist, not to keep sec
 
 ## Policies and cookies
 
-`site/policies.tsx` holds the Terms, Privacy, Cookie and Refund pages. Change `sitePolicyVersion` whenever their wording changes; each person's record keeps the version they agreed to. Have someone qualified review them for your company and countries before launch, and add your legal name and address where the law requires it.
+`site/policy-text.tsx` holds the Terms, Privacy, Cookie and Refund pages, and `site/legal.ts` the details of who runs Runly. Change `sitePolicyVersion` whenever the wording changes; each person's record keeps the version they agreed to. Have someone qualified review them for your company and countries before launch, and add your legal name and address where the law requires it.
 
 Only necessary storage is used before someone chooses. `site/consent.ts` stores preferences only after a yes and removes them after a no.
 

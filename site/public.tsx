@@ -26,6 +26,7 @@ import { DownloadOptions, usePlans } from './catalog';
 import { api, type Plan } from './api';
 import { CreditJar } from './credit-jar';
 import { Shot } from './shots';
+import { useFamilies, type Family } from './plan-sizes';
 import { useSession } from './session';
 import { SiteFooter, SiteHeader } from './header';
 import { usePointerDepth } from './motion';
@@ -114,6 +115,14 @@ const planQuestions = [
     'How do I change or cancel my plan?',
     'Go to Plans & billing in your account. Choose a new plan or open the billing portal to cancel.',
   ],
+  [
+    'What do x2 and x4 mean?',
+    'They’re bigger sizes of the same plan. Pro x2 has everything in Pro with twice the monthly credits, for twice the price.',
+  ],
+  [
+    'Do unused credits carry over?',
+    'No. Your plan’s credits start fresh each month, and what’s left from the month before expires. Chips don’t expire this way.',
+  ],
   ['Do I need an account for local editing?', 'No. You only need an account for online features.'],
 ];
 function Question({ question, answer }: { question: string; answer: string }) {
@@ -168,7 +177,9 @@ const comparison: Array<[string, Array<[string, (plan: Plan) => ReactNode]>]> = 
 ];
 
 /** Plans as columns: a credit chart first, then what each plan can do. Roles are explicit because the rows use grid. */
-function Compare({ catalog, most }: { catalog: Plan[]; most: number }) {
+/** Compares the sizes chosen on the cards above, and changes with them. */
+function Compare({ families, most }: { families: Family[]; most: number }) {
+  const catalog = families.map(({ plan }) => plan);
   return (
     <section className="compare" aria-labelledby="compare-heading">
       <h2 id="compare-heading" data-reveal>
@@ -284,6 +295,7 @@ export function Pricing() {
   const first = catalog
     .filter((plan) => plan.monthly_credits)
     .sort((a, b) => a.monthly_credits - b.monthly_credits)[0];
+  const families = useFamilies(catalog, account?.plan_id);
   return (
     <section className="price-page">
       <header className="panorama">
@@ -297,10 +309,12 @@ export function Pricing() {
       </header>
       <div className="page-shell">
         <div className="plans-grid" onPointerMove={shine}>
-          {catalog.map((plan) => (
+          {families.map(({ id, plan, sizes, choose }) => (
             <PlanCard
-              key={plan.id}
+              key={id}
               plan={plan}
+              sizes={sizes}
+              onSize={choose}
               current={plan.id === account?.plan_id}
               compareTo={first}
               share={plan.monthly_credits / most}
@@ -319,7 +333,7 @@ export function Pricing() {
             </Link>
           )}
         />
-        <Compare catalog={catalog} most={most} />
+        <Compare families={families} most={most} />
         <div className="faq" data-reveal>
           <div>
             <h2>Plan questions</h2>

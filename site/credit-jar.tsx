@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import type { Plan } from './api';
 import { useGlide } from './motion';
+import { familyOf } from './plan-sizes';
 import { credits, price } from './ui';
 
 const million = 1_000_000;
-/** One color for what each paid plan adds, smallest first. */
-const colors = ['#0a84ff', '#8e5cf0', '#ff8a3d'];
+/** One color for what each paid plan adds, smallest first. The last is for bigger sizes on top. */
+const colors = ['#0a84ff', '#8e5cf0', '#ff8a3d', '#ff4f8b'];
 type Ball = { x: number; y: number; px: number; py: number; tier: number; size: number };
 
 /** A jar where every ball is one million credits. They fall, stack and get out of the way. */
@@ -238,8 +239,13 @@ export function CreditJar({
   catalog: Plan[];
   action: (plan: Plan) => ReactNode;
 }) {
-  const plans = [...catalog].sort((a, b) => a.monthly_credits - b.monthly_credits);
-  const paid = plans.filter((plan) => plan.monthly_credits > 0);
+  // The cheapest plan that covers an amount, and the one with more credits when prices tie.
+  const plans = [...catalog].sort(
+    (a, b) =>
+      a.monthly_price_cents - b.monthly_price_cents || b.monthly_credits - a.monthly_credits,
+  );
+  const families = plans.filter((plan) => familyOf(plan.id) === plan.id);
+  const paid = families.filter((plan) => plan.monthly_credits > 0);
   const most = Math.max(1, ...plans.map((plan) => Math.round(plan.monthly_credits / million)));
   const [wanted, setWanted] = useState(40);
   const amount = Math.min(wanted, most);
@@ -247,7 +253,7 @@ export function CreditJar({
     plans.find((plan) => plan.monthly_credits >= amount * million) ?? plans[plans.length - 1];
   const spare = Math.round(fit.monthly_credits / million) - amount;
   const chips = useRef<HTMLDivElement>(null);
-  useGlide(chips, fit.id);
+  useGlide(chips, familyOf(fit.id));
   return (
     <section className="credit-jar" aria-labelledby="jar-heading" data-reveal>
       <div className="jar-glass">
@@ -278,11 +284,11 @@ export function CreditJar({
         />
         <div className="segments jar-plans" role="group" aria-label="Fill to a plan" ref={chips}>
           <span className="glide" aria-hidden />
-          {plans.map((plan) => (
+          {families.map((plan) => (
             <button
               type="button"
               key={plan.id}
-              aria-pressed={plan.id === fit.id}
+              aria-pressed={plan.id === familyOf(fit.id)}
               onClick={() => setWanted(Math.round(plan.monthly_credits / million))}
             >
               {plan.monthly_credits > 0 && (

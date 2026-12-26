@@ -66,9 +66,22 @@
   color: var(--muted);
   font-size: 14px;
 }
+/* Room is kept on every card, so prices and buttons line up. */
+.plan-sizes {
+  min-height: 48px;
+  margin-top: 18px;
+}
+.plan-sizes .segments button {
+  flex: 1;
+  min-height: 42px;
+  font-size: 15px;
+}
+.price b {
+  font-weight: inherit;
+}
 .price-page .plan-action {
   min-height: 50px;
-  margin-top: 22px;
+  margin-top: 14px;
   font-size: 16px;
 }
 .public-wrap .price-page [data-tier='1'] .plan-action {
@@ -355,5 +368,11 @@
     transition:
       transform 0.45s var(--ease-glide),
       opacity 0.3s;
+  }
+}
+
+@media (max-width: 640px) {
+  .plan-sizes:empty {
+    display: none;
   }
 }

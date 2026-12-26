@@ -4,7 +4,7 @@
  * every value is made up. It never runs in a build and never reaches a network.
  */
 import { sampleMonitor } from './local-monitor';
-import { monthlyBudget, subscriptions } from '../shared/subscriptions';
+import { monthlyBudget, publishedPlans } from '../shared/subscriptions';
 
 export const localLogin = { email: 'local@runly.test', password: 'local-account' };
 const token = 'local-account-session';
@@ -87,26 +87,7 @@ export function localAccount(now = Date.now()) {
     disabled: i === 3,
     daily_limit_credits: i === 1 ? 20_000 : (null as number | null),
   }));
-  const plans = [
-    {
-      id: 'free',
-      name: 'Free',
-      description: 'Local editing',
-      monthly_price_cents: 0,
-      currency: 'usd',
-      monthly_credits: 0,
-      features: ['Manual editors', 'Earn economy credits'],
-    },
-    ...subscriptions.map(({ id, name, dollars, detail }) => ({
-      id,
-      name,
-      description: detail,
-      monthly_price_cents: dollars * 100,
-      currency: 'usd',
-      monthly_credits: monthlyBudget[id] * 1_000_000,
-      features: ['Manual editors', 'Premium and economy models', 'Monthly AI credits'],
-    })),
-  ];
+  const plans = publishedPlans();
   const fail = (status: number, message: string, code = 'local'): Reply => ({
     status,
     body: { error: { code, message } },

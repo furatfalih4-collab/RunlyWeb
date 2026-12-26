@@ -506,13 +506,25 @@ try {
       '/account/billing?plan=' + id,
     );
   }
+  // Sizes change the price, the credits, the link and the comparison together.
+  const pro = page.locator('.plan-card').nth(1);
+  await pro.getByRole('button', { name: 'Pro x4, $80 a month' }).click();
+  await pro.getByRole('heading', { name: 'Pro x4', exact: true }).waitFor();
+  await pro.getByText('68 million credits a month').waitFor();
+  assert.equal(
+    await pro.getByRole('link', { name: 'Choose Pro x4' }).getAttribute('href'),
+    '/account/billing?plan=starter_x4',
+  );
+  await page.getByRole('columnheader', { name: 'Pro x4' }).waitFor();
   // The credit slider sits below the plans and recommends one of them.
   const slider = page.getByRole('slider', { name: /How many credits/ });
   for (const [amount, plan] of [
     ['0', 'Free'],
     ['17', 'Pro'],
-    ['18', 'Max'],
+    ['18', 'Pro x2'],
+    ['35', 'Max'],
     ['108', 'Ultra'],
+    ['109', 'Ultra x2'],
   ]) {
     await slider.fill(amount);
     await page.locator('.jar-fit').getByText(plan, { exact: true }).waitFor();

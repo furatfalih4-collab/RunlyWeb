@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Check, Copy, Download, Terminal } from 'lucide-react';
 import { api, safeExternalUrl, type Plan, type Release } from './api';
-import { monthlyBudget, subscriptions } from '../shared/subscriptions';
+import { publishedPlans } from '../shared/subscriptions';
 import { useResource } from './ui';
 
 const platforms = [
@@ -126,32 +126,12 @@ export function DownloadOptions() {
   );
 }
 
-// The original published monthly catalog mirrors RunlyServer's plans().
-// Only a live response can authorize a plan selection in billing.
-const publishedPlans: Plan[] = [
-  {
-    id: 'free',
-    name: 'Free',
-    description: 'Local editing',
-    monthly_price_cents: 0,
-    currency: 'usd',
-    monthly_credits: 0,
-    features: ['Manual editors', 'Earn economy credits'],
-  },
-  ...subscriptions.map(({ id, name, dollars, detail }) => ({
-    id,
-    name,
-    description: detail,
-    monthly_price_cents: dollars * 100,
-    currency: 'usd',
-    monthly_credits: monthlyBudget[id] * 1_000_000,
-    features: ['Manual editors', 'Premium and economy models', 'Monthly AI credits'],
-  })),
-];
+// Shown until the account server answers. Only its live catalog can start a checkout.
+const published: Plan[] = publishedPlans();
 
 export function usePlans() {
   const resource = useResource((signal) => api.plans(signal));
   const live = resource.value?.plans;
   const verified = Array.isArray(live) && live.length > 0;
-  return { ...resource, catalog: verified ? live : publishedPlans, verified };
+  return { ...resource, catalog: verified ? live : published, verified };
 }

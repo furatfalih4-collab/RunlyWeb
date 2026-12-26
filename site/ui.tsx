@@ -1,7 +1,9 @@
-import { Fragment, useEffect, useState, type CSSProperties, type ReactNode } from 'react';
+import { Fragment, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { ArrowRight, Check, CircleAlert, LoaderCircle, RefreshCw } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { errorMessage, type Plan } from './api';
+import { useGlide } from './motion';
+import { familyOf, timesOf } from './plan-sizes';
 
 export function Wordmark() {
   return (
@@ -161,6 +163,8 @@ export function PlanCard({
   onSelect,
   compareTo,
   share,
+  sizes = [],
+  onSize,
 }: {
   plan: Plan;
   current?: boolean;
@@ -172,10 +176,16 @@ export function PlanCard({
   compareTo?: Plan;
   /** This plan's credits next to the largest plan, from 0 to 1. */
   share?: number;
+  /** Every size this plan comes in, itself included. */
+  sizes?: Plan[];
+  onSize?: (plan: Plan) => void;
 }) {
-  const tier = ({ free: 1, starter: 2, studio: 3, pro: 4 } as Record<string, number>)[plan.id] ?? 1;
+  const family = familyOf(plan.id);
+  const tier = ({ free: 1, starter: 2, studio: 3, pro: 4 } as Record<string, number>)[family] ?? 1;
+  const track = useRef<HTMLDivElement>(null);
+  useGlide(track, plan.id);
   const download = plan.id === 'free' && !current;
-  const details = share === undefined ? undefined : planDetails[plan.id];
+  const details = share === undefined ? undefined : planDetails[family];
   const features = plan.features
     .filter((item) => !plan.monthly_credits || item !== 'Monthly AI credits')
     .map((item) => benefitLabels[item] ?? item)
@@ -200,7 +210,9 @@ export function PlanCard({
       </div>
       {details && <p className="plan-line">{details.line}</p>}
       <div className="price">
-        {price(plan)}
+        <b className="rolling" key={plan.id}>
+          {price(plan)}
+        </b>
         <span>/ month</span>
       </div>
       <p className="plan-credit">
@@ -221,6 +233,26 @@ export function PlanCard({
                 : 'Renews every month'}
           </p>
         </>
+      )}
+      {share !== undefined && (
+        <div className="plan-sizes">
+          {sizes.length > 1 && (
+            <div className="segments" role="group" aria-label={plan.name + ' size'} ref={track}>
+              <span className="glide" aria-hidden />
+              {sizes.map((size) => (
+                <button
+                  type="button"
+                  key={size.id}
+                  aria-pressed={size.id === plan.id}
+                  aria-label={size.name + ', ' + price(size) + ' a month'}
+                  onClick={() => onSize?.(size)}
+                >
+                  {'x' + timesOf(size.id)}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
       )}
       {onSelect ? (
         <button

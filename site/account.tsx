@@ -54,6 +54,7 @@ import {
 } from './ui';
 import { Choice, useConfirm } from './controls';
 import { useGlide } from './motion';
+import { useFamilies } from './plan-sizes';
 import { Sky } from './sky';
 import { ThemeChoice, ThemeToggle } from './theme';
 import { UsageChart } from './usage-chart';
@@ -657,6 +658,7 @@ export function BillingPage() {
   const current = plans.catalog.find((plan) => plan.id === account?.plan_id);
   const most = Math.max(1, ...plans.catalog.map((plan) => plan.monthly_credits));
   const smallest = plans.catalog.find((plan) => plan.monthly_credits > 0);
+  const families = useFamilies(plans.catalog, selection, account?.plan_id);
   return (
     <>
       <Heading title="Plans & billing" />
@@ -689,10 +691,12 @@ export function BillingPage() {
         )}
       </div>
       <div className="plans-grid account-plans" aria-busy={plans.loading}>
-        {plans.catalog.map((plan) => (
+        {families.map(({ id, plan, sizes, choose: resize }) => (
           <PlanCard
-            key={plan.id}
+            key={id}
             plan={plan}
+            sizes={sizes}
+            onSize={resize}
             current={plan.id === account?.plan_id}
             selected={plan.id === selection && plan.id !== account?.plan_id}
             pending={pending === plan.id}
