@@ -156,9 +156,7 @@ img.app-icon {
     0 0 0 1px #ffffff2e,
     0 40px 80px -24px #000000b3;
 }
-.highlight-window .device-views {
-  height: 92%;
-}
+
 .highlight-controls {
   display: flex;
   justify-content: center;
@@ -300,7 +298,7 @@ img.app-icon {
   width: 100%;
   height: auto;
 }
-.look-window img:first-child {
+.look-window img:not(.look-lit) {
   opacity: 0.36;
 }
 .look-window .look-lit,
@@ -592,10 +590,7 @@ img.app-icon {
     width: 500px;
     translate: none;
   }
-  .highlight-window .device-views {
-    width: calc(100vw - 76px);
-    height: 290px;
-  }
+
   .suite-app > header {
     gap: 14px;
   }
@@ -706,4 +701,22 @@ img.app-icon {
       }
     }
   }
+}
+
+/* The Skills library sinks into the row below it. */
+.skills-window {
+  height: clamp(210px, 40vw, 560px);
+  margin: clamp(32px, 4vw, 56px) 0 20px;
+  padding: clamp(24px, 5vw, 72px) clamp(20px, 7vw, 110px) 0;
+  overflow: hidden;
+  border-radius: 34px;
+  background: linear-gradient(var(--sky-high), var(--sky-low));
+}
+.skills-window img {
+  width: 100%;
+  height: auto;
+  border-radius: clamp(8px, 1vw, 16px);
+  box-shadow:
+    0 0 0 1px #ffffff2e,
+    0 30px 70px -20px #00000080;
 }

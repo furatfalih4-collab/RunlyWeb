@@ -1,0 +1,308 @@
+/* Freely: a Chip in the sky. Flip it to see the other basic model. */
+.freely-section {
+  --chip: #2673f2;
+  --chip-deep: #0e4bb8;
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+  gap: 24px;
+  align-items: center;
+  width: min(1216px, 100% - var(--gutter) * 2);
+  padding: clamp(40px, 5vw, 72px) clamp(24px, 6vw, 88px);
+  border-radius: 46px;
+  background: linear-gradient(var(--sky-top), var(--sky-high) 45%, var(--sky-low));
+  color: light-dark(#071a38, #fff);
+}
+.freely-section h2 {
+  font-size: clamp(46px, 6.4vw, 92px);
+  font-weight: 660;
+  letter-spacing: -0.06em;
+  line-height: 0.98;
+}
+.landing .freely-section h2 em {
+  display: block;
+  font-style: normal;
+  color: inherit;
+}
+.freely-copy > p:not(.extension-action) {
+  max-width: 24em;
+  margin-top: 22px;
+  font-size: clamp(18px, 1.6vw, 22px);
+  line-height: 1.42;
+  letter-spacing: -0.02em;
+}
+.extension-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  margin-top: 30px;
+  white-space: nowrap;
+  padding: 0 20px;
+  border-radius: 99px;
+  background: light-dark(#ffffffb8, #0a1230a6);
+  font-size: 16px;
+  font-weight: 560;
+  letter-spacing: -0.015em;
+}
+a.extension-action {
+  background: light-dark(#000, #fff);
+  color: light-dark(#fff, #000);
+}
+.extension-action span {
+  padding-left: 11px;
+  border-left: 1px solid light-dark(#071a3840, #ffffff4d);
+  font-weight: 460;
+}
+
+/* A chip is flat discs stacked in 3D, with a face at each end. */
+.chip,
+.chip > * {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+}
+.chip {
+  --gap: calc(var(--size) / 110);
+  transform-style: preserve-3d;
+}
+.chip i {
+  background: repeating-conic-gradient(
+    from -10deg,
+    #fff 0 20deg,
+    var(--chip) 20deg 22deg,
+    var(--chip-deep) 22deg 58deg,
+    var(--chip) 58deg 60deg
+  );
+  transform: translateZ(calc((var(--layer) - var(--middle)) * var(--gap)));
+}
+.chip b {
+  display: grid;
+  place-items: center;
+  background:
+    linear-gradient(130deg, #ffffff73, transparent 38%, transparent 62%, #00000038),
+    repeating-conic-gradient(from -10deg, #fff 0 20deg, var(--chip) 20deg 60deg);
+  backface-visibility: hidden;
+  transform: translateZ(calc((var(--middle) + 0.2) * var(--gap)));
+}
+.chip b:last-child {
+  transform: rotateX(180deg) translateZ(calc((var(--middle) + 0.2) * var(--gap)));
+}
+.chip b span {
+  display: grid;
+  place-items: center;
+  width: 74%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: linear-gradient(145deg, var(--chip), var(--chip-deep));
+  box-shadow:
+    inset 0 0 0 calc(var(--size) / 90) #ffffffe6,
+    inset 0 calc(var(--size) / 24) calc(var(--size) / 10) #ffffff40,
+    0 0 calc(var(--size) / 26) #00000059;
+  color: white;
+}
+.chip svg {
+  width: 52%;
+  height: 52%;
+}
+.chip path {
+  vector-effect: none;
+}
+.loose-chips .chip path {
+  stroke: white;
+  stroke-width: 9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.freely-toss {
+  position: relative;
+  display: grid;
+  justify-items: center;
+}
+.toss {
+  --size: clamp(210px, 23vw, 312px);
+  --middle: 8;
+  position: relative;
+  display: block;
+  width: var(--size);
+  height: var(--size);
+  margin: 26px 0 62px;
+  border-radius: 50%;
+  perspective: 1100px;
+  cursor: pointer;
+}
+.toss-jump {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+}
+.toss .chip {
+  transform: rotateY(-24deg) rotateX(calc(14deg + var(--half-turns) * 180deg)) rotateZ(-8deg);
+}
+.toss-shadow {
+  position: absolute;
+  left: 14%;
+  right: 14%;
+  bottom: -46px;
+  height: 26px;
+  border-radius: 50%;
+  background: #04133580;
+  filter: blur(14px);
+}
+.loose-chips {
+  position: absolute;
+  inset: 0;
+  perspective: 1000px;
+  pointer-events: none;
+}
+.loose-chips .chip {
+  --middle: 3;
+  width: var(--size);
+  height: var(--size);
+  inset: auto;
+  transform: var(--pose);
+}
+.loose-chips .chip:nth-child(1) {
+  --size: 92px;
+  --chip: #ff8a3d;
+  --chip-deep: #c44a08;
+  --pose: rotateY(48deg) rotateX(24deg) rotateZ(20deg);
+  left: -2%;
+  top: 2%;
+}
+.loose-chips .chip:nth-child(2) {
+  --size: 70px;
+  --chip: #9a62ee;
+  --chip-deep: #5a24b4;
+  --pose: rotateY(-42deg) rotateX(-30deg) rotateZ(-14deg);
+  right: 0;
+  top: 10%;
+}
+.loose-chips .chip:nth-child(3) {
+  --size: 58px;
+  --chip: #18b7a6;
+  --chip-deep: #077468;
+  --pose: rotateX(62deg) rotateY(16deg);
+  left: 2%;
+  top: 52%;
+}
+.loose-chips .chip:nth-child(4) {
+  --size: 104px;
+  --chip: #2c2c30;
+  --chip-deep: #09090b;
+  --pose: rotateY(38deg) rotateX(-46deg) rotateZ(30deg);
+  right: -7%;
+  top: 46%;
+}
+.freely-model {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  width: min(380px, 100%);
+  padding: 14px 22px 18px;
+  border-radius: 28px;
+  background: light-dark(#ffffffe0, #0d1531e0);
+  text-align: center;
+  box-shadow: 0 30px 60px -30px #04133599;
+}
+.freely-model .segments {
+  width: 100%;
+}
+.freely-model .segments button {
+  flex: 1;
+  min-height: 44px;
+  font-size: 16px;
+}
+.freely-model p {
+  min-height: 4.3em;
+  margin-top: 16px;
+  font-size: 16px;
+  line-height: 1.42;
+}
+.freely-model strong {
+  display: block;
+  font-size: 20px;
+  letter-spacing: -0.03em;
+}
+.freely-model small {
+  margin-top: 6px;
+  color: var(--muted);
+  font-size: 13px;
+}
+@media (max-width: 860px) {
+  .freely-section {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 44px 20px 24px;
+    border-radius: 34px;
+    text-align: center;
+  }
+  .freely-copy > p:not(.extension-action) {
+    margin-inline: auto;
+  }
+  .loose-chips .chip:nth-child(4) {
+    right: -2%;
+  }
+  .extension-action {
+    gap: 8px;
+    padding: 0 15px;
+    font-size: 14px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .toss .chip {
+    transition: transform 1.05s cubic-bezier(0.22, 0.7, 0.25, 1);
+  }
+  .toss-jump[data-jump='odd'] {
+    animation: toss-odd 1.05s;
+  }
+  .toss-jump[data-jump='even'] {
+    animation: toss-even 1.05s;
+  }
+  .loose-chips .chip {
+    animation: chip-float 9s ease-in-out infinite alternate;
+  }
+  .loose-chips .chip:nth-child(even) {
+    animation-duration: 12s;
+    animation-delay: -5s;
+  }
+  .freely-model p {
+    transition: opacity 0.3s;
+  }
+  @media (hover: hover) {
+    .toss:hover .chip {
+      transform: rotateY(-8deg) rotateX(calc(4deg + var(--half-turns) * 180deg)) rotateZ(-3deg);
+    }
+  }
+  @keyframes chip-float {
+    from {
+      transform: translateY(14px) var(--pose);
+    }
+    to {
+      transform: translateY(-18px) var(--pose) rotateZ(50deg) rotateY(22deg);
+    }
+  }
+  @keyframes toss-odd {
+    40% {
+      translate: 0 -34%;
+      animation-timing-function: cubic-bezier(0.5, 0, 0.8, 0.5);
+    }
+    80% {
+      translate: 0 0;
+    }
+    90% {
+      translate: 0 -4%;
+    }
+  }
+  @keyframes toss-even {
+    40% {
+      translate: 0 -34%;
+      animation-timing-function: cubic-bezier(0.5, 0, 0.8, 0.5);
+    }
+    80% {
+      translate: 0 0;
+    }
+    90% {
+      translate: 0 -4%;
+    }
+  }
+}

@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { Link, Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import {
   AccountLayout,
   AuthPage,
@@ -20,12 +20,14 @@ import { AccountFrame } from './account-frame';
 import { SessionProvider } from './session';
 import { CookieNotice } from './cookie-notice';
 import { BlogPage, posts, PostPage } from './blog';
+import { NotFound } from './not-found';
 import { PolicyPage } from './policies';
 import { policies } from './policy-text';
 import { WaitlistSettings } from './waitlist-settings';
 import { WaitlistPage, WaitlistSplash } from './waitlist';
 import { WaitlistDeskPage } from './waitlist-desk';
 import { waitlistConfigured } from './waitlist-api';
+import { WaitlistFrame } from './waitlist-frame';
 import { useWaitlist, WaitlistProvider } from './waitlist-state';
 
 const sitePages = [
@@ -37,7 +39,7 @@ const sitePages = [
   {
     path: '/product',
     title: 'Product — Runly',
-    description: 'Explore Fieldwork, a landscape series made in Runly.',
+    description: 'See how a chat, a preview and three editors share one project in Runly.',
   },
   {
     path: '/software',
@@ -125,20 +127,9 @@ export const privatePaths = [
   '/waitlist/admin',
 ];
 
-function MissingPage() {
-  return (
-    <section className="page-shell public-content section">
-      <h1>Page not found</h1>
-      <p>This page may have moved.</p>
-      <Link className="btn btn-primary" to="/">
-        Back to Runly
-      </Link>
-    </section>
-  );
-}
-
 function LocationEffects() {
-  const { pathname, hash } = useLocation();
+  const { pathname, hash, state } = useLocation();
+  const stay = (state as { stay?: boolean } | null)?.stay === true;
   useEffect(() => {
     document.title =
       publicPages.find((page) => page.path === pathname)?.title ??
@@ -154,11 +145,14 @@ function LocationEffects() {
                 ? 'Create account — Runly'
                 : pathname.startsWith('/account')
                   ? 'Your account — Runly'
-                  : 'Runly');
+                  : privatePaths.includes(pathname)
+                    ? 'Runly'
+                    : 'Page not found — Runly');
     const target = hash && document.getElementById(hash.slice(1));
     if (target) target.scrollIntoView();
-    else window.scrollTo(0, 0);
-  }, [pathname, hash]);
+    // Pages that swap in place keep the reader where they are.
+    else if (!stay) window.scrollTo(0, 0);
+  }, [pathname, hash, stay]);
   return null;
 }
 
@@ -179,7 +173,7 @@ function Site() {
           {docs.map((doc) => (
             <Route key={doc.slug} path={'docs/' + doc.slug} element={<DocPage doc={doc} />} />
           ))}
-          <Route path="*" element={<MissingPage />} />
+          <Route path="*" element={<NotFound />} />
         </Route>
         <Route element={<AccountFrame />}>
           <Route path="login" element={<AuthPage key="login" />} />
@@ -192,7 +186,7 @@ function Site() {
           <Route path="devices" element={<DevicesPage />} />
           <Route path="settings" element={<SettingsPage />} />
           <Route path="admin" element={<AdministrationPage />} />
-          <Route path="*" element={<MissingPage />} />
+          <Route path="*" element={<NotFound />} />
         </Route>
         <Route path="/enter" element={<Navigate to="/" replace />} />
         <Route path="/waitlist" element={<Navigate to="/" replace />} />
@@ -208,8 +202,25 @@ function Site() {
 /** Policies, the blog and the waitlist's own settings are open to everyone. The rest of the site waits for the waitlist to say yes. */
 function Doors() {
   const { status } = useWaitlist();
-  const { search } = useLocation();
-  const closed = <Route path="*" element={<Navigate to={'/' + search} replace />} />;
+  const { pathname, search } = useLocation();
+  // A real page waits behind the line. An address that never existed says so.
+  const exists =
+    publicPages.some((page) => page.path === pathname) ||
+    privatePaths.some((path) => pathname === path || pathname.startsWith(path + '/'));
+  const closed = (
+    <Route
+      path="*"
+      element={
+        exists ? (
+          <Navigate to={'/' + search} replace />
+        ) : (
+          <WaitlistFrame>
+            <NotFound />
+          </WaitlistFrame>
+        )
+      }
+    />
+  );
   return (
     <Routes>
       {policies.map((policy) => (

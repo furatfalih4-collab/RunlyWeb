@@ -27,7 +27,8 @@ export function WaitlistFrame({
   intro,
   children,
 }: {
-  title: string;
+  /** Left out by pages that bring their own. */
+  title?: string;
   intro?: ReactNode;
   children: ReactNode;
 }) {
@@ -36,10 +37,12 @@ export function WaitlistFrame({
       <Sky />
       <WaitlistBar />
       <main className="page-shell" id="main-content">
-        <header>
-          <h1>{title}</h1>
-          {intro && <p>{intro}</p>}
-        </header>
+        {title && (
+          <header>
+            <h1>{title}</h1>
+            {intro && <p>{intro}</p>}
+          </header>
+        )}
         {children}
       </main>
       <WaitlistFoot />

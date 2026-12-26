@@ -123,8 +123,6 @@
 .sign-sheet .auth-switch a:hover {
   text-decoration: underline;
 }
-@media (prefers-reduced-motion: no-preference) {
-}
 @media (max-width: 840px) {
   .sign-scene {
     grid-template-columns: 1fr;

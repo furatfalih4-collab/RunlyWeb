@@ -16,7 +16,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { Shot } from './shots';
+import { AppShot } from './shots';
 import { StudioDemo } from './studio-demo';
 import { Words } from './ui';
 
@@ -33,7 +33,7 @@ const editors: Array<{
     name: 'Runtime',
     kind: 'Code',
     line: 'A code editor for the parts you want to write yourself.',
-    alt: 'Runly Runtime showing the Fieldwork project files and the HTML for its landscape gallery.',
+    alt: 'Runly Runtime showing the Paper Planes project files and the game’s JavaScript.',
     facts: [
       [FileCode2, 'Every file', 'Browse the project and edit any file by hand.'],
       [GitCompare, 'Compare changes', 'Review what the AI changed before you keep it.'],
@@ -45,7 +45,7 @@ const editors: Array<{
     name: 'Afterburn',
     kind: 'Video',
     line: 'A video editor with a real timeline.',
-    alt: 'Runly Afterburn with three landscape clips on the timeline and Last Light in the viewer.',
+    alt: 'Runly Afterburn with four roller coaster clips on the timeline and color controls.',
     facts: [
       [Scissors, 'Trim', 'Set where each shot starts and ends.'],
       [Music2, 'Sync', 'Line up cuts with background audio.'],
@@ -57,7 +57,7 @@ const editors: Array<{
     name: 'Prism',
     kind: 'Image',
     line: 'An image editor for the final look.',
-    alt: 'Runly Prism showing Stillwater, a mountain illustration, with layer and blend controls.',
+    alt: 'Runly Prism showing the Paper Planes cover with adjustments, layers and blend modes.',
     facts: [
       [Layers, 'Layers', 'Stack pictures with twelve blend modes.'],
       [Crop, 'Crop', 'Frame the picture and turn it 90 degrees.'],
@@ -104,7 +104,13 @@ export function Software() {
             </header>
             <div className="suite-stage" data-reveal>
               <div className="suite-window">
-                <Shot name={id + '-window'} alt={alt} sizes="(max-width: 920px) 94vw, 980px" />
+                <AppShot
+                  name={
+                    { runtime: 'runtime', afterburn: 'afterburn-color', prism: 'prism-adjust' }[id]!
+                  }
+                  alt={alt}
+                  sizes="(max-width: 920px) 94vw, 980px"
+                />
               </div>
             </div>
             <ul className="facts">
@@ -123,6 +129,13 @@ export function Software() {
         <h2 id="widgets-heading" data-reveal>
           Make it <em>work your way.</em>
         </h2>
+        <figure className="skills-window" data-reveal>
+          <AppShot
+            name="skills"
+            sizes="(max-width: 920px) 94vw, 1100px"
+            alt="The Skills library in Runly, with ready-made instructions for code, images, video and writing."
+          />
+        </figure>
         <div className="widget-grid">
           {widgets.map(({ name, icon: Icon, copy }) => (
             <article key={name} className="widget" data-reveal data-tilt>

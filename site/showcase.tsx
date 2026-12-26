@@ -1,19 +1,10 @@
 import { useRef, useState } from 'react';
-import {
-  ArrowRight,
-  Download,
-  ArrowUpRight,
-  CodeXml,
-  MessageCircle,
-  Puzzle,
-  X,
-} from 'lucide-react';
+import { ArrowRight, ArrowUpRight, Download } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { ActionLink, Words } from './ui';
 import { StudioPreview } from './studio-preview';
-import { safeExternalUrl } from './api';
 import { useGlide } from './motion';
-import { Shot } from './shots';
+import { AppShot, Shot } from './shots';
 
 const editors = [
   {
@@ -21,21 +12,21 @@ const editors = [
     name: 'Runtime',
     action: 'Code.',
     description: 'Edit files and review code changes.',
-    alt: 'Runly Runtime showing the Fieldwork project files and the HTML for its landscape gallery.',
+    alt: 'Runly Runtime showing the Paper Planes project files and the game’s JavaScript.',
   },
   {
     id: 'afterburn',
     name: 'Afterburn',
     action: 'Video.',
     description: 'Trim clips and sync cuts to audio.',
-    alt: 'Runly Afterburn with three landscape clips on the timeline and Last Light in the viewer.',
+    alt: 'Runly Afterburn with four roller coaster clips on the timeline and a neon tunnel in the viewer.',
   },
   {
     id: 'prism',
     name: 'Prism',
     action: 'Image.',
     description: 'Crop, blend layers and adjust color.',
-    alt: 'Runly Prism showing Stillwater, a mountain illustration, with layer and blend controls.',
+    alt: 'Runly Prism showing the Paper Planes cover with eight layers and blend modes.',
   },
 ] as const;
 
@@ -57,11 +48,11 @@ export function Hero() {
         </div>
       </div>
       <figure className="preview-frame" id="workspace">
-        <Shot
-          name="runtime-chat-window"
+        <AppShot
+          name="chat-image"
           className="workspace-art"
           sizes="(max-width: 920px) 94vw, 1216px"
-          alt="A Runly chat beside a live preview of the Fieldwork portfolio."
+          alt="A Runly chat about a game cover, with the finished picture beside it."
           eager
         />
         <figcaption>
@@ -195,97 +186,6 @@ export function Editors() {
           ))}
         </div>
       </div>
-    </section>
-  );
-}
-
-function extensionUrl() {
-  const url = import.meta.env.VITE_FREELY_EXTENSION_URL;
-  if (!url) return null;
-  try {
-    return safeExternalUrl(url);
-  } catch {
-    return null;
-  }
-}
-export function Freely() {
-  const url = extensionUrl();
-  const models = useRef<HTMLDialogElement>(null);
-  return (
-    <section
-      className="freely-section page-shell"
-      data-reveal
-      id="freely"
-      aria-labelledby="freely-heading"
-    >
-      <div className="feature-copy" data-reveal>
-        <h2 id="freely-heading">
-          Free AI with <em>Freely.</em>
-        </h2>
-        <p>Earn Chips with the browser extension. Spend them on basic models.</p>
-        <div className="freely-actions">
-          <button
-            type="button"
-            className="release-button"
-            aria-haspopup="dialog"
-            onClick={() => models.current?.showModal()}
-          >
-            View Freely Basic Models
-          </button>
-          {url ? (
-            <a
-              className="release-button secondary extension-action"
-              href={url}
-              rel="noopener noreferrer"
-            >
-              <Puzzle size={18} />
-              Download browser extension
-            </a>
-          ) : (
-            <button
-              className="release-button extension-action"
-              disabled
-              aria-label="Download browser extension, coming soon"
-            >
-              <Puzzle size={18} />
-              Browser extension <span>Coming soon</span>
-            </button>
-          )}
-        </div>
-      </div>
-      <dialog
-        ref={models}
-        className="basic-models"
-        aria-labelledby="basic-title"
-        onClick={(event) => {
-          if (event.target === event.currentTarget) models.current?.close();
-        }}
-      >
-        <div>
-          <button
-            type="button"
-            className="icon-btn"
-            aria-label="Close model preview"
-            onClick={() => models.current?.close()}
-          >
-            <X size={18} />
-          </button>
-          <h3 id="basic-title">Freely Basic Models</h3>
-          <dl>
-            <dt>
-              <MessageCircle size={20} aria-hidden />
-              Freely Chat
-            </dt>
-            <dd>Draft a message, summarize notes or explore an idea.</dd>
-            <dt>
-              <CodeXml size={20} aria-hidden />
-              Freely Code
-            </dt>
-            <dd>Explain a snippet, find a bug or write a test.</dd>
-          </dl>
-          <p>Model availability may change before launch.</p>
-        </div>
-      </dialog>
     </section>
   );
 }

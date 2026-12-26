@@ -1,6 +1,6 @@
 import { Bot, Blocks, Check, CloudOff, Download, Folder, WandSparkles } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { Shot } from './shots';
+import { AppShot } from './shots';
 import { ActionLink } from './ui';
 
 const statement =
@@ -33,20 +33,20 @@ const steps = [
   {
     title: 'Describe it.',
     text: 'Start with a prompt, a reference or a project you already have. Pick the model and how much effort it should spend.',
-    image: 'composer',
-    alt: 'A new conversation in the Runly composer.',
+    image: 'home',
+    alt: 'A new chat in Runly, with shortcuts for code, images and video.',
   },
   {
     title: 'Watch it take shape.',
-    text: 'The live preview sits beside the conversation and changes as the work does. Switch to a phone size to check the small screen.',
-    image: 'runtime-chat-window',
-    alt: 'A conversation beside the live Fieldwork portfolio.',
+    text: 'The preview sits beside the conversation, so you can talk about what you see. Play a film, look at a picture or run a page.',
+    image: 'chat-video',
+    alt: 'A conversation about a trailer beside the film itself.',
   },
   {
     title: 'Finish it yourself.',
     text: 'Open the same project in an editor. Change the code, trim the clip or correct the color, and keep every last decision yours.',
-    image: 'afterburn-window',
-    alt: 'The Fieldwork film on the Afterburn timeline.',
+    image: 'afterburn-color',
+    alt: 'The same film on the Afterburn timeline, with color controls.',
   },
 ];
 
@@ -76,14 +76,14 @@ export function Workflow() {
             <li key={step.title} data-active={i === active}>
               <h3>{step.title}</h3>
               <p>{step.text}</p>
-              <Shot name={step.image} alt={step.alt} />
+              <AppShot name={step.image} alt={step.alt} />
             </li>
           ))}
         </ol>
         <div className="workflow-stage cloud-floor" aria-hidden>
           {steps.map((step, i) => (
             <div key={step.image} data-place={i === active ? 'now' : i < active ? 'past' : 'next'}>
-              <Shot name={step.image} />
+              <AppShot name={step.image} />
             </div>
           ))}
         </div>
@@ -106,9 +106,9 @@ export function Toolkit() {
           </div>
           <div className="project-tree" aria-hidden>
             <strong>
-              <Folder size={19} /> Fieldwork
+              <Folder size={19} /> Paper Planes
             </strong>
-            {['Cover artwork', 'Cut the trailer', 'Landscape portfolio'].map((name, i) => (
+            {['Cover picture', 'Launch trailer', 'Build the game'].map((name, i) => (
               <span key={name}>
                 <img
                   src={'/studios/' + ['prism', 'afterburn', 'runtime'][i] + '-small.webp'}

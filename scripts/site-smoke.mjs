@@ -141,7 +141,7 @@ try {
     });
     await sky.route('**/assets/*.js', (route) => route.abort());
     await sky.goto(origin);
-    for (const item of ['.workspace-art', '.deck', '.hero-actions', '#freely h2']) {
+    for (const item of ['.workspace-art:visible', '.deck', '.hero-actions', '#freely h2']) {
       const rect = await sky.locator(item).boundingBox();
       assert(rect && rect.x >= -1 && rect.width > 0 && rect.x + rect.width <= width + 1);
     }
@@ -306,7 +306,7 @@ try {
   await page.goto(origin);
   await page.getByRole('heading', { name: 'A studio for every idea.' }).waitFor();
   const hero = page.locator('.hero');
-  assert.equal(await hero.locator('#workspace img').count(), 1);
+  assert.equal(await hero.locator('#workspace img:visible').count(), 1);
   assert.equal(await hero.getByRole('slider').count(), 0);
   assert.equal(await hero.locator('video[autoplay], .build-landscape').count(), 0);
   assert.equal(
@@ -317,7 +317,7 @@ try {
     await hero.getByRole('link', { name: 'View announcement' }).getAttribute('href'),
     '/announcement',
   );
-  const workspace = hero.locator('.workspace-art');
+  const workspace = hero.locator('.workspace-art:visible');
   await workspace.evaluate((image) => image.decode());
   assert.equal(await workspace.evaluate((image) => image.naturalWidth > 0), true);
   assert.equal(await hero.locator('video, .tour-play').count(), 0);
@@ -349,25 +349,24 @@ try {
   await page.getByRole('heading', { name: 'The best, all in one place.' }).waitFor();
   await page.getByText(/Claude and ChatGPT/).waitFor();
   await page.getByRole('tab', { name: 'Runtime' }).press('ArrowRight');
-  const activeStudio = page.locator('.studio-preview[data-active="true"] img');
-  assert.equal(await activeStudio.getAttribute('src'), '/studios/afterburn-window.webp');
+  const activeStudio = page.locator('.studio-preview[data-active="true"] img:visible');
+  assert.equal(await activeStudio.getAttribute('src'), '/studios/app-afterburn-dark.webp');
   await activeStudio.evaluate((image) => image.decode());
   await page.getByRole('tab', { name: 'Prism' }).click();
   await page.getByRole('img', { name: /^Runly Prism/ }).waitFor();
   await page.getByRole('heading', { name: 'All In One Professional Studio' }).waitFor();
-  const basicModels = page.getByRole('button', { name: 'View Freely Basic Models' });
-  await basicModels.click();
-  const basicPreview = page.getByRole('dialog', { name: 'Freely Basic Models' });
-  await basicPreview.getByText('Freely Chat').waitFor();
-  await basicPreview.getByText('Freely Code').waitFor();
-  await page.keyboard.press('Escape');
-  await basicPreview.waitFor({ state: 'hidden' });
-  assert(await basicModels.evaluate((button) => document.activeElement === button));
-  const extension = page.locator('#freely .extension-action');
+  // Freely: the coin and the switch below it show the same basic model.
+  const freely = page.locator('#freely');
+  await freely.getByRole('button', { name: 'Flip the Chip to Freely Code' }).click();
+  await freely.getByText('Explain a snippet').waitFor();
+  const chatModel = freely.getByRole('button', { name: 'Freely Chat', exact: true });
+  assert.equal(await chatModel.getAttribute('aria-pressed'), 'false');
+  await chatModel.click();
+  await freely.getByText('Draft a message').waitFor();
+  const extension = freely.locator('.extension-action');
   if (await extension.getAttribute('href'))
     assert.match(await extension.getAttribute('href'), /^https:/);
-  else
-    assert((await extension.isDisabled()) && (await extension.innerText()).includes('Coming soon'));
+  else assert((await extension.innerText()).includes('Coming soon'));
   await page.getByRole('link', { name: 'View announcement' }).click();
   await page.getByRole('heading', { name: 'Introducing Runly for Windows' }).waitFor();
   await page.getByRole('link', { name: 'Compare plans' }).click();
@@ -448,7 +447,7 @@ try {
     () => document.querySelectorAll('.highlight')[2].dataset.active === 'true',
   );
   assert.equal(await page.getByRole('button', { name: 'Play highlights' }).count(), 1);
-  const part = page.getByRole('button', { name: 'Live preview' });
+  const part = page.getByRole('button', { name: 'Preview', exact: true });
   // Opening one part closes another by the same amount, so the panel never changes size.
   const heights = await part.evaluate(async (button) => {
     const stage = button.closest('.look-stage');
@@ -462,7 +461,7 @@ try {
   });
   assert(Math.max(...heights) - Math.min(...heights) <= 2, 'closer look changed size');
   assert.equal(await part.getAttribute('aria-expanded'), 'true');
-  await page.getByText('The real page, running beside the chat.').waitFor();
+  await page.getByText('The work itself, beside the chat.').waitFor();
 
   // The night theme applies at once, survives a reload and can be turned off.
   const night = page.getByRole('button', { name: 'Night theme' });

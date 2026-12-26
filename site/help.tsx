@@ -2,7 +2,6 @@ import {
   ArrowRight,
   ArrowUpRight,
   BookOpen,
-  CircleHelp,
   Clapperboard,
   KeyRound,
   Laptop2,
@@ -19,7 +18,7 @@ import {
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { docGroups, searchDocs } from './docs-content';
-import { DocResults } from './docs';
+import { DocResults, NothingFound } from './docs';
 import { operator } from './legal';
 import { SocialCards } from './socials';
 import { Words } from './ui';
@@ -223,16 +222,7 @@ export function Support() {
           </nav>
         )}
         {term && <DocResults query={term} />}
-        {term && !count && !guides && (
-          <div className="empty-state">
-            <CircleHelp />
-            <h2>Nothing found</h2>
-            <p>Try “billing”, “devices” or “editor”.</p>
-            <button className="text-button" onClick={() => setQuery('')}>
-              Show all topics
-            </button>
-          </div>
-        )}
+        {term && !count && !guides && <NothingFound query={query} onTry={setQuery} />}
         {results.map(({ icon: Icon, title, questions, link, action }) => (
           <section
             className="faq"

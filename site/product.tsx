@@ -2,42 +2,44 @@ import { useCallback, useEffect, useRef, useState, type CSSProperties } from 're
 import { ArrowRight, Pause, Play, Plus, RotateCcw } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { ModelPreview } from './showcase';
-import { Detail, DeviceViews, Shot } from './shots';
+import { AppShot, Detail, Shot } from './shots';
 import { Words } from './ui';
 
 const highlights = [
   {
     art: 'runtime',
     title: 'Say what you want.',
-    text: 'Every project starts with one question.',
-    shot: 'projects',
-    alt: 'A new conversation in the Fieldwork project, asking what you want to create.',
+    text: 'Runly explains each change in plain words.',
+    shot: 'chat-code',
+    alt: 'A chat about a paper plane game, with a short piece of code in the answer.',
   },
   {
     art: 'afterburn',
     title: 'Cut the film.',
-    text: 'Three clips on one Afterburn timeline.',
-    shot: 'afterburn-window',
-    alt: 'Three landscape clips on the Afterburn timeline.',
+    text: 'Clips, titles and music on one timeline.',
+    shot: 'afterburn-color',
+    alt: 'Four roller coaster clips on the Afterburn timeline, with color controls beside them.',
   },
   {
     art: 'prism',
     title: 'Finish the cover.',
     text: 'Layers, blend modes and color in Prism.',
-    shot: 'prism-window',
-    alt: 'Stillwater open in Prism with layer and blend controls.',
+    shot: 'prism-adjust',
+    alt: 'The Paper Planes cover open in Prism, with adjustments and eight layers.',
   },
   {
     art: 'runtime',
     title: 'Open the code.',
     text: 'Every file is yours to edit in Runtime.',
-    shot: 'runtime-window',
-    alt: 'The gallery’s HTML open in Runtime.',
+    shot: 'runtime',
+    alt: 'The game’s JavaScript open in Runtime.',
   },
   {
-    art: 'afterburn',
-    title: 'Check every size.',
-    text: 'Desktop and phone, before you share it.',
+    art: 'prism',
+    title: 'Set the mood.',
+    text: 'Light or dark, under a sky that moves.',
+    shot: 'settings',
+    alt: 'Appearance settings with the light and dark themes and a living sky.',
   },
 ];
 const pace = 5200;
@@ -131,11 +133,7 @@ function Highlights() {
               {title} <span>{text}</span>
             </h3>
             <div className="highlight-window">
-              {shot ? (
-                <Shot name={shot} alt={alt} sizes="(max-width: 920px) 94vw, 980px" />
-              ) : (
-                <DeviceViews />
-              )}
+              <AppShot name={shot} alt={alt} sizes="(max-width: 920px) 94vw, 980px" />
             </div>
           </article>
         ))}
@@ -187,32 +185,32 @@ const parts = [
   {
     name: 'Conversation',
     text: 'Say what you want in plain words. Each answer explains what changed.',
-    at: [292, 54, 602, 386],
+    at: [296, 56, 670, 262],
   },
   {
     name: 'Composer',
     text: 'Type, talk or attach a file. Choose the model for each message.',
-    at: [294, 826, 598, 140],
+    at: [292, 866, 672, 108],
   },
   {
-    name: 'Live preview',
-    text: 'The real page, running beside the chat. It updates as the work does.',
-    at: [940, 58, 628, 916],
+    name: 'Preview',
+    text: 'The work itself, beside the chat. Here it is a film you can play.',
+    at: [1014, 54, 556, 920],
   },
   {
-    name: 'Screen sizes',
-    text: 'Switch between fit, phone and desktop without leaving the window.',
-    at: [1084, 62, 324, 50],
+    name: 'Playback',
+    text: 'Play the cut or drag to any moment without leaving the conversation.',
+    at: [1018, 914, 550, 56],
   },
   {
     name: 'Projects',
-    text: 'The site, the trailer and the cover art stay together in one folder.',
-    at: [10, 400, 246, 262],
+    text: 'Chats and files for one idea stay together in one folder.',
+    at: [8, 274, 246, 240],
   },
   {
     name: 'Editor',
     text: 'One button opens the same project in Runtime, Afterburn or Prism.',
-    at: [1278, 1, 102, 40],
+    at: [1434, 2, 100, 38],
   },
 ];
 
@@ -254,13 +252,13 @@ function CloserLook() {
           </ul>
           {/* A dimmed picture with a bright copy on top; only the opening in the copy moves. */}
           <div className="look-window" style={light}>
-            <Shot
-              name="runtime-chat-window"
+            <AppShot
+              name="chat-video"
               sizes={sizes}
               alt={'The Runly window with ' + parts[active].name.toLowerCase() + ' highlighted.'}
             />
             <span className="look-ring" aria-hidden />
-            <Shot name="runtime-chat-window" sizes={sizes} className="look-lit" />
+            <AppShot name="chat-video" sizes={sizes} className="look-lit" />
           </div>
         </div>
       </div>
@@ -272,26 +270,26 @@ const works = [
   {
     id: 'runtime',
     editor: 'Runtime',
-    title: 'The site',
-    text: 'It began as one prompt. The page is plain HTML you can open, change and keep.',
-    at: [332, 60, 440, 420] as [number, number, number, number],
-    alt: 'The gallery’s HTML in Runtime.',
+    title: 'The game',
+    text: 'Paper Planes in plain JavaScript. Every file is there to open, change and keep.',
+    at: [368, 78, 440, 420] as [number, number, number, number],
+    alt: 'The game’s code in Runtime.',
   },
   {
     id: 'afterburn',
     editor: 'Afterburn',
     title: 'The film',
-    text: 'Last Light, City and Stillwater, six seconds each, cut on one timeline.',
-    at: [430, 206, 620, 592] as [number, number, number, number],
-    alt: 'Last Light in the Afterburn viewer.',
+    text: 'Night Ride, a roller coaster trailer. Four clips and a song on one timeline.',
+    at: [500, 96, 560, 536] as [number, number, number, number],
+    alt: 'A neon tunnel in the Afterburn viewer.',
   },
   {
     id: 'prism',
     editor: 'Prism',
     title: 'The cover',
-    text: 'Stillwater, opened as a layer with twelve blend modes and color controls.',
-    at: [69, 120, 292, 279] as [number, number, number, number],
-    alt: 'Prism’s layer panel.',
+    text: 'Eight layers, twelve blend modes and one very large paper plane.',
+    at: [690, 112, 580, 556] as [number, number, number, number],
+    alt: 'The cover’s plane and sun in Prism.',
   },
 ];
 
@@ -313,21 +311,21 @@ export function Product() {
         </div>
       </header>
       <div className="product-window page-shell" data-reveal>
-        <Shot
-          name="runtime-chat-window"
+        <AppShot
+          name="home"
           eager
           sizes="(max-width: 920px) 94vw, 1180px"
-          alt="Runly with the Fieldwork site beside the chat."
+          alt="A new chat in Runly, ready to start with code, an image or a video."
         />
       </div>
       <Highlights />
       <CloserLook />
       <section className="works page-shell" aria-labelledby="works-heading">
         <h2 id="works-heading" data-reveal>
-          One idea. <em>Three finished pieces.</em>
+          Three editors. <em>Three finished pieces.</em>
         </h2>
         <p className="section-lead" data-reveal>
-          Fieldwork is a sample project about the Japanese Alps. Everything in it was made in Runly.
+          Open the sample projects up close.
         </p>
         <div className="works-grid">
           {works.map(({ id, editor, title, text, at, alt }) => (
@@ -344,7 +342,7 @@ export function Product() {
               </span>
               <h3>{title}</h3>
               <p>{text}</p>
-              <Detail name={id + '-window'} at={at} alt={alt} />
+              <Detail name={id} at={at} alt={alt} />
             </article>
           ))}
         </div>

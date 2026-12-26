@@ -24,7 +24,11 @@ test('every link, picture and heading in the docs works', () => {
     for (const [, path] of text.matchAll(/\]\(([^)#]+)[^)]*\)/g))
       assert(pages.includes(path), `${doc.slug} links to ${path}`);
     for (const [, shot] of text.matchAll(/"shot":"([^"]+)"/g))
-      assert(existsSync(new URL(`../public/studios/${shot}.webp`, import.meta.url)), shot);
+      for (const size of ['', '-small'])
+        assert(
+          existsSync(new URL(`../public/studios/app-${shot}-dark${size}.webp`, import.meta.url)),
+          shot,
+        );
   }
 });
 test('search finds a section by its words, in any order', () => {

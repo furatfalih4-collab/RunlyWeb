@@ -112,94 +112,6 @@
   height: auto;
 }
 
-/* Device views */
-.device-views {
-  position: relative;
-  width: 100%;
-  height: 100%;
-  text-align: left;
-}
-.device-desktop,
-.device-phone {
-  position: absolute;
-  overflow: hidden;
-  container-type: size;
-  background: #0b1424;
-}
-.device-desktop {
-  inset: 3% 9% 9% 3%;
-  border: clamp(5px, 0.8vw, 10px) solid #0b1424;
-  border-radius: clamp(12px, 1.7vw, 24px);
-  box-shadow: 0 50px 90px -36px #00000078;
-}
-.device-phone {
-  right: 2%;
-  bottom: 0;
-  height: 80%;
-  aspect-ratio: 0.48;
-  border: clamp(4px, 0.7vw, 9px) solid #0b1424;
-  border-radius: clamp(18px, 3vw, 42px);
-  box-shadow:
-    0 0 0 1px #ffffff40,
-    0 40px 70px -20px #0000008a;
-}
-.fieldwork {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  padding: 5cqmax;
-  color: #fff6e8;
-  font-size: max(7px, 1.9cqmax);
-  isolation: isolate;
-}
-.fieldwork > img {
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  object-position: 82% 50%;
-}
-.fieldwork::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  background: linear-gradient(#2a10204d, transparent 30%, #24101fb3 78%);
-}
-.fieldwork-bar {
-  display: flex;
-  gap: 1.6em;
-}
-.fieldwork-bar strong {
-  margin-right: auto;
-  font-size: 1.35em;
-}
-.fieldwork-title {
-  display: grid;
-  gap: 0.7em;
-}
-.fieldwork-title strong {
-  font:
-    500 clamp(26px, 13cqmin, 92px) / 0.95 Georgia,
-    'Times New Roman',
-    serif;
-  letter-spacing: -0.045em;
-}
-.fieldwork-foot {
-  display: flex;
-  align-items: center;
-  gap: 1em;
-}
-.fieldwork-foot i {
-  width: 4em;
-  height: 1px;
-  background: currentColor;
-}
-
 /* Pricing */
 
 /* Download */
@@ -527,9 +439,6 @@
     margin-top: 12px;
     min-width: 0;
   }
-  .device-phone {
-    height: 92%;
-  }
 }
 @media (max-width: 840px) {
   .sign-sky :is(.deck-near, .deck-far) {
@@ -611,22 +520,8 @@
   }
 }
 
-/* Phones get a sheet from the bottom instead of a floating dialog. */
-@media (max-width: 600px) {
-  .basic-models {
-    width: 100%;
-    max-width: none;
-    margin: auto 0 0;
-    border: 0;
-    border-radius: 34px 34px 0 0;
-  }
-  .basic-models::before {
-    content: '';
-    display: block;
-    width: 38px;
-    height: 5px;
-    margin: 8px auto -8px;
-    border-radius: 5px;
-    background: var(--quiet);
-  }
+/* App pictures come in both appearances. */
+:root:not([data-theme='dark']) img.in-dark,
+:root[data-theme='dark'] img.in-light {
+  display: none;
 }

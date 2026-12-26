@@ -173,9 +173,7 @@
       translate: 0 7px;
     }
   }
-  .freely-section::before {
-    animation: drift-wide 48s ease-in-out infinite alternate;
-  }
+
   @keyframes drift-wide {
     from {
       transform: translateX(-1.4%);
@@ -242,26 +240,6 @@
   }
   .question[open]::details-content {
     height: auto;
-  }
-
-  /* Dialogs grow from the page and leave the same way. */
-  .basic-models {
-    opacity: 0;
-    scale: 0.95;
-    transition:
-      opacity 0.3s,
-      scale 0.45s var(--ease-smooth-out),
-      overlay 0.3s allow-discrete,
-      display 0.3s allow-discrete;
-  }
-  .basic-models[open] {
-    animation: none;
-    opacity: 1;
-    scale: 1;
-    @starting-style {
-      opacity: 0;
-      scale: 0.92;
-    }
   }
 
   /* One highlight slides between choices instead of blinking from one to the next. */

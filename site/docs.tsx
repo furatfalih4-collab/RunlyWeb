@@ -2,7 +2,7 @@ import { ArrowLeft, ArrowRight, Check, ChevronDown, Copy, Lightbulb, Search } fr
 import { useEffect, useState, type ReactNode } from 'react';
 import { Link, NavLink, useLocation } from 'react-router-dom';
 import { anchorOf, docGroups, docs, searchDocs, type Block, type Doc } from './docs-content';
-import { Shot } from './shots';
+import { AppShot } from './shots';
 import { Words } from './ui';
 
 /** **Bold** and [links](/path), which is all the docs need. */
@@ -55,7 +55,7 @@ function Part({ block }: { block: Block }) {
   if ('shot' in block)
     return (
       <figure>
-        <Shot name={block.shot} alt={block.alt} sizes="(max-width: 920px) 94vw, 720px" />
+        <AppShot name={block.shot} alt={block.alt} sizes="(max-width: 920px) 94vw, 720px" />
       </figure>
     );
   if ('tip' in block)
@@ -79,6 +79,25 @@ function Part({ block }: { block: Block }) {
         </li>
       ))}
     </List>
+  );
+}
+
+/** An empty search still offers somewhere to go. */
+export function NothingFound({ query, onTry }: { query: string; onTry: (query: string) => void }) {
+  return (
+    <div className="nothing-found">
+      <Search size={34} strokeWidth={1.8} aria-hidden />
+      <h2>Nothing for “{query.trim().slice(0, 40)}”</h2>
+      <p>Try fewer or different words. These work well:</p>
+      <div>
+        {['credits', 'preview', 'link', 'layers', 'refund'].map((word) => (
+          <button type="button" key={word} onClick={() => onTry(word)}>
+            {word}
+          </button>
+        ))}
+      </div>
+      <Link to="/support#contact">Or ask us</Link>
+    </div>
   );
 }
 
@@ -177,10 +196,7 @@ export function DocsHome() {
       <div className="page-shell docs-groups">
         {query.trim() ? (
           (searchDocs(query).length && <DocResults query={query} />) || (
-            <p className="doc-none" role="status">
-              Nothing found. Try fewer words, or ask in the{' '}
-              <Link to="/support#contact">Help center</Link>.
-            </p>
+            <NothingFound query={query} onTry={setQuery} />
           )
         ) : (
           <>
@@ -192,7 +208,7 @@ export function DocsHome() {
                   Start <ArrowRight size={18} aria-hidden />
                 </span>
               </div>
-              <Shot name="projects" sizes="(max-width: 920px) 94vw, 640px" />
+              <AppShot name="chat-image" night sizes="(max-width: 920px) 94vw, 640px" />
             </Link>
             {docGroups.map((group) => (
               <section key={group.title} data-reveal>

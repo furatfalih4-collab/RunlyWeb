@@ -820,9 +820,68 @@ body:has([data-riding='true']) .cookie-notice {
   font-size: 15px;
   font-weight: 560;
 }
-.policy-tabs a[aria-current='page'] {
+.policy-tabs {
+  position: relative;
+  isolation: isolate;
+}
+.policy-tabs .glide {
   background: var(--button);
+  box-shadow: none;
+}
+.policy-tabs a[aria-current='page'] {
   color: var(--on-button);
+}
+/* Before the page wakes up there is no sliding pill yet. */
+.policy-tabs:not([data-glide]) a[aria-current='page'] {
+  background: var(--button);
+}
+/* Named only while turning, so changing the theme still moves the page as one. */
+[data-turn] .policy-page main > header {
+  view-transition-name: policy-title;
+}
+[data-turn] .policy-layout {
+  view-transition-name: policy-text;
+}
+/* The sky, the tabs and their sliding highlight stay live while the text changes. */
+[data-turn]::view-transition-group(*) {
+  animation-duration: 0.5s;
+  animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+[data-turn]::view-transition-old(*),
+[data-turn]::view-transition-new(*) {
+  height: auto;
+  animation-duration: 0.42s;
+  animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+[data-turn]::view-transition-old(root),
+[data-turn]::view-transition-new(root) {
+  animation: none;
+}
+/* The text stays where it is. From far down a page, moving it would fling it across the screen. */
+[data-turn]::view-transition-group(policy-text) {
+  animation: none;
+}
+[data-turn]::view-transition-old(policy-text) {
+  animation-name: policy-out;
+  animation-duration: 0.17s;
+}
+[data-turn]::view-transition-new(policy-text) {
+  animation-name: policy-in;
+}
+[data-turn='back'] {
+  --turn: -1;
+}
+@keyframes policy-out {
+  to {
+    opacity: 0;
+    transform: translateX(calc(var(--turn, 1) * -20px));
+  }
+}
+@keyframes policy-in {
+  from {
+    opacity: 0;
+    transform: translateX(calc(var(--turn, 1) * 46px));
+  }
 }
 .policy-layout {
   display: grid;

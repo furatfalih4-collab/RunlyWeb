@@ -31,8 +31,8 @@ export const docGroups: DocGroup[] = [
             body: [
               'Runly is a desktop studio for code, video and images. You describe what you want in a chat, watch it take shape beside it, and finish it in a real editor.',
               {
-                shot: 'runtime-chat-window',
-                alt: 'A Runly chat on the left and a live preview of the project on the right.',
+                shot: 'chat-image',
+                alt: 'A Runly chat on the left and a preview of the picture on the right.',
               },
             ],
           },
@@ -101,6 +101,10 @@ export const docGroups: DocGroup[] = [
                   'Choose **New chat**.',
                   'Describe what you want to make, then send it.',
                 ],
+              },
+              {
+                shot: 'chat-code',
+                alt: 'A first chat about a small game, with the code Runly wrote.',
               },
               'Not sure how to begin? Pick **Code**, **Image** or **Video** under the message box.',
             ],
@@ -236,6 +240,10 @@ export const docGroups: DocGroup[] = [
             title: 'Open and resize it',
             body: [
               'Choose **Preview** at the top. It updates as the work changes. Use **Fit**, **Phone** and **Desktop** to check different screen sizes.',
+              {
+                shot: 'chat-video',
+                alt: 'A trailer playing in the preview beside a chat about its order.',
+              },
             ],
           },
           {
@@ -260,15 +268,15 @@ export const docGroups: DocGroup[] = [
             body: [
               'A project holds files and any number of chats. Use one chat for each job, such as the website, the trailer and the cover picture. They share the same project.',
               {
-                shot: 'projects',
-                alt: 'The Fieldwork project in the sidebar with three chats inside it.',
+                shot: 'home',
+                alt: 'The sidebar with four projects and the chats inside them, beside a new chat.',
               },
             ],
           },
           {
             title: 'Find things again',
             body: [
-              'Choose **Search chats** in the sidebar to find an earlier conversation.',
+              'Choose **Search chats** in the sidebar, or press Ctrl K, to find an earlier conversation. Ctrl J starts a new one and Ctrl B hides the sidebar.',
               'Your project is a folder on your computer. Copy it somewhere safe now and then, as you would with any work you care about.',
             ],
           },
@@ -288,10 +296,22 @@ export const docGroups: DocGroup[] = [
           {
             title: 'Skills',
             body: [
-              'A skill is a set of instructions you write once and use in every project, such as your writing style or how you like your code. Open **Skills** to add one.',
+              'A skill is a set of instructions you write once and use in every project, such as your writing style or how you like your code. Open **Skills** and choose **New skill** to add one. Runly comes with a library to start from.',
+              {
+                shot: 'skills',
+                alt: 'The Skills library, with ready-made instructions sorted by code, image, video and writing.',
+              },
+              'To use one, type / in an empty message and pick it with the arrow keys.',
               {
                 code: 'Write in short sentences.\nUse sentence case for every title.\nNever use more than two typefaces.',
               },
+            ],
+          },
+          {
+            title: 'Make it yours',
+            body: [
+              'Open settings beside your name in the sidebar. **Appearance** has the light and dark themes, the size of everything and the moving sky.',
+              { shot: 'settings', alt: 'Appearance settings with theme, size and motion.' },
             ],
           },
           {
@@ -317,8 +337,8 @@ export const docGroups: DocGroup[] = [
             body: [
               'Pick a file in the list on the left. Change it, then choose **Save**. The files are in a folder on your computer, so other programs can open them too.',
               {
-                shot: 'runtime-window',
-                alt: 'Runtime with a list of files and the HTML of one open.',
+                shot: 'runtime',
+                alt: 'Runtime with a list of files and the code of one open.',
               },
             ],
           },
@@ -330,7 +350,17 @@ export const docGroups: DocGroup[] = [
           },
           {
             title: 'Search, terminal and Git',
-            body: ['The buttons above the file search your project, open a terminal and show Git.'],
+            body: [
+              {
+                list: [
+                  'Ctrl P opens a file by name.',
+                  'Ctrl Shift F searches the text in every saved file.',
+                  'Ctrl G jumps to a line.',
+                  'Ctrl Shift G shows Git.',
+                  'Ctrl with the backtick key opens a terminal.',
+                ],
+              },
+            ],
           },
         ],
       },
@@ -350,13 +380,18 @@ export const docGroups: DocGroup[] = [
                   'Choose **Add background audio** on the track below to add sound.',
                 ],
               },
-              { shot: 'afterburn-window', alt: 'Afterburn with three clips on the timeline.' },
+              { shot: 'afterburn', alt: 'Afterburn with four clips on the timeline.' },
             ],
           },
           {
             title: 'More tools',
             body: [
               'The **Inspector** on the right holds the tools for the selected clip. The buttons above the timeline split, copy and delete it.',
+              {
+                shot: 'afterburn-color',
+                alt: 'The Inspector open at Color and detail, beside a daytime roller coaster clip.',
+              },
+              'Afterburn uses a free program called FFmpeg to read and export video. If it’s missing, Afterburn tells you.',
             ],
           },
           { title: 'Export', body: ['Choose **Export** when you’re happy with the cut.'] },
@@ -371,13 +406,18 @@ export const docGroups: DocGroup[] = [
             title: 'Work in layers',
             body: [
               'Choose **Import** to bring in a picture, or **Add layer** for an empty one. **Raise** and **Lower** change the order. Pick one of twelve blend modes to decide how a layer mixes with those below.',
-              { shot: 'prism-window', alt: 'Prism with one layer selected and its blend modes.' },
+              { shot: 'prism', alt: 'Prism with one layer selected and its blend modes.' },
             ],
           },
           {
             title: 'Crop, turn and color',
             body: [
               'The tools on the left crop the picture and adjust its color. **Rotate 90°** is below the picture.',
+              {
+                shot: 'prism-adjust',
+                alt: 'Brightness, contrast and saturation beside the picture, with ready-made looks below it.',
+              },
+              'The strip under the picture holds ready-made looks for the selected layer. A look only sets its adjustments, so you can fine-tune it or take it back.',
             ],
           },
           {

@@ -29,7 +29,7 @@ The v1 site supports browser-issued short-lived one-time desktop pairing codes. 
 
 The public release pages follow RunlyWeb main at 36e40ba. The web build includes the Windows landing page, announcement, downloads, support, plans, sign-in and account management. The original /features URL opens Software. Code, video and image editing remain in Runly for Windows. The static site does not load the old browser editors or the legacy Node backend.
 
-Set the public build variable VITE_FREELY_EXTENSION_URL to the official HTTPS listing once Freely ships. With no valid URL, the browser extension is marked as coming soon. The landing page and software gallery use WebP captures of the Windows desktop build, enlarged to twice their original size and trimmed of the window margin, with a shared Fieldwork sample project. The workspace image uses a sample conversation. The gallery is a preview only. Model access depends on plan entitlements and the configured RunlyGateway catalog.
+Set the public build variable VITE_FREELY_EXTENSION_URL to the official HTTPS listing once Freely ships. With no valid URL, the browser extension is marked as coming soon. The app pictures in `public/studios/app-*` are WebP captures of the desktop app at twice its normal size (3160 × 1976), with sample projects, clips and conversations. Each has a light and a dark version, and `AppShot` in `site/shots.tsx` shows the one that matches the page. Afterburn is always dark. The gallery is a preview only. Model access depends on plan entitlements and the configured RunlyGateway catalog.
 
 ## Product pages
 

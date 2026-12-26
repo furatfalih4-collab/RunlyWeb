@@ -161,22 +161,6 @@
   border-color: var(--border);
 }
 
-/* The sky returns at the foot of the page. */
-.landing .freely-section h2 em {
-  color: inherit;
-}
-.landing .freely-section .feature-copy p {
-  color: var(--on-sky-muted);
-}
-.freely-section .release-button:disabled {
-  background: var(--surface-glass);
-  color: var(--muted);
-}
-.freely-section .release-button:disabled span {
-  color: inherit;
-  border-color: var(--border);
-}
-
 /* Sign-in */
 .sign-scene .sign-sky {
   border-radius: 32px;

@@ -8,11 +8,12 @@ import {
   type ReactNode,
 } from 'react';
 import { Link, Outlet, useLocation, useMatch } from 'react-router-dom';
-import { Editors, Freely, Hero, Models } from './showcase';
+import { Freely } from './freely';
+import { Editors, Hero, Models } from './showcase';
 import { DownloadOptions, usePlans } from './catalog';
 import { api, type Plan } from './api';
 import { CreditJar } from './credit-jar';
-import { Shot } from './shots';
+import { AppShot, Shot } from './shots';
 import { aDay, forOneDollar } from './plan-pitch';
 import { familyOf, useFamilies, type Family } from './plan-sizes';
 import { useSession } from './session';
@@ -74,10 +75,10 @@ export function Announcement() {
         </div>
       </header>
       <div className="release-preview" data-reveal>
-        <Shot
-          name="runtime-chat-window"
+        <AppShot
+          name="chat-code"
           eager
-          alt="Runly for Windows with a live project preview beside the chat"
+          alt="Runly with a chat about a small game and the code it wrote"
         />
       </div>
       <section data-reveal>
@@ -380,10 +381,10 @@ export function Download() {
       </header>
       <DownloadOptions />
       <div className="rising-window" data-reveal>
-        <Shot
-          name="runtime-window"
+        <AppShot
+          name="runtime"
           sizes="(max-width: 920px) 94vw, 1100px"
-          alt="Runly Runtime with the Fieldwork gallery open."
+          alt="Runly Runtime with the Paper Planes game open."
         />
       </div>
       <section className="setup" aria-labelledby="setup-heading">
