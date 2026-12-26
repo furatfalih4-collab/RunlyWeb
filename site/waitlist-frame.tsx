@@ -3,6 +3,7 @@ import { Link, NavLink } from 'react-router-dom';
 import { policies } from './policy-text';
 import { reopenConsent } from './consent';
 import { Sky } from './sky';
+import { SocialIcons } from './socials';
 import { ThemeToggle } from './theme';
 import { Wordmark } from './ui';
 
@@ -13,6 +14,7 @@ export function WaitlistBar() {
       <Wordmark />
       <nav aria-label="Main navigation">
         <NavLink to="/blog">Blog</NavLink>
+        <NavLink to="/support">Help</NavLink>
         <NavLink to="/settings">Settings</NavLink>
       </nav>
       <ThemeToggle />
@@ -40,10 +42,20 @@ export function WaitlistFrame({
         </header>
         {children}
       </main>
-      <footer className="waitlist-foot page-shell">
-        <PolicyLinks />
-      </footer>
+      <WaitlistFoot />
     </div>
+  );
+}
+
+/** The end of every page that is open before the site is. */
+export function WaitlistFoot() {
+  return (
+    <footer className="waitlist-end page-shell">
+      <SocialIcons />
+      <div className="waitlist-foot">
+        <PolicyLinks />
+      </div>
+    </footer>
   );
 }
 

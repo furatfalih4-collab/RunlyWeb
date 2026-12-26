@@ -10,7 +10,10 @@ import {
   UsagePage,
 } from './account';
 import { AdministrationPage } from './admin';
-import { Download, Announcement, Home, Pricing, PublicLayout, Support } from './public';
+import { Download, Announcement, Home, Pricing, PublicLayout } from './public';
+import { DocPage, DocsHome } from './docs';
+import { docs } from './docs-content';
+import { Support, WaitlistHelp } from './help';
 import { Product } from './product';
 import { Software } from './software';
 import { AccountFrame } from './account-frame';
@@ -63,9 +66,19 @@ const sitePages = [
   },
   {
     path: '/support',
-    title: 'Support — Runly',
+    title: 'Help center — Runly',
     description: 'Get help with desktop installation, account settings, credits and billing.',
   },
+  {
+    path: '/docs',
+    title: 'Documentation — Runly',
+    description: 'Learn how to install Runly, create with AI and use its editors.',
+  },
+  ...docs.map(({ slug, title, intro }) => ({
+    path: '/docs/' + slug,
+    title: title + ' — Runly docs',
+    description: intro,
+  })),
 ];
 const policyPages = policies.map(({ path, name, intro }) => ({
   path,
@@ -162,6 +175,10 @@ function Site() {
           <Route path="pricing" element={<Pricing />} />
           <Route path="download" element={<Download />} />
           <Route path="support" element={<Support />} />
+          <Route path="docs" element={<DocsHome />} />
+          {docs.map((doc) => (
+            <Route key={doc.slug} path={'docs/' + doc.slug} element={<DocPage doc={doc} />} />
+          ))}
           <Route path="*" element={<MissingPage />} />
         </Route>
         <Route element={<AccountFrame />}>
@@ -212,6 +229,7 @@ function Doors() {
             <Route index element={null} />
             <Route path="enter" element={null} />
           </Route>
+          <Route path="/support" element={<WaitlistHelp />} />
           {closed}
         </>
       ) : (

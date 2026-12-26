@@ -90,7 +90,7 @@ try {
   });
 
   // Every page of the site leads to the waitlist, except the policies.
-  for (const route of ['/pricing', '/account/admin', '/download']) {
+  for (const route of ['/pricing', '/account/admin', '/download', '/docs/prism']) {
     await page.goto(origin + route);
     await page.getByRole('heading', { name: 'Save your seat.' }).waitFor();
     assert.equal(new URL(page.url()).pathname, '/');
@@ -111,6 +111,10 @@ try {
   await page.getByRole('heading', { name: 'Save your seat.' }).waitFor();
   await page.waitForTimeout(500);
   assert.equal(await page.getByRole('button', { name: 'Allow all' }).count(), 0, 'Asked once');
+  // Help is open, but only the part about the line.
+  await page.getByRole('navigation').getByRole('link', { name: 'Help' }).click();
+  await page.getByText('My code didn’t arrive.').waitFor();
+  assert.equal(await page.getByText('Afterburn').count(), 0);
   await page.getByRole('navigation').getByRole('link', { name: 'Settings' }).click();
   await page.getByRole('heading', { name: 'This browser' }).waitFor();
   assert.equal(await page.getByText('Plans').count(), 0);

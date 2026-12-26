@@ -13,6 +13,7 @@
 @import './pricing.css';
 @import './members.css';
 @import './waitlist.css';
+@import './docs.css';
 @import './motion.css';
 
 :root {

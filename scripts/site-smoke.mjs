@@ -15,6 +15,8 @@ const publicRoutes = [
   '/pricing',
   '/download',
   '/support',
+  '/docs',
+  '/docs/afterburn',
 ];
 for (const route of publicRoutes) {
   const html = await readFile(resolve(output, '.' + route, 'index.html'), 'utf8');
@@ -326,7 +328,7 @@ try {
   const navLinks = page.locator('#product-nav a');
   assert.deepEqual(
     await navLinks.evaluateAll((links) => links.map((l) => l.getAttribute('href'))),
-    ['/product', '/software', '/pricing', '/download', '/support'],
+    ['/product', '/software', '/pricing', '/download', '/docs', '/support'],
   );
   await page.getByRole('link', { name: 'Runly home' }).click();
   await page.waitForURL(origin + '/');
@@ -506,6 +508,21 @@ try {
       '/account/billing?plan=' + id,
     );
   }
+  // The help center searches its questions and the guides together.
+  const help = await browser.newPage();
+  await help.context().addCookies([{ name: 'runly_consent', value: 'necessary', url: origin }]);
+  await help.goto(origin + '/support');
+  await help.getByLabel('Search help').fill('blend');
+  await help.getByRole('link', { name: /Work in layers/ }).click();
+  await help.getByRole('heading', { name: 'Prism for images' }).waitFor();
+  assert.equal(new URL(help.url()).hash, '#work-in-layers');
+  assert.deepEqual(
+    await help
+      .locator('.public-footer .social-icons a')
+      .evaluateAll((links) => links.map((link) => new URL(link.href).hostname)),
+    ['discord.gg', 'x.com', 'www.instagram.com', 'www.youtube.com'],
+  );
+  await help.close();
   // Sizes change the price, the credits, the link and the comparison together.
   const pro = page.locator('.plan-card').nth(1);
   await pro.getByRole('button', { name: 'Pro x2, $40 a month' }).click();

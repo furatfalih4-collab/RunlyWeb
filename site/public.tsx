@@ -1,17 +1,4 @@
-import {
-  ArrowRight,
-  ArrowUpRight,
-  Check,
-  CircleHelp,
-  KeyRound,
-  Laptop2,
-  Monitor,
-  Plus,
-  Search,
-  Wallet,
-  X,
-  type LucideIcon,
-} from 'lucide-react';
+import { ArrowRight, Check } from 'lucide-react';
 import {
   useEffect,
   useRef,
@@ -30,6 +17,7 @@ import { aDay, forOneDollar } from './plan-pitch';
 import { familyOf, useFamilies, type Family } from './plan-sizes';
 import { useSession } from './session';
 import { SiteFooter, SiteHeader } from './header';
+import { planQuestions, Question } from './help';
 import { usePointerDepth } from './motion';
 import { Sky, useReveal } from './sky';
 import { Finale, Statement, Toolkit, Workflow } from './story';
@@ -105,36 +93,6 @@ export function Announcement() {
         </p>
       </section>
     </article>
-  );
-}
-const planQuestions = [
-  [
-    'How do credits work?',
-    'Every message to an AI model uses credits. Longer work and larger models use more. Credits work with all models. Chips work with basic models.',
-  ],
-  [
-    'How do I change or cancel my plan?',
-    'Go to Plans & billing in your account. Choose a new plan or open the billing portal to cancel.',
-  ],
-  [
-    'What does x2 mean?',
-    'It’s a bigger size of the same plan. Pro x2 has everything in Pro with twice the monthly credits, for twice the price.',
-  ],
-  [
-    'Do unused credits carry over?',
-    'No. Your plan’s credits start fresh each month, and what’s left from the month before expires. Chips don’t expire this way.',
-  ],
-  ['Do I need an account for local editing?', 'No. You only need an account for online features.'],
-];
-function Question({ question, answer }: { question: string; answer: string }) {
-  return (
-    <details className="question">
-      <summary>
-        {question}
-        <Plus size={19} aria-hidden />
-      </summary>
-      <p>{answer}</p>
-    </details>
   );
 }
 const yes = (
@@ -463,145 +421,6 @@ export function Download() {
           </li>
         </ol>
       </section>
-    </section>
-  );
-}
-
-type Topic = {
-  icon: LucideIcon;
-  title: string;
-  link: string;
-  action: string;
-  questions: string[][];
-};
-const topics: Topic[] = [
-  {
-    icon: Monitor,
-    title: 'Desktop & installation',
-    link: '/download',
-    action: 'See releases',
-    questions: [
-      [
-        'Where do I get the installer?',
-        'On Download, choose the installer for your operating system and processor. Check the file against the listed SHA-256 checksum.',
-      ],
-      ['How do I open an editor?', 'Open a project chat and choose Editor in the top bar.'],
-      [
-        'How do I preview a project?',
-        'Choose Preview. For local apps, review the start command and dependencies before you approve them. Only run projects you trust.',
-      ],
-    ],
-  },
-  {
-    icon: KeyRound,
-    title: 'Account & sign-in',
-    link: '/account/settings',
-    action: 'Account settings',
-    questions: [
-      [
-        'How do I change my password?',
-        'In Settings, open Change password. Enter your current password, then enter your new password twice. Sign in again after the change.',
-      ],
-      [
-        'How do I update my display name?',
-        'Go to Settings, edit your display name under Personal information and choose Save changes.',
-      ],
-    ],
-  },
-  {
-    icon: Wallet,
-    title: 'Plans & credits',
-    link: '/account/billing',
-    action: 'Manage billing',
-    questions: planQuestions,
-  },
-  {
-    icon: Laptop2,
-    title: 'Linked devices',
-    link: '/account/devices',
-    action: 'Manage devices',
-    questions: [
-      [
-        'How do I link a computer?',
-        'In Devices, choose Generate code. Open Link account in the desktop app and enter the code before it expires. Keep the code private.',
-      ],
-      [
-        'How do I disconnect a device?',
-        'Open Devices and find the computer you want to disconnect. Choose Revoke and confirm. You can generate a new code to link it again.',
-      ],
-    ],
-  },
-];
-export function Support() {
-  const [query, setQuery] = useState('');
-  const term = query.toLowerCase().trim();
-  const results = topics
-    .map((topic) => ({
-      ...topic,
-      questions: topic.questions.filter((pair) =>
-        [topic.title, ...pair].join(' ').toLowerCase().includes(term),
-      ),
-    }))
-    .filter((t) => t.questions.length);
-  return (
-    <section className="help-page">
-      <header className="panorama">
-        <div className="page-shell">
-          <h1>
-            <Words text="How can we" quiet="help?" />
-          </h1>
-          <div role="search" className="help-search">
-            <Search size={21} />
-            <input
-              aria-label="Search help"
-              placeholder="Search help"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-            />
-            {query && (
-              <button type="button" aria-label="Clear search" onClick={() => setQuery('')}>
-                <X size={19} />
-              </button>
-            )}
-          </div>
-        </div>
-      </header>
-      <div className="page-shell help-list">
-        <p className="sr-only" role="status">
-          {results.reduce((sum, t) => sum + t.questions.length, 0)} matching questions
-        </p>
-        {results.length === 0 && (
-          <div className="empty-state">
-            <CircleHelp />
-            <h2>No matching questions</h2>
-            <p>Try “billing”, “devices” or “editor”.</p>
-            <button className="text-button" onClick={() => setQuery('')}>
-              Show all topics
-            </button>
-          </div>
-        )}
-        {results.map(({ icon: Icon, title, questions, link, action }) => (
-          <section
-            className="faq"
-            data-reveal
-            key={title}
-            id={link === '/account/billing' ? 'plans' : undefined}
-          >
-            <div>
-              <Icon size={24} />
-              <h2>{title}</h2>
-              <Link className="inline-link" to={link}>
-                {action} <ArrowUpRight size={16} />
-              </Link>
-            </div>
-            <div>
-              {questions.map(([q, a]) => (
-                <Question key={q} question={q} answer={a} />
-              ))}
-            </div>
-          </section>
-        ))}
-      </div>
     </section>
   );
 }

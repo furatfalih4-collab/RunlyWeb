@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, useLocation } from 'react-router-dom';
 import { useGlide } from './motion';
 import { PolicyLinks } from './waitlist-frame';
+import { SocialIcons } from './socials';
 import { ThemeToggle } from './theme';
 import { Wordmark } from './ui';
 
@@ -11,6 +12,7 @@ const pages = [
   ['/software', 'Software', 'Composer, live preview and editors'],
   ['/pricing', 'Pricing', 'Start free, upgrade for AI'],
   ['/download', 'Download', 'Get the desktop app'],
+  ['/docs', 'Docs', 'Guides for every part of Runly'],
   ['/support', 'Support', 'Answers and account help'],
 ] as const;
 
@@ -132,6 +134,7 @@ const footer = [
   [
     'Help',
     ['/support', 'Help center'],
+    ['/docs', 'Documentation'],
     ['/account/devices', 'Linked devices'],
     ['/account/settings', 'Account settings'],
   ],
@@ -147,6 +150,7 @@ export function SiteFooter() {
             A desktop studio for code, video and images. Start with a prompt. Finish in the editor.
           </p>
           <small>© Runly</small>
+          <SocialIcons />
           <div className="footer-policies">
             <PolicyLinks />
           </div>

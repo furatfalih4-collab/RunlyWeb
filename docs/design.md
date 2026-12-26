@@ -32,3 +32,9 @@ The static site (`site/`) has a day theme and a night theme. Each public page ha
 - `public/landing/cloud-near.webp` and `cloud-far.webp` are strips of separate clouds, rendered as volumes, with dimmed `-night` copies that keep small text readable on top. The ends of a strip meet, so a deck in `site/sky.css` can slide by exactly one length forever. Clouds never follow the pointer or the scroll.
 - `site/sky.tsx` renders the clouds and the `useReveal` hook. Add `data-reveal` to an element to give it an entrance. The entrance is CSS, so content stays visible without JavaScript.
 - Glass is used on navigation only. Text colors on the sky are `--on-sky` and `--on-sky-muted`; keep at least 4.5:1 when changing the sky.
+
+## Help, docs and social links
+
+- `site/docs-content.ts` holds every guide. Add one there and it gets a page, a place in the menu and search. Describe only what the app does, with the names on its buttons. `tests/docs.test.ts` checks the links and pictures.
+- `site/help.tsx` is the help center, and the shorter one people see while they wait in line. The docs stay behind the waitlist.
+- `site/socials.tsx` lists the social accounts once for the whole site.

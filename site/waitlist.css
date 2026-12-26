@@ -597,6 +597,11 @@ body:has([data-riding='true']) .cookie-notice {
 }
 .waitlist-foot {
   justify-content: center;
+}
+.waitlist-end {
+  display: grid;
+  justify-items: center;
+  gap: 14px;
   padding-bottom: 44px;
 }
 .footer-policies {

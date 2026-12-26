@@ -18,7 +18,7 @@ import { useNight } from './theme';
 import { ErrorState, number, Wordmark, Words } from './ui';
 import type { Coaster } from './coaster';
 import { arrivedWith, siteOrigin, type WaitlistEntry, type WaitlistMe } from './waitlist-api';
-import { PolicyLinks, WaitlistBar } from './waitlist-frame';
+import { WaitlistBar, WaitlistFoot } from './waitlist-frame';
 import { useWaitlist, waitlistMessage } from './waitlist-state';
 
 /** Shown for a moment while we find out who is visiting. */
@@ -678,9 +678,7 @@ export function WaitlistPage() {
           }
         />
       </div>
-      <footer className="waitlist-foot page-shell">
-        <PolicyLinks />
-      </footer>
+      <WaitlistFoot />
     </div>
   );
 }
